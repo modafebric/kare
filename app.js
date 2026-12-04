@@ -268,6 +268,12 @@ async function firebaseApi(slot=0){
   typing:cid=>updateDoc(doc(db,'chats',cid),{['ty.'+uid()]:Date.now()}),
   editMsg:(cid,mid,x)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{x,ed:Date.now()}),
  setSavedCol:(pid,c)=>setDoc(doc(db,'users',uid(),'saved',pid),{c},{merge:true}),
+ callCreate:async d=>{const r=doc(col(db,'calls'));await setDoc(r,{...d,from:uid(),t:Date.now()});return r.id},
+ callUpdate:(id,p)=>updateDoc(doc(db,'calls',id),p),
+ callWatch:(id,cb)=>on(doc(db,'calls',id),s=>cb(s.exists()?{id:s.id,...s.data()}:null),()=>{}),
+ callCand:(id,side,c)=>addDoc(col(db,'calls',id,side),c),
+ callCands:(id,side,cb)=>on(col(db,'calls',id,side),s=>s.docChanges().forEach(ch=>ch.type==='added'&&cb(ch.doc.data())),()=>{}),
+ watchIncoming:cb=>on(q(col(db,'calls'),w('to','==',uid()),w('st','==','ring')),s=>cb(list(s)),e=>console.warn(e)),
  viewOnce:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['vw.'+uid()]:increment(1)}),
  stripMsg:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{url:''}),
  react:(cid,mid,e)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['re.'+uid()]:e||deleteField()}),
@@ -302,7 +308,7 @@ function draw(soft){
   me:`<button class="h1btn" data-act="acctinfo"><h1>${S.me?.priv?'🔒 ':''}${esc(S.me?.h||'')}</h1>${I.down.replace('class="i"','class="i" style="width:18px;height:18px;margin-left:2px"')}${accts().length>1?'<i class="dot" style="margin-left:4px"></i>':''}</button><div class="sp"></div><button class="ib" data-act="create" aria-label="Oluştur">${I.plus}</button><button class="ib" data-go="settings" aria-label="Ayarlar">${I.menu}</button>`,
   user:`${bk}<h1>${U(cur.a).priv?'🔒 ':''}${esc(handle(cur.a))}</h1><div class="sp"></div><button class="ib" data-act="umenu" aria-label="Seçenekler">${I.dots}</button>`,
   tag:`${bk}<h1>#${esc(cur.a)}</h1>`,place:`${bk}<h1>${esc(cur.a)}</h1>`,
-  chat:ci?`${bk}<button data-act="chatinfo" class="chathd">${ci.g?groupAv(ci,32):avOn(ci.other,32)}<div><b>${esc(ci.g?ci.name||'Grup':U(ci.other).n||handle(ci.other))}</b><small>${ci.g?ci.m.length+' üye':esc(lastSeen(ci.other)||handle(ci.other))}</small></div></button>${!ci.g?`<button class="ib" data-go="user" data-a="${esc(ci.other)}" aria-label="Profil">${I.info}</button>`:''}`:''
+  chat:ci?`${bk}<button data-act="chatinfo" class="chathd">${ci.g?groupAv(ci,32):avOn(ci.other,32)}<div><b>${esc(ci.g?ci.name||'Grup':U(ci.other).n||handle(ci.other))}</b><small>${ci.g?ci.m.length+' üye':esc(lastSeen(ci.other)||handle(ci.other))}</small></div></button>${!ci.g?`<button class="ib" data-call="audio" aria-label="Sesli arama">${CALLI.phone}</button><button class="ib" data-call="video" aria-label="Görüntülü arama">${CALLI.video}</button>`:''}`:''
  };
  const showH=!['explore','reels','load'].includes(v);$('#hdr').style.display=showH?'':'none';$('#hdr').innerHTML=hd[v]||(TITLES[v]?`${bk}<h1>${TITLES[v]}</h1>`:'<div class="logo"><i></i>Kare</div>');
  const V={load:()=>'<div class="splash"><div class="logo"><i></i>Kare</div></div>',setup:vSetup,welcome:vWelcome,signup:vSignup,verify:vVerify,reset:vReset,profile:vProfileSetup,
@@ -501,13 +507,13 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 5.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
 function chatInfo(cid){const c=S.chats.find(x=>x.id===cid);if(c)return{id:cid,c,g:!!c.g,m:arr(c,'m'),name:c.name,adm:c.adm,other:c.g?null:arr(c,'m').find(x=>x!==ME()),req:chatReq(c)};const m=String(cid).split('_');return{id:cid,c:null,g:false,m,other:m.find(x=>x!==ME())||m[0],req:false}}
 const groupAv=(ci,s)=>{const o=ci.m.filter(x=>x!==ME()).slice(0,2);return o.length<2?av(o[0]||ME(),s,'no'):`<span class="gav" style="width:${s+6}px;height:${s+6}px">${av(o[0],s*.72,'no')}${av(o[1],s*.72,'no')}</span>`};
-function msgPreview(l,g){const who=g&&l.from!==ME()&&l.k!=='sys'?esc(handle(l.from))+': ':l.from===ME()&&l.k!=='sys'?'Sen: ':'';const t=l.k==='img'?'📷 Fotoğraf':l.k==='video'?'🎬 Video':l.k==='voice'?'🎤 Sesli mesaj':l.k==='post'?'Bir gönderi paylaştı':l.k==='story'?'Hikâyeye yanıt verdi':esc(String(l.x||'').slice(0,40));return who+t}
+function msgPreview(l,g){const who=g&&l.from!==ME()&&l.k!=='sys'?esc(handle(l.from))+': ':l.from===ME()&&l.k!=='sys'?'Sen: ':'';const t=l.k==='img'?'📷 Fotoğraf':l.k==='video'?'🎬 Video':l.k==='voice'?'🎤 Sesli mesaj':l.k==='post'?'Bir gönderi paylaştı':l.k==='story'?'Hikâyeye yanıt verdi':l.k==='call'?'📞 '+esc(l.x||'Arama'):esc(String(l.x||'').slice(0,40));return who+t}
 function vDms(){const t=cur.a||'inbox',all=S.chats.filter(c=>c.last&&!((c.hid?.[ME()]||0)>=c.last.t)&&(c.g||S.users[arr(c,'m').find(x=>x!==ME())])&&!(!c.g&&hidden(arr(c,'m').find(x=>x!==ME())))),reqs=all.filter(c=>chatReq(c)&&!hiddenWord(c.last?.x)),inbox=all.filter(c=>!chatReq(c));
  const list=(t==='req'?reqs:inbox).sort((a,b)=>(chatPinned(b)?1:0)-(chatPinned(a)?1:0)||(b.last?.t||0)-(a.last?.t||0)),q=(cur.q3||'').toLocaleLowerCase('tr');
  const people=[...new Set([...inbox.filter(c=>!c.g).map(c=>arr(c,'m').find(x=>x!==ME())),...following(ME())])].filter(u=>S.users[u]&&!hidden(u)).sort((a,b)=>online(b)-online(a)).slice(0,20);
@@ -531,7 +537,7 @@ function barHTML(){const rp=replyTo?`<div class="rpbar"><div><b>${replyTo.from==
  return rp+(rec?`<form id="cform"><button type="button" class="ib" data-act="reccancel" aria-label="Vazgeç" style="width:38px;height:38px">${I.trash}</button><div class="rec" id="recslide"><i></i><span id="rect">0:00</span><span class="slh">‹ İptal için kaydır · bırakınca gönderilir</span></div><button type="button" class="send" data-act="recsend">Gönder</button></form>`
  :`<form id="cform"><button type="button" class="ib camb" data-act="dmcam" aria-label="Kamera">${I.cam}</button><input id="cin" placeholder="Mesaj…" autocomplete="off" maxlength="1000" enterkeyhint="send"><button type="button" class="ib" data-act="recstart" aria-label="Sesli mesaj" style="width:36px;height:36px">${I.mic}</button><button type="button" class="ib" data-act="dmimg" aria-label="Galeri" style="width:36px;height:36px">${I.img}</button><button class="send">Gönder</button></form>`)}
 function chatBody(){const ci=chatInfo(cur.a),c=ci.c,hid=c?.hid?.[ME()]||0;let last=0,prev=null;const msgs=[...chatMsgs,...pendingFor(cur.a)].filter(m=>m.t>hid&&!hidden(m.from)&&!(c&&vanishHide(m,c))),lm=msgs.filter(m=>m.from===ME()).at(-1);
- const html=msgs.map((m,idx)=>{if(m.k==='sys'){last=m.t;return `<div class="sysmsg" data-k="${esc(m.from+'_'+m.t)}">${m.from===ME()?'Sen':esc(handle(m.from))} ${esc(String(m.x||'').charAt(0).toLocaleLowerCase('tr')+String(m.x||'').slice(1))}</div>`}const gap=m.t-last>H;last=m.t;const me=m.from===ME(),next=msgs[idx+1],tail=!next||next.from!==m.from||next.t-m.t>H;let b;
+ const html=msgs.map((m,idx)=>{if(m.k==='call'){last=m.t;return `<div class="callmsg" data-k="${esc(m.from+'_'+m.t)}"><span class="cmi ${/Cevapsız/.test(m.x||'')?'miss':''}">${m.ct==='video'?CALLI.video:CALLI.phone}</span><div><b>${esc(m.x||'Arama')}</b><small>${new Date(m.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div><button class="btn sm" data-call="${m.ct==='video'?'video':'audio'}">Tekrar ara</button></div>`}if(m.k==='sys'){last=m.t;return `<div class="sysmsg" data-k="${esc(m.from+'_'+m.t)}">${m.from===ME()?'Sen':esc(handle(m.from))} ${esc(String(m.x||'').charAt(0).toLocaleLowerCase('tr')+String(m.x||'').slice(1))}</div>`}const gap=m.t-last>H;last=m.t;const me=m.from===ME(),next=msgs[idx+1],tail=!next||next.from!==m.from||next.t-m.t>H;let b;
   const quote=(m.rp?`<div class="quote">${m.rp.from===ME()?'Sen':esc(handle(m.rp.from))}: ${esc(String(m.rp.x||'').slice(0,60))}</div>`:'')+(m.nq?`<div class="quote">${me?'Notuna yanıt verdin':'Notuna yanıt verdi'}: ${esc(String(m.nq).slice(0,60))}</div>`:'');
   if(m.vo&&!m.local)b=voBubble(m,me,c||{m:[ME(),ci.other]});
   else if(m.local&&m.k==='voice')b=`<div class="bub vb me upl" data-mid="${esc(m.id)}">${I.play}<span class="wv"></span><span>${fmtT(num(m.dur,0,600,0))}</span></div>`;
@@ -1616,6 +1622,64 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-coac
 /* story sound toggle */
 document.addEventListener('click',e=>{const b=e.target.closest('.story [data-smute]');if(!b)return;e.stopPropagation();S.sMute=!S.sMute;mus.muted=S.sMute;const v=document.querySelector('.story video');if(v&&!SV?.cur?.mu)v.muted=S.sMute;b.innerHTML=S.sMute?I.mute:I.vol;haptic()},true);
 
+/* ---------- v7: voice & video calls (WebRTC, Firestore signaling) ---------- */
+const CALLI={phone:'<svg class="i" viewBox="0 0 24 24"><path d="M5 3.5h3.2l1.6 4.3-2.2 1.5a11 11 0 0 0 5.1 5.1l1.5-2.2 4.3 1.6V17a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></svg>',
+ video:'<svg class="i" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg>',
+ mic:'<svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+ micOff:'<svg class="i" viewBox="0 0 24 24"><path d="M9 9V6a3 3 0 0 1 5.8-1M15 11.5V14a3 3 0 0 1-4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.4 13a6.5 6.5 0 0 0 .1-2M12 17.5V21M3 3l18 18"/></svg>',
+ camOff:'<svg class="i" viewBox="0 0 24 24"><path d="M15.5 10.5 21.5 7v10l-3-1.7M2.5 6h1M15.5 14v1a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h4M3 3l18 18"/></svg>',
+ flip:'<svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></svg>',
+ end:'<svg class="i" viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M5 3.5h3.2l1.6 4.3-2.2 1.5a11 11 0 0 0 5.1 5.1l1.5-2.2 4.3 1.6V17a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></svg>',
+ spk:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>'};
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
+let CALL=null;
+function ringTone(on){if(!on){CALL?.ring?.stop?.();return}try{const ac=new (window.AudioContext||window.webkitAudioContext)();let alive=true;const beep=()=>{if(!alive)return;[0,.45].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=d?520:660;g.gain.setValueAtTime(0,ac.currentTime+d);g.gain.linearRampToValueAtTime(.12,ac.currentTime+d+.03);g.gain.linearRampToValueAtTime(0,ac.currentTime+d+.35);o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.4)});haptic();setTimeout(beep,2200)};beep();return{stop:()=>{alive=false;ac.close().catch(()=>{})}}}catch(e){return{stop(){}}}}
+function callUI(){const c=CALL;if(!c)return;let w=document.querySelector('.callw');if(!w){w=document.createElement('div');w.className='callw';document.body.appendChild(w);document.body.classList.add('noscroll')}
+ const vid=c.type==='video',other=c.other,st=c.state;
+ const status=st==='out'?'Aranıyor…':st==='in'?(vid?'Görüntülü arama':'Sesli arama'):st==='conn'?'Bağlanıyor…':st==='live'?'<span id="ctime">0:00</span>':st==='fail'?'Bağlantı kurulamadı':'Arama bitti';
+ w.className='callw'+(vid?' vid':'')+(st==='live'?' live':'')+(c.camOff?' camoff':'');
+ w.innerHTML=`<video class="crem" id="crem" playsinline autoplay></video><video class="cloc" id="cloc" playsinline autoplay muted></video><audio id="caud" autoplay></audio>
+  <div class="cinfo">${st==='live'&&vid?'':av(other,108,'no')}<b>${esc(U(other).n||handle(other))}</b><small>${status}</small></div>
+  <div class="cbtns">${st==='in'?`<button class="cb dec" data-cl="rej" aria-label="Reddet">${CALLI.end}</button><button class="cb acc" data-cl="acc" aria-label="Kabul et">${vid?CALLI.video:CALLI.phone}</button>`
+   :`<button class="cb ${c.muted?'on':''}" data-cl="mute" aria-label="Mikrofon">${c.muted?CALLI.micOff:CALLI.mic}</button>${vid?`<button class="cb ${c.camOff?'on':''}" data-cl="cam" aria-label="Kamera">${CALLI.camOff}</button><button class="cb" data-cl="flip" aria-label="Kamerayı çevir">${CALLI.flip}</button>`:`<button class="cb ${c.spk?'on':''}" data-cl="spk" aria-label="Hoparlör">${CALLI.spk}</button>`}<button class="cb dec" data-cl="end" aria-label="Kapat">${CALLI.end}</button>`}</div>`;
+ const lv=w.querySelector('#cloc'),rv=w.querySelector('#crem'),au=w.querySelector('#caud');if(c.local){lv.srcObject=c.local}if(c.remote){(vid?rv:au).srcObject=c.remote;rv.play?.().catch(()=>{});au.play?.().catch(()=>{})}}
+async function getCallMedia(type,face='user'){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:type==='video'?{facingMode:face,width:{ideal:720},height:{ideal:1280}}:false})}
+function newPC(id,mySide,theirSide){const pc=new RTCPeerConnection(ICE);CALL.pc=pc;CALL.remote=new MediaStream();
+ pc.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>{if(!CALL.remote.getTracks().includes(t))CALL.remote.addTrack(t)});callUI()};
+ pc.onicecandidate=e=>{if(e.candidate)S.api.callCand(id,mySide,e.candidate.toJSON()).catch(()=>{})};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'&&CALL.state!=='live'){CALL.state='live';CALL.t0=Date.now();ringTone(false);callUI();tickCall()}if(s==='failed'){CALL.state='fail';callUI();setTimeout(()=>endCall(true),2500)}};
+ CALL.unsubs.push(S.api.callCands(id,theirSide,c=>pc.addIceCandidate(c).catch(()=>{})));return pc}
+function tickCall(){clearInterval(CALL?.ti);if(!CALL)return;CALL.ti=setInterval(()=>{const el=document.getElementById('ctime');if(el&&CALL?.t0)el.textContent=fmtT((Date.now()-CALL.t0)/1000)},500)}
+async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)return toast('Grup aramaları yakında');const other=ci.other;if(!other||blocked(other)||blockedMe(other))return toast('Bu kişiyi arayamazsın');
+ if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return toast('Bu cihaz aramayı desteklemiyor');
+ CALL={type,other,state:'out',unsubs:[],cid:cur.a,face:'user'};callUI();
+ try{CALL.local=await getCallMedia(type)}catch(e){CALL=null;document.querySelector('.callw')?.remove();document.body.classList.remove('noscroll');return toast(type==='video'?'Kamera ve mikrofon izni gerekiyor':'Mikrofon izni gerekiyor')}
+ callUI();const id=await S.api.callCreate({to:other,type,st:'ring',cid:CALL.cid}).catch(err);if(!id||!CALL)return endCall(false);CALL.id=id;
+ const pc=newPC(id,'cc','ac');CALL.local.getTracks().forEach(t=>pc.addTrack(t,CALL.local));const off=await pc.createOffer();await pc.setLocalDescription(off);await S.api.callUpdate(id,{offer:{type:off.type,sdp:off.sdp}});
+ CALL.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.id!==id||!d)return;if(d.answer&&!pc.currentRemoteDescription){CALL.state='conn';callUI();pc.setRemoteDescription(d.answer).catch(()=>{})}if(['end','rej','miss'].includes(d.st)){toast(d.st==='rej'?'Arama reddedildi':'Arama sona erdi');endCall(false)}}));
+ CALL.to=setTimeout(()=>{if(CALL&&CALL.state==='out'){S.api.callUpdate(id,{st:'miss'}).catch(()=>{});logCall('miss');toast('Cevap yok');endCall(false)}},40000)}
+async function acceptCall(){const c=CALL;if(!c||c.state!=='in')return;ringTone(false);c.state='conn';callUI();
+ try{c.local=await getCallMedia(c.type)}catch(e){toast('Mikrofon izni gerekiyor');return endCall(true)}callUI();
+ const pc=newPC(c.id,'ac','cc');c.local.getTracks().forEach(t=>pc.addTrack(t,c.local));await pc.setRemoteDescription(c.offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+ await S.api.callUpdate(c.id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'}).catch(err)}
+function logCall(kind){const c=CALL;if(!c||!c.cid||c.logged)return;c.logged=1;const d=c.t0?Math.round((Date.now()-c.t0)/1000):0;
+ const x=kind==='miss'?(c.type==='video'?'Cevapsız görüntülü arama':'Cevapsız sesli arama'):(c.type==='video'?'Görüntülü arama':'Sesli arama')+(d?' · '+fmtT(d):'');S.api.sendMsg?.(c.cid,[ME(),c.other].sort(),{k:'call',x,ct:c.type,cd:d,t:Date.now(),from:ME()},{}).catch(()=>{})}
+function endCall(notify){const c=CALL;if(!c)return;if(notify&&c.id)S.api.callUpdate(c.id,{st:'end'}).catch(()=>{});if(c.t0&&(c.dir!=='in'))logCall('done');ringTone(false);clearTimeout(c.to);clearInterval(c.ti);c.unsubs.forEach(f=>{try{f()}catch(e){}});
+ try{c.pc?.close()}catch(e){}c.local?.getTracks().forEach(t=>t.stop());CALL=null;const w=document.querySelector('.callw');if(w){w.classList.add('out');setTimeout(()=>w.remove(),250)}if(!document.querySelector('.sheet:not(.out),.camwrap,.story'))document.body.classList.remove('noscroll')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-call]');if(b){e.stopPropagation();haptic();return startCall(b.dataset.call)}
+ const k=e.target.closest('[data-cl]')?.dataset.cl;if(!k||!CALL)return;e.stopPropagation();haptic();const c=CALL;
+ if(k==='acc')return acceptCall();if(k==='rej'){S.api.callUpdate(c.id,{st:'rej'}).catch(()=>{});return endCall(false)}if(k==='end')return endCall(true);
+ if(k==='mute'){c.muted=!c.muted;c.local?.getAudioTracks().forEach(t=>t.enabled=!c.muted)}
+ if(k==='cam'){c.camOff=!c.camOff;c.local?.getVideoTracks().forEach(t=>t.enabled=!c.camOff)}
+ if(k==='spk'){c.spk=!c.spk;try{const a=document.getElementById('caud');a.volume=c.spk?1:.6}catch(_){}}
+ if(k==='flip'&&c.pc){c.face=c.face==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.face}});const nt=ns.getVideoTracks()[0],snd=c.pc.getSenders().find(s=>s.track?.kind==='video');await snd?.replaceTrack(nt);c.local.getVideoTracks().forEach(t=>{t.stop();c.local.removeTrack(t)});c.local.addTrack(nt)}catch(er){toast('Kamera çevrilemedi')}}
+ callUI()},true);
+/* incoming calls (while the app is open) */
+function watchCalls(){if(!S.api.watchIncoming)return;unsub.push(S.api.watchIncoming(l=>{const d=l.filter(x=>Date.now()-(x.t||0)<45000&&x.offer&&!hidden(x.from)&&!blocked(x.from)).sort((a,b)=>b.t-a.t)[0];if(!d)return;
+ if(CALL){if(CALL.id!==d.id)S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
+ CALL={id:d.id,type:d.type,other:d.from,state:'in',dir:'in',offer:d.offer,unsubs:[],cid:d.cid};callUI();CALL.ring=ringTone(true);
+ CALL.unsubs.push(S.api.callWatch(d.id,x=>{if(!CALL||CALL.id!==d.id||!x)return;if(['end','miss','rej'].includes(x.st)){if(CALL.state==='in')toast('Cevapsız arama');endCall(false)}}))}))}
+
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false;
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('.chat [data-mid]');if(!b)return;lpFired=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;haptic(10);msgMenu(b.dataset.mid)},450)});
@@ -1763,7 +1827,7 @@ function afterAuth(){
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{err(e);cur={v:'welcome'};draw()}));
 }
-function startData(){rememberAcct();
+function startData(){rememberAcct();watchCalls();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);S.feedMode=ls.get('kare-feed')||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));

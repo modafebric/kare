@@ -89,6 +89,18 @@ service cloud.firestore {
       allow update, delete: if signed() && resource.data.u == me();
     }
 
+    match /calls/{id} {
+      function party() { return resource.data.from == me() || resource.data.to == me(); }
+      allow read: if signed() && party();
+      allow create: if signed() && request.resource.data.from == me() && request.resource.data.to is string && request.resource.data.to != me()
+        && request.resource.data.type in ['audio', 'video'] && request.resource.data.st == 'ring' && !blockedBy(request.resource.data.to);
+      allow update: if signed() && party() && request.resource.data.from == resource.data.from && request.resource.data.to == resource.data.to
+        && request.resource.data.st in ['ring', 'acc', 'end', 'rej', 'miss'];
+      match /{side}/{cand} {
+        allow read, create: if signed() && side in ['cc', 'ac'] && (get(/databases/$(database)/documents/calls/$(id)).data.from == me() || get(/databases/$(database)/documents/calls/$(id)).data.to == me());
+      }
+    }
+
     match /reports/{rid} {
       allow create: if signed() && request.resource.data.from == me();
     }
