@@ -592,3 +592,12 @@ html[data-vt=tab]::view-transition-old(main){animation:vtfo .16s ease both}html[
 .emrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.emrow button{font-size:28px;width:46px;height:46px;border-radius:12px}.emrow button.on{background:var(--soft);outline:2px solid var(--blue)}
 .slres{flex:1;height:6px;border-radius:3px;background:var(--soft);margin:0 10px;overflow:hidden}.slres i{display:block;height:100%;background:linear-gradient(90deg,#ffb36b,#ff2d74)}
 .mgrid{margin:0 -16px}.mgrid img{width:100%;height:100%;object-fit:cover}
+/* ===== v6.2 ===== */
+.drafts .dr{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.drth{width:64px;height:80px;border-radius:8px;overflow:hidden;position:relative;flex:none;background:var(--soft)}.drth img,.drth video{width:100%;height:100%;object-fit:cover}.drth span{position:absolute;top:4px;right:4px;background:#0008;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}.drafts .tx{flex:1;min-width:0}.drafts small{display:block;color:var(--mute)}
+.xchips{display:flex;gap:8px;overflow-x:auto;padding:4px 12px 10px;scrollbar-width:none}.xchips::-webkit-scrollbar{display:none}.xchips button{flex:none;padding:7px 14px;border-radius:10px;border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap}.xchips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.reel.fast::after{content:"2x ▸▸";position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#0008;color:#fff;font-weight:700;font-size:14px;padding:6px 14px;border-radius:16px;z-index:5;animation:fd .2s}
+.reel.fast .rside,.reel.fast .rbot{opacity:0;transition:opacity .2s}
+.vanbar{position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:4;margin:0 12px 8px;padding:8px 12px;border-radius:12px;background:#1a1a2e;color:#fff;font-size:12.5px;display:flex;align-items:center;gap:8px}.vanbar button{margin-left:auto;color:#8ab4ff;font-weight:700;flex:none}
+.sysmsg{text-align:center;color:var(--mute);font-size:12.5px;margin:10px 0}
+.cperm{z-index:4}
+.cview:has(.cperm:not([hidden])) :is(.cside,.csub,.cfx,.cshut,.cfxn){display:none}
