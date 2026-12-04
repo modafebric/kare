@@ -153,7 +153,7 @@ async function compress(file,max=1440){const im=await fileImage(file),k=Math.min
 const canvasBlob=(c,type='image/jpeg',q=.9)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas')),type,q));
 async function upload(file,onp){
  if(S.api.upload)return S.api.upload(file,onp);
- const isImg=file.type?.startsWith('image/')&&file.type!=='image/png',body=new FormData();body.append('file',isImg&&!(file instanceof Blob&&file.preprocessed)?await compress(file):file);body.append('upload_preset',CONFIG.cloudinary.preset);
+ const isImg=file.type?.startsWith('image/')&&file.type!=='image/png',body=new FormData();const uid0=`k${Date.now().toString(36)}${Math.random().toString(36).slice(2,10)}`,f0=isImg&&!(file instanceof Blob&&file.preprocessed)?await compress(file):file,ext=(f0.type||'').split('/')[1]?.split(';')[0]||'bin';body.append('file',f0,`${uid0}.${ext}`);body.append('upload_preset',CONFIG.cloudinary.preset);body.append('public_id',uid0);
  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',`https://api.cloudinary.com/v1_1/${encodeURIComponent(CONFIG.cloudinary.cloud)}/auto/upload`);
   x.upload.onprogress=e=>e.lengthComputable&&onp&&onp(e.loaded/e.total);
   x.onload=()=>{try{const j=JSON.parse(x.responseText);if(x.status>=300||!j.secure_url)return rej(new Error(j.error?.message||'upload'));res({url:j.secure_url,type:j.resource_type==='video'?(j.is_audio?'audio':'video'):'image',dur:j.duration||0,w:j.width||0,h:j.height||0})}catch(e){rej(e)}};
@@ -507,7 +507,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
