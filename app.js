@@ -1670,7 +1670,9 @@ function startData(){rememberAcct();
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,90000);document.addEventListener('visibilitychange',ping);
  const r=routeHash();if(r)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();
 }
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false;
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,10*60e3)}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
 (async()=>{
  try{if(window.KARE_MOCK)S.api=window.KARE_MOCK;else S.api=await firebaseApi(acctSlot())}
  catch(e){console.error(e);cur={v:'setup'};draw();return}
