@@ -302,10 +302,10 @@ function draw(soft){
  const V={load:()=>'<div class="splash"><div class="logo"><i></i>Kare</div></div>',setup:vSetup,welcome:vWelcome,signup:vSignup,verify:vVerify,reset:vReset,profile:vProfileSetup,
   home:vHome,explore:vExplore,tag:vTag,place:vPlace,reels:vReels,notif:vNotif,reqs:vReqs,me:()=>vProfile(ME()),user:()=>vProfile(cur.a),post:vPost,people:vPeople,
   dms:vDms,chat:vChat,settings:vSettings,privacy:vPrivacy,cf:vCF,blocked:vBlocked,mutedv:vMuted,hw:vHW,archive:vArchive,liked:vLiked,about:vAbout};
- const m=$('#main');m.innerHTML=(V[v]||vHome)();
+ const m=$('#main'),sameV=soft&&S.lastV===v+'|'+JSON.stringify(cur.a??'');S.lastV=v+'|'+JSON.stringify(cur.a??'');if(sameV)morph(m,(V[v]||vHome)());else m.innerHTML=(V[v]||vHome)();
  if(!soft&&S.dir&&S.vt)S.dir='';if(!soft&&S.dir){m.classList.remove('slide-fwd','slide-back');void m.offsetWidth;m.classList.add(S.dir==='back'?'slide-back':'slide-fwd');S.dir=''}
  bindCar();observeMedia();if(v==='reels')bindReels();if(v==='home')bindMore();
- if(v==='chat')scrollTo(0,document.body.scrollHeight);else if(soft)scrollTo(0,y);
+ if(v==='chat'){if(!sameV)scrollTo(0,document.body.scrollHeight)}else if(soft&&!sameV)scrollTo(0,y);
  if(S.openC)renderComments();
 }
 
@@ -495,7 +495,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 5.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 5.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -527,7 +527,8 @@ function barHTML(){const rp=replyTo?`<div class="rpbar"><div><b>${replyTo.from==
 function chatBody(){const ci=chatInfo(cur.a),c=ci.c,hid=c?.hid?.[ME()]||0;let last=0,prev=null;const msgs=[...chatMsgs,...pendingFor(cur.a)].filter(m=>m.t>hid&&!hidden(m.from)),lm=msgs.filter(m=>m.from===ME()).at(-1);
  const html=msgs.map((m,idx)=>{const gap=m.t-last>H;last=m.t;const me=m.from===ME(),next=msgs[idx+1],tail=!next||next.from!==m.from||next.t-m.t>H;let b;
   const quote=(m.rp?`<div class="quote">${m.rp.from===ME()?'Sen':esc(handle(m.rp.from))}: ${esc(String(m.rp.x||'').slice(0,60))}</div>`:'')+(m.nq?`<div class="quote">${me?'Notuna yanıt verdin':'Notuna yanıt verdi'}: ${esc(String(m.nq).slice(0,60))}</div>`:'');
-  if(m.k==='img'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}" data-view="${esc(m.url)}">${imgTag(m.url,600,'','','c_limit')}</div>`;
+  if(m.local)b=`<div class="bub pic me upl" data-mid="${esc(m.id)}">${m.k==='video'?`<video src="${esc(m.url)}" muted playsinline preload="metadata"></video>`:`<img src="${esc(m.url)}" alt="">`}${m.failed?'':`<span class="uprog"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" class="p" style="stroke-dashoffset:${94.2*(1-(m.prog||0))}"/></svg></span>`}</div>`;
+  else if(m.k==='img'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}" data-view="${esc(m.url)}">${imgTag(m.url,600,'','','c_limit')}</div>`;
   else if(m.k==='video'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}"><video src="${esc(tf(m.url,'q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} playsinline controls preload="metadata"></video></div>`;
   else if(m.k==='voice'&&okUrl(m.url))b=`<button class="bub vb ${me?'me':''}" data-mid="${esc(m.id)}" data-play="${esc(m.url)}">${vAu.dataset.src===m.url&&!vAu.paused?I.pause:I.play}<span class="wv"></span><span>${fmtT(num(m.dur,0,600,0))}</span></button>`;
   else if(m.k==='post'){const p=findP(m.p);b=`<button class="bub card" data-mid="${esc(m.id)}" data-go="post" data-a="${esc(m.p)}"><div class="cardh">${p?av(p.u,24,'no')+'<b>'+esc(handle(p.u))+'</b>':'<b>Gönderi</b>'}</div>${p?thumb(p.media?.[0],440):'<div class="sk" style="aspect-ratio:1"></div>'}${p?.cap?`<div class="cardc">${esc(p.cap.slice(0,80))}</div>`:''}</button>`}
@@ -536,12 +537,12 @@ function chatBody(){const ci=chatInfo(cur.a),c=ci.c,hid=c?.hid?.[ME()]||0;let la
   if(m.pending||m.failed)b=b.replace(/class="(bub|msgstory)/,'class="$1 '+(m.failed?'fail':'pend'));if(m.failed)b+=`<button class="failtx" data-retry="${esc(m.id)}">${I.info||'!'} Gönderilemedi · Tekrar dene</button>`;
   const rx=Object.entries(m.re||{}).filter(([u,e])=>typeof e==='string'&&e.length<9).map(([,e])=>e);
   const snd=ci.g&&!me&&prev!==m.from?`<div class="snd">${esc(handle(m.from))}</div>`:'';prev=m.from;
-  return (gap?`<div class="tm">${new Date(m.t).toLocaleString('tr-TR',{weekday:Date.now()-m.t>DAY?'short':undefined,hour:'2-digit',minute:'2-digit'})}</div>`:'')+snd+`<div class="msgw ${me?'me':'th'}">${!me&&ci.g?`<span class="mav">${tail?av(m.from,26,'no'):''}</span>`:''}<div class="mcol">${quote}${b}${rx.length?`<span class="rx">${[...new Set(rx)].map(esc).join('')}${rx.length>1?' '+rx.length:''}</span>`:''}</div></div>`}).join('');
+  return (gap?`<div class="tm">${new Date(m.t).toLocaleString('tr-TR',{weekday:Date.now()-m.t>DAY?'short':undefined,hour:'2-digit',minute:'2-digit'})}</div>`:'')+snd+`<div class="msgw ${me?'me':'th'}" data-k="${esc(m.from+'_'+m.t)}">${!me&&ci.g?`<span class="mav">${tail?av(m.from,26,'no'):''}</span>`:''}<div class="mcol">${quote}${b}${rx.length?`<span class="rx">${[...new Set(rx)].map(esc).join('')}${rx.length>1?' '+rx.length:''}</span>`:''}</div></div>`}).join('');
  const others=ci.m.filter(x=>x!==ME()),seenBy=lm&&c?others.filter(o=>(c.seen?.[o]||0)>=lm.t):[];
  const typing=c&&others.filter(o=>(c.ty?.[o]||0)>Date.now()-6000);
  return html+(lm&&msgs.at(-1)?.from===ME()?`<div class="seen">${seenBy.length?(ci.g?(seenBy.length===others.length?'Herkes gördü':seenBy.map(handle).map(esc).join(', ')+' gördü'):'Görüldü '+ago(c.seen[others[0]])):lm.failed?'':lm.pending?'Gönderiliyor…':'Gönderildi'}</div>`:'')+(typing&&typing.length?`<div class="msgw th">${ci.g?`<span class="mav">${av(typing[0],26,'no')}</span>`:''}<div class="bub typing"><i></i><i></i><i></i></div></div>`:'')}
-function renderChat(){const el=$('#chat');if(!el)return;const atBottom=innerHeight+scrollY>=document.body.scrollHeight-140;el.innerHTML=chatBody();if(atBottom)scrollTo(0,document.body.scrollHeight)}
-setInterval(()=>{if(cur.v==='chat'&&S.chats.find(x=>x.id===cur.a)?.ty)renderChat()},2500);
+function renderChat(){const el=$('#chat');if(!el)return;const atBottom=innerHeight+scrollY>=document.body.scrollHeight-140,h0=document.body.scrollHeight;morph(el,chatBody());if(atBottom&&document.body.scrollHeight!==h0||atBottom&&S.toBottom){S.toBottom=0;scrollTo(0,document.body.scrollHeight)}}
+setInterval(()=>{if(cur.v==='chat'&&Object.entries(S.chats.find(x=>x.id===cur.a)?.ty||{}).some(([u,v])=>u!==ME()&&v>Date.now()-9000))renderChat()},2500);
 
 /* ===================== Sayfalar, yorumlar, oluşturma ===================== */
 function sheet(title,body,o={}){const s=document.createElement('div');s.className='sheet'+(o.full?' full':'');s.innerHTML=`<div class="card">${o.full?'':'<div class="grab"></div>'}${title!==''?`<h3>${o.left||''}<span>${title}</span>${o.nx||`<button class="ib" data-x aria-label="Kapat">${I.x}</button>`}</h3>`:''}<div class="cbody" style="${o.pad===0?'padding:0':''}">${body}</div>${o.foot||''}</div>`;
@@ -952,9 +953,9 @@ function bindReels(){const box=$('#reels');if(!box)return;rio&&rio.disconnect();
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b)return;c._b=1;c.addEventListener('scroll',()=>{const i=Math.round(c.scrollLeft/c.clientWidth),a=c.closest('.post');if(!a)return;a.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',i===j));const n=a.querySelector('.cnt');if(n){n.textContent=(i+1)+'/'+c.children.length;n.classList.add('show');clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),1500)}},{passive:true})})}
 
 /* ---------- chat actions ---------- */
-async function sendTo(cid,msg){const ci=chatInfo(cid);if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other)))return toast('Bu kişiyle mesajlaşamazsın');msg.t=Date.now();
+async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other)))return toast('Bu kişiyle mesajlaşamazsın');msg.t=Date.now();
  if(replyTo&&cur.v==='chat'&&cur.a===cid){msg.rp={id:replyTo.id,x:String(replyTo.x||(replyTo.k==='img'?'📷 Fotoğraf':replyTo.k==='voice'?'🎤 Sesli mesaj':'')).slice(0,80),from:replyTo.from};replyTo=null;const b=$('#cbar');if(b)b.innerHTML=barHTML()}
- const ob=outboxAdd(cid,msg);try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
+ const ob=ob0||outboxAdd(cid,msg);if(ob0){ob0.t=msg.t;ob0.pending=1}try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
 const sendDM=(u,msg)=>sendTo(cidOf(u),msg);
 let rec=null,recT=null;
 async function startRec(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
@@ -967,7 +968,9 @@ function stopRec(send){if(!rec)return;const r=rec;rec=null;clearInterval(recT);c
   try{const u=await upload(f);let url=u.url;if(url.includes('/upload/'))url=url.replace(/\.[a-z0-9]+$/i,'.mp3');await sendTo(cid,{k:'voice',url,dur:Math.round(dur),x:''})}catch(e){err(e)}};
  r.mr.stop();const b=$('#cbar');if(b)b.innerHTML=barHTML()}
 function playVoice(url){if(vAu.dataset.src===url&&!vAu.paused){vAu.pause();return renderChat()}vAu.src=url;vAu.dataset.src=url;vAu.play().catch(()=>toast('Ses çalınamadı'));vAu.onended=vAu.onpause=()=>renderChat();renderChat()}
-async function sendMedia(files){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük');continue}const isV=f.type.startsWith('video/');toast(isV?'Video gönderiliyor…':'Fotoğraf gönderiliyor…');try{const r=await upload(f);await sendTo(cur.a,{k:isV?'video':'img',url:r.url,x:''})}catch(e){err(e)}}}
+async function sendMedia(files,cid=cur.a){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
+  const ob=outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now()});ob.local=1;ob.file=f;ob.prog=.02;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
+  try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:''},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
  const s=sheet('',`<div class="rxbar">${['❤️','😂','😮','😢','😡','👍'].map(e=>`<button data-rx="${e}" class="${m.re?.[ME()]===e?'on':''}">${e}</button>`).join('')}<button data-rxp class="rxp" aria-label="Diğer emojiler">${I.plus}</button></div><div class="menu">
   <button data-mm="rp">${I.reply} Yanıtla</button>${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});
@@ -1160,7 +1163,7 @@ async function openCamera(mode){
   if(G)return G.draw(vid,vw(),vh(),o);const W=cv.width,H=cv.height,va=vw()/vh(),ca=W/H;let sw,sh;if(va>ca){sh=vh();sw=sh*ca}else{sw=vw();sh=sw/ca}sw/=C.z;sh/=C.z;g2.save();if(o.m){g2.translate(W,0);g2.scale(-1,1)}g2.drawImage(vid,(vw()-sw)/2,(vh()-sh)/2,sw,sh,0,0,W,H);g2.restore()};
  const loop=()=>{if(C.dead)return;render();C.raf=requestAnimationFrame(loop)};
  const snap=(W,H)=>{const ow=cv.width,oh=cv.height;cv.width=W;cv.height=H;if(g2)g2=cv.getContext('2d');render();const o=document.createElement('canvas');o.width=W;o.height=H;o.getContext('2d').drawImage(cv,0,0);cv.width=ow;cv.height=oh;if(g2)g2=cv.getContext('2d');render();return o};
- const toBlob=(c,t='image/jpeg',q=.92)=>new Promise(r=>c.toBlob(r,t,q));
+ const toBlob=(c,t='image/jpeg',q=.92)=>new Promise(r=>{try{c.toBlob(b=>{if(b&&b.size>1000)return r(b);fetch(c.toDataURL(t,q)).then(x=>x.blob()).then(r,()=>r(null))},t,q)}catch(e){r(null)}});
 
  /* --- streams --- */
  const perm=(kind)=>{const p=$c('#cperm');p.hidden=false;p.innerHTML=`<div>${CI.gal}<b>${kind==='none'?'Kamera bulunamadı':'Kamerana erişmemize izin ver'}</b><p>${kind==='none'?'Bu cihazda kullanılabilir bir kamera yok. Galeriden seçerek paylaşabilirsin.':'Fotoğraf ve video çekmek için kamera izni gerekiyor. iPhone’da <b>Ayarlar → Safari → Kamera</b> bölümünden “İzin Ver”i seç, sonra tekrar dene.'}</p>${kind==='none'?'':'<button class="btn pri" data-c="retry">Tekrar dene</button>'}<button class="btn" data-c="gal">Galeriden seç</button></div>`};
@@ -1203,7 +1206,7 @@ async function openCamera(mode){
  /* --- capture --- */
  const photoCanvas=async()=>{if(C.flash){if(C.torch){await torch(true);await new Promise(r=>setTimeout(r,450))}else if(C.face==='user'){const f=$c('#cflash');f.classList.add('on');await new Promise(r=>setTimeout(r,320))}}
   const o=snap(1080,1920);$c('#cflash').classList.remove('on');if(C.flash&&C.torch)torch(false);const f=$c('#cflash');f.classList.add('shot');setTimeout(()=>f.classList.remove('shot'),180);return o};
- const photo=async()=>{const c=await photoCanvas();finish(new File([await toBlob(c)],'kare-'+Date.now()+'.jpg',{type:'image/jpeg'}))};
+ const photo=async()=>{busy(true);try{const c=await photoCanvas(),bl=await toBlob(c);if(!bl)throw new Error('blob');finish(new File([bl],'kare-'+Date.now()+'.jpg',{type:'image/jpeg'}))}finally{busy(false)}};
  const pickMime=()=>['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>window.MediaRecorder?.isTypeSupported?.(x))||'';
  const canRec=()=>!!(window.MediaRecorder&&cv.captureStream);
  const getMic=async()=>{if(C.astream||C.noMic)return;try{C.astream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){C.noMic=true;toast('Mikrofon izni yok, video sessiz kaydedilecek')}};
@@ -1222,9 +1225,10 @@ async function openCamera(mode){
   const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:4e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;busy(false);
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};
- const countdown=n=>new Promise(res=>{const el=$c('#ccount');w.classList.add('cnt');const step=()=>{if(C.dead)return;if(n===0){el.textContent='';w.classList.remove('cnt');return res()}el.textContent=n;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');n--;setTimeout(step,1000)};step()});
- const shoot=async()=>{if(C.busy)return;if(C.rec)return recStop();if(vid.readyState<2)return;
-  if(C.timer){busy(true);await countdown(C.timer);busy(false);if(C.dead)return}
+ const countdown=n=>new Promise(res=>{const el=$c('#ccount');w.classList.add('cnt');C.cd={cancel:()=>{clearTimeout(C.cd?.t);C.cd=null;el.textContent='';w.classList.remove('cnt');res(false)}};const step=()=>{if(C.dead||!C.cd)return;if(n===0){C.cd=null;el.textContent='';w.classList.remove('cnt');return res(true)}el.innerHTML=`<span>${n}</span>`;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');haptic();n--;C.cd.t=setTimeout(step,1000)};step()});
+ const shoot=async()=>{try{await shoot0()}catch(e){console.warn(e);busy(false);toast('Çekim yapılamadı, tekrar dene')}};
+ const shoot0=async()=>{if(C.cd)return C.cd.cancel();if(C.busy)return;if(C.rec)return recStop();if(vid.readyState<2)return toast('Kamera hazırlanıyor…');
+  if(C.timer){const ok=await countdown(C.timer);if(!ok||C.dead)return}
   if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
 
  /* --- finish / close --- */
@@ -1256,11 +1260,11 @@ async function openCamera(mode){
   if(e.target.closest('.cside.mini'))$c('#cside').classList.remove('mini')});
  // shutter: tap = photo, hold = video, drag up while recording = zoom
  const sh=$c('#cshut');let hold=null,held=false,y0=0,z0=1;
- sh.addEventListener('pointerdown',e=>{if(C.busy||vid.readyState<2)return;e.preventDefault();sh.setPointerCapture?.(e.pointerId);held=false;y0=e.clientY;z0=C.z;sh.classList.add('down');
+ sh.addEventListener('pointerdown',e=>{if(C.cd){e.preventDefault();return}if(C.busy||vid.readyState<2)return;e.preventDefault();sh.setPointerCapture?.(e.pointerId);held=false;y0=e.clientY;z0=C.z;sh.classList.add('down');
   if(!C.rec&&!C.hands&&!C.tool&&!C.timer)hold=setTimeout(()=>{held=true;recStart()},280)});
  sh.addEventListener('pointermove',e=>{if(C.rec&&held)C.z=Math.max(1,Math.min(5,z0+(y0-e.clientY)/70))});
  const up=()=>{sh.classList.remove('down');clearTimeout(hold);if(held){held=false;return recStop()}};
- sh.addEventListener('pointerup',e=>{const wasHeld=held;up();if(!wasHeld&&!C.busy)shoot()});sh.addEventListener('pointercancel',up);sh.addEventListener('contextmenu',e=>e.preventDefault());
+ sh.addEventListener('pointerup',e=>{const wasHeld=held;up();if(!wasHeld&&(!C.busy||C.cd))shoot()});sh.addEventListener('pointercancel',up);sh.addEventListener('contextmenu',e=>e.preventDefault());
  // preview gestures: pinch zoom, double-tap flip, swipe to change mode
  let tg=null,lastTap=0;
  view.addEventListener('touchstart',e=>{if(e.target.closest('.cbot,.cside,.ctop,.csub,.cperm'))return tg=null;if(e.touches.length===2){const [a,b]=e.touches;tg={pinch:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:C.z}}else tg={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now(),mv:false}},{passive:true});
@@ -1375,9 +1379,9 @@ function reqRow(){const r=reqChats();if(!r.length)return'';const us=r.slice(0,2)
  return `<button class="reqrow2" data-dmt="req"><span class="stack2">${us.map(u=>av(u,40,'no')).join('')}</span><div class="tx"><b>Mesaj istekleri</b><small>${esc(handle(us[0]))}${r.length>1?` ve ${r.length-1} kişi daha`:''} sana mesaj göndermek istiyor</small></div><i class="dot"></i></button>`}
 function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m=>m.from===ME()&&m.t===p.t))}
 function outboxAdd(cid,msg){const o={...msg,id:'tmp'+msg.t+Math.random().toString(36).slice(2,6),cid,from:ME(),pending:1};S.outbox.push(o);if(cur.v==='chat'&&cur.a===cid){renderChat();scrollTo(0,document.body.scrollHeight)}return o}
-function outboxFail(o,e){o.pending=0;o.failed=1;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
+function outboxFail(o,e){o.pending=0;o.failed=1;o.prog=0;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
 function outboxDone(o){o.pending=0;setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o)},15000)}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o)return;S.outbox=S.outbox.filter(x=>x!==o);const {id,cid,from,pending,failed,...msg}=o;haptic();sendTo(cid,msg)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o)return;S.outbox=S.outbox.filter(x=>x!==o);const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(file)return sendMedia([file],cid);sendTo(cid,msg)});
 
 /* in-app message banner (like iOS notifications while the app is open) */
 function msgBanner(l){const first=!S.chatInit;S.chatInit=1;const prev=S.chatLast||{},nx={};
@@ -1390,6 +1394,26 @@ function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=cha
  b.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});b.addEventListener('touchmove',e=>{if(y0===null)return;const d=Math.min(0,e.touches[0].clientY-y0);b.style.transform=`translate(-50%,${d}px)`},{passive:true});
  b.addEventListener('touchend',e=>{if(y0===null)return;const d=e.changedTouches[0].clientY-y0;y0=null;if(d<-30){clearTimeout(T);hide()}else b.style.transform=''})}
 function resetSession(){S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;chatMsgs=[];document.querySelector('.mbanner')?.remove()}
+
+/* tiny DOM morph: updates only what changed so images, videos and inputs don't flash */
+function morph(from,html){const t=document.createElement('template');t.innerHTML=html;morphKids(from,t.content)}
+const mkey=n=>n.nodeType===1?(n.getAttribute('data-k')||n.getAttribute('data-id')||n.id||null):null;
+function msame(a,b){if(a.nodeType!==b.nodeType)return false;if(a.nodeType!==1)return true;return a.tagName===b.tagName&&mkey(a)===mkey(b)}
+function morphKids(a,b){let ac=a.firstChild,bc=b.firstChild;
+ while(bc){const nb=bc.nextSibling;
+  if(!ac)a.appendChild(bc);
+  else if(msame(ac,bc)){morphNode(ac,bc);ac=ac.nextSibling}
+  else{const k=mkey(bc);let m=null;if(k)for(let x=ac.nextSibling;x;x=x.nextSibling)if(mkey(x)===k){m=x;break}
+   if(m){a.insertBefore(m,ac);morphNode(m,bc)}else a.insertBefore(bc,ac)}
+  bc=nb}
+ while(ac){const n=ac.nextSibling;a.removeChild(ac);ac=n}}
+function morphNode(a,b){if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+ const tag=a.tagName;if((tag==='IMG'||tag==='VIDEO'||tag==='AUDIO'||tag==='IFRAME')&&a.getAttribute('src')!==b.getAttribute('src')){a.replaceWith(b);return}
+ for(const at of [...a.attributes])if(!b.hasAttribute(at.name))a.removeAttribute(at.name);
+ for(const at of [...b.attributes]){if(at.name==='class'&&tag==='IMG'&&a.classList.contains('ld')){const v=at.value+' ld';if(a.getAttribute('class')!==v)a.setAttribute('class',v);continue}
+  if(at.name==='value'&&(tag==='INPUT'||tag==='TEXTAREA'))continue;if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value)}
+ if((tag==='INPUT'||tag==='TEXTAREA')&&document.activeElement!==a){const v=tag==='TEXTAREA'?b.value:(b.getAttribute('value')??'');if(a.type!=='file'&&a.type!=='checkbox'&&a.value!==v)a.value=v}
+ if(tag==='TEXTAREA'||tag==='CANVAS'||tag==='VIDEO')return;morphKids(a,b)}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false;
