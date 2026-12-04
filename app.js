@@ -185,10 +185,11 @@ function cropRect(iw,ih,ar,cs){const fr=ar,ir=iw/ih;let sw,sh;if(ir>fr){sh=ih;sw
 function renderPhoto(im,ar,cs,adj,W){const H2=Math.round(W/ar),c=document.createElement('canvas');c.width=W;c.height=H2;const x=c.getContext('2d',{willReadFrequently:true});const [sx,sy,sw,sh]=cropRect(im.naturalWidth||im.width,im.naturalHeight||im.height,ar,cs);x.drawImage(im,sx,sy,sw,sh,0,0,W,H2);applyAdj(x,W,H2,adj);return c}
 
 /* ===================== Firebase veri katmanı ===================== */
-async function firebaseApi(){
+let FB_MODS=null;const FB_APPS={};
+async function firebaseApi(slot=0){
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
- const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
- const app=initializeApp(CONFIG.firebase),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
+ FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
+ const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
  const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField}=F;
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
  const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
@@ -294,7 +295,7 @@ function draw(soft){
   home:`<button class="logo" data-act="feedmode" aria-label="Akış türü"><i></i>Kare${I.down.replace('class="i"','class="i" style="width:18px;height:18px;margin-left:-2px"')}</button><div class="sp"></div><button class="ib badge" data-tab="notif" aria-label="Bildirimler">${I.heart}${nn?`<b>${nn>9?'9+':nn}</b>`:''}</button><button class="ib badge" data-go="dms" aria-label="Mesajlar">${I.send}${uc?`<b>${uc}</b>`:''}</button>`,
   people:`${bk}<h1>${esc(cur.a?.t||'')}</h1>`,
   dms:`${bk}<h1>${esc(S.me?.h||'Mesajlar')}</h1><div class="sp"></div><button class="ib" data-act="newdm" aria-label="Yeni mesaj">${I.edit}</button>`,
-  me:`<button class="h1btn" data-act="acctinfo"><h1>${S.me?.priv?'🔒 ':''}${esc(S.me?.h||'')}</h1></button><div class="sp"></div><button class="ib" data-act="create" aria-label="Oluştur">${I.plus}</button><button class="ib" data-go="settings" aria-label="Ayarlar">${I.menu}</button>`,
+  me:`<button class="h1btn" data-act="acctinfo"><h1>${S.me?.priv?'🔒 ':''}${esc(S.me?.h||'')}</h1>${I.down.replace('class="i"','class="i" style="width:18px;height:18px;margin-left:2px"')}${accts().length>1?'<i class="dot" style="margin-left:4px"></i>':''}</button><div class="sp"></div><button class="ib" data-act="create" aria-label="Oluştur">${I.plus}</button><button class="ib" data-go="settings" aria-label="Ayarlar">${I.menu}</button>`,
   user:`${bk}<h1>${U(cur.a).priv?'🔒 ':''}${esc(handle(cur.a))}</h1><div class="sp"></div><button class="ib" data-act="umenu" aria-label="Seçenekler">${I.dots}</button>`,
   tag:`${bk}<h1>#${esc(cur.a)}</h1>`,place:`${bk}<h1>${esc(cur.a)}</h1>`,
   chat:ci?`${bk}<button data-act="chatinfo" class="chathd">${ci.g?groupAv(ci,32):avOn(ci.other,32)}<div><b>${esc(ci.g?ci.name||'Grup':U(ci.other).n||handle(ci.other))}</b><small>${ci.g?ci.m.length+' üye':esc(lastSeen(ci.other)||handle(ci.other))}</small></div></button>${!ci.g?`<button class="ib" data-go="user" data-a="${esc(ci.other)}" aria-label="Profil">${I.info}</button>`:''}`:''
@@ -314,7 +315,7 @@ function draw(soft){
 const validE=e=>/^[a-z0-9._%+-]{1,64}@gmail\.com$/.test(e);
 function vSetup(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Uygulama yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p><button class="btn pri big w" onclick="location.reload()">Yenile</button></div>`}
 const gIcon='<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-function vWelcome(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Arkadaşlarının fotoğraf ve videolarını gör.</p>
+function vWelcome(){return acctBackBtn()+`<div class="gate"><div class="logo"><i></i>Kare</div><p>Arkadaşlarının fotoğraf ve videolarını gör.</p>
  <button class="gbtn" data-act="google">${gIcon} Google ile devam et</button><div class="or">veya</div>
  <form id="fIn"><label class="fld"><span>Gmail adresi</span><input id="ie" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="ornek@gmail.com" required></label>
  <label class="fld pw"><span>Şifre</span><input id="ip" type="password" autocomplete="current-password" required><button type="button" class="ib" data-act="showpw" aria-label="Şifreyi göster">${I.eye}</button></label><button class="btn pri big w">Giriş yap</button></form>
@@ -496,7 +497,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 5.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 5.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1487,6 +1488,29 @@ async function vanishSweep(cid){const c=S.chats.find(x=>x.id===cid);if(!c)return
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="vanoff"]')){e.stopPropagation();toggleVanish(cur.a)}},true);
 {let lastV='';setInterval(()=>{const v=cur.v==='chat'?cur.a:'';if(lastV&&v!==lastV)vanishSweep(lastV);lastV=v},1000)}
 
+/* ---------- v6.3: multiple accounts (each signed in on its own Firebase app slot) ---------- */
+const acctSlot=()=>+(ls.get('kare-slot')||0);
+const accts=()=>ls.json('kare-accts',[]).filter(a=>a&&a.uid);
+const saveAccts=l=>ls.set('kare-accts',JSON.stringify(l.slice(0,5)));
+let authUnsub=null;
+function bindAuth(){authUnsub&&authUnsub();authUnsub=S.api.onAuth(u=>{S.au=u;if(!u){stopAll();S.me=null;dropAcct(acctSlot());cur={v:'welcome'};return draw()}afterAuth()})||null}
+function rememberAcct(){if(!S.me||!S.au)return;const slot=acctSlot(),l=accts().filter(a=>a.slot!==slot&&a.uid!==S.au.uid);l.push({slot,uid:S.au.uid,h:S.me.h,n:S.me.n||'',av:S.me.av||''});l.sort((a,b)=>a.slot-b.slot);saveAccts(l)}
+function dropAcct(slot){saveAccts(accts().filter(a=>a.slot!==slot))}
+async function switchAcct(slot){if(window.KARE_MOCK)return toast('Bu önizlemede hesap değiştirilemez');if(slot===acctSlot())return;
+ document.querySelectorAll('.sheet').forEach(close);stopAll();S.me=null;S.au=null;cur={v:'load'};draw();ls.set('kare-slot',slot);
+ try{S.api=await firebaseApi(slot);bindAuth();haptic()}catch(e){err(e)}}
+function freeSlot(){const used=new Set(accts().map(a=>a.slot));used.add(acctSlot());for(let i=1;i<6;i++)if(!used.has(i))return i;return -1}
+async function addAcct(){if(accts().length>=5)return toast('En fazla 5 hesap ekleyebilirsin');const s=freeSlot();if(s<0)return toast('En fazla 5 hesap ekleyebilirsin');await switchAcct(s)}
+async function logoutCurrent(){const cur0=acctSlot(),others=accts().filter(a=>a.slot!==cur0);try{await S.api.signOut()}catch(e){return err(e)}dropAcct(cur0);if(others.length)switchAcct(others[0].slot)}
+function acctSheet(){rememberAcct();const l=accts(),me=acctSlot();
+ const s=sheet('',`<div class="accts">${l.map(a=>`<button class="acct" data-acct="${a.slot}">${S.users[a.uid]?av(a.uid,52,'no'):`<span class="fakeav">${esc((a.h||'?')[0].toUpperCase())}</span>`}<div class="tx"><b>${esc(a.h)}</b><small>${esc(a.n||'')}</small></div>${a.slot===me?`<span class="chk on">${I.check}</span>`:'<span class="chk"></span>'}</button>`).join('')}
+  <button class="acct add" data-acct="new"><span class="addc2">${I.plus}</span><div class="tx"><b>Hesap ekle</b><small>Başka bir hesapla giriş yap ya da yeni hesap aç</small></div></button></div>
+  <div class="menu" style="border-top:1px solid var(--line)"><button data-am="edit">${I.edit} Profili düzenle</button><button data-am="qr">${I.qr} QR kod</button><button data-am="set">${I.gear} Ayarlar</button></div>`,{pad:0});
+ s.addEventListener('click',e=>{const a=e.target.closest('[data-acct]');if(a){const v=a.dataset.acct;if(v==='new')return addAcct();return switchAcct(+v)}
+  const m=e.target.closest('[data-am]')?.dataset.am;if(!m)return;close(s);if(m==='edit')editProfile();if(m==='qr')qrSheet();if(m==='set')go('settings')})}
+function acctBackBtn(){const l=accts().filter(a=>a.slot!==acctSlot());if(!l.length)return'';return `<div class="acback">${l.map(a=>`<button data-acct2="${a.slot}">← <b>@${esc(a.h)}</b> hesabına dön</button>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-acct2]');if(b){e.stopPropagation();switchAcct(+b.dataset.acct2)}},true);
+
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false;
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('.chat [data-mid]');if(!b)return;lpFired=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;haptic(10);msgMenu(b.dataset.mid)},450)});
@@ -1509,7 +1533,7 @@ document.addEventListener('click',async e=>{
  if(act==='showpw'){const i=c('label').querySelector('input');i.type=i.type==='password'?'text':'password';return}
  if(act==='verified'){const b=c('[data-act]');b.disabled=true;try{const u=await S.api.reload();if(u.emailVerified){S.au=u;afterAuth()}else toast('Henüz doğrulanmamış. Gmail\'indeki bağlantıya dokundun mu?')}catch(er){err(er)}b.disabled=false;return}
  if(act==='resend'){try{await S.api.sendVerify();toast('Doğrulama bağlantısı tekrar gönderildi')}catch(er){err(er)}return}
- if(act==='logout')return confirmSheet('Çıkış yapılsın mı?','','Çıkış yap',()=>S.api.signOut());
+ if(act==='logout')return confirmSheet('Çıkış yapılsın mı?',accts().length>1?'Bu hesaptan çıkacaksın, diğer hesabına geçilecek.':'','Çıkış yap',logoutCurrent);
  if(c('#pav')){const [f]=await pick(false,'image/*');if(f){pAv=f;c('#pav').querySelector('.av').innerHTML=`<img src="${esc(URL.createObjectURL(f))}" alt="">`}return}
  /* chat bubbles */
  const mb=c('.chat [data-mid]');
@@ -1551,7 +1575,7 @@ document.addEventListener('click',async e=>{
  if(act==='addstory')return openCamera('story');
  if(act==='mystory')return openStory(ME());
  if(act==='edit')return editProfile();
- if(act==='acctinfo')return menuSheet([{t:'Profili düzenle',ic:I.edit,f:editProfile},{t:'QR kod',ic:I.qr,f:()=>qrSheet()},{t:'Ayarlar',ic:I.gear,f:()=>go('settings')}]);
+ if(act==='acctinfo')return acctSheet();
  if(act==='umenu')return userMenu(cur.a);
  if(act==='similar')return similarSheet(c('[data-act]').dataset.u);
  if(act==='newhl')return newHighlight();
@@ -1633,7 +1657,7 @@ function afterAuth(){
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{err(e);cur={v:'welcome'};draw()}));
 }
-function startData(){
+function startData(){rememberAcct();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);S.feedMode=ls.get('kare-feed')||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
@@ -1648,9 +1672,9 @@ function startData(){
 }
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
- try{if(window.KARE_MOCK)S.api=window.KARE_MOCK;else S.api=await firebaseApi()}
+ try{if(window.KARE_MOCK)S.api=window.KARE_MOCK;else S.api=await firebaseApi(acctSlot())}
  catch(e){console.error(e);cur={v:'setup'};draw();return}
- S.api.onAuth(u=>{S.au=u;if(!u){stopAll();S.me=null;cur={v:'welcome'};return draw()}afterAuth()});
+ bindAuth();
 })();
 
 /* swipe right from the left edge of the feed opens the camera (like Instagram) */
