@@ -40,7 +40,7 @@ service cloud.firestore {
       function pubOk(d) { return d.get('pub', false) == (d.get('pt', 0) > 0); }
       allow read: if signed() && (resource.data.get('pub', false) == true || resource.data.pt > 0 || resource.data.rt > 0 || canSee(resource.data.u));
       allow create: if signed() && request.resource.data.u == me()
-        && request.resource.data.likes.size() == 0 && request.resource.data.cc == 0
+        && request.resource.data.likes.size() == 0 && request.resource.data.cc == 0 && request.resource.data.get('coOk', false) == false
         && request.resource.data.kind in ['post', 'reel'] && shortText(request.resource.data.cap, 2200) && pubOk(request.resource.data)
         && (request.resource.data.pt == 0 || (request.resource.data.pt == request.resource.data.t && !isPrivate()))
         && (request.resource.data.rt == 0 || (request.resource.data.rt == request.resource.data.t && request.resource.data.kind == 'reel' && !isPrivate()));
@@ -52,6 +52,7 @@ service cloud.firestore {
           && (request.resource.data.get('rt', 0) == 0 || (request.resource.data.rt == resource.data.t && resource.data.kind == 'reel' && !isPrivate())))
         || (onlyToggledSelf('likes') && !blockedBy(resource.data.u))
         || (changed().hasOnly(['cc']) && (request.resource.data.cc - resource.data.cc) in [1, -1])
+        || (resource.data.get('co', '') == me() && changed().hasOnly(['coOk', 'co']) && (request.resource.data.get('coOk', false) == true || request.resource.data.get('co', '') == ''))
       );
       match /comments/{cid} {
         allow read: if signed();

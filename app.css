@@ -630,3 +630,4 @@ html[data-vt=tab]::view-transition-old(main){animation:vtfo .16s ease both}html[
 .bub.vb.upl{opacity:.7}
 .clip .seg button{white-space:nowrap;padding:0 12px}.vot{display:flex;flex-direction:column;text-align:left;line-height:1.25}.vot b{font-weight:700}.bub.vo small{margin:0}
 .lightbox{z-index:95}
+.cobar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 12px 10px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:13.5px}.cobar>span{flex:1;min-width:200px}.cobar>div{display:flex;gap:8px;margin-left:auto}
