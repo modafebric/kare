@@ -105,7 +105,8 @@ service cloud.firestore {
       match /msgs/{mid} {
         allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
         allow create: if signed() && request.resource.data.from == me() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (changed().hasOnly(['re'])
+        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (changed().hasOnly(['re']) || changed().hasOnly(['vw']) || changed().hasOnly(['re', 'vw'])
+          || (resource.data.from == me() && changed().hasOnly(['url']) && request.resource.data.url == '')
           || (resource.data.from == me() && changed().hasOnly(['x', 'ed']) && shortText(request.resource.data.x, 2000)));
         allow delete: if signed() && resource.data.from == me();
       }
