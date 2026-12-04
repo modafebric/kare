@@ -73,7 +73,7 @@ service cloud.firestore {
         allow read: if signed() && get(/databases/$(database)/documents/stories/$(sid)).data.u == me();
       }
       match /votes/{vid} {
-        allow create, update: if signed() && vid == me() && request.resource.data.o in [0, 1];
+        allow create, update: if signed() && vid == me() && request.resource.data.o is int && request.resource.data.o >= 0 && request.resource.data.o <= 100;
         allow read: if signed();
       }
       match /answers/{vid} {
