@@ -1,20 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Sadece Gmail'ini doğrulamış kullanıcılar okuyup yazabilir
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
-    // Bir listede sadece kendi kimliğini ekleyip çıkarabilirsin (beğeni)
     function onlyToggledSelf(f) {
       let after = request.resource.data.get(f, []).toSet();
       let before = resource.data.get(f, []).toSet();
-      return changed().hasOnly([f])
-        && after.difference(before).hasOnly([me()])
-        && before.difference(after).hasOnly([me()]);
+      return changed().hasOnly([f]) && after.difference(before).hasOnly([me()]) && before.difference(after).hasOnly([me()]);
     }
     function shortText(x, n) { return x is string && x.size() <= n; }
+    function userDoc(u) { return get(/databases/$(database)/documents/users/$(u)).data; }
+    function canSee(u) { return u == me() || !userDoc(u).get('priv', false) || me() in userDoc(u).get('ok', []); }
+    function blockedBy(u) { return me() in userDoc(u).get('blk', []); }
+    function isPrivate() { return userDoc(me()).get('priv', false); }
 
     match /handles/{h} {
       allow read: if signed();
@@ -23,66 +22,77 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signed();
-      allow create: if signed() && uid == me()
-        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me();
+      allow create: if signed() && uid == me() && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me();
       allow update: if signed() && uid == me() && !changed().hasAny(['h'])
-        && request.resource.data.get('fol', []).size() <= 2000;
-
+        && request.resource.data.get('fol', []).size() <= 2000 && request.resource.data.get('ok', []).size() <= 5000;
       match /priv/{d} { allow read, write: if signed() && uid == me(); }
       match /saved/{pid} { allow read, write: if signed() && uid == me(); }
       match /notifs/{nid} {
         allow read, delete: if signed() && uid == me();
-        allow create: if signed() && uid != me() && request.resource.data.from == me();
+        allow create: if signed() && uid != me() && request.resource.data.from == me() && !blockedBy(uid);
       }
     }
 
     match /posts/{pid} {
-      allow read: if signed();
+      allow read: if signed() && (resource.data.pt > 0 || resource.data.rt > 0 || canSee(resource.data.u));
       allow create: if signed() && request.resource.data.u == me()
         && request.resource.data.likes.size() == 0 && request.resource.data.cc == 0
-        && request.resource.data.kind in ['post', 'reel']
-        && shortText(request.resource.data.cap, 2200);
+        && request.resource.data.kind in ['post', 'reel'] && shortText(request.resource.data.cap, 2200)
+        && (request.resource.data.pt == 0 || (request.resource.data.pt == request.resource.data.t && !isPrivate()))
+        && (request.resource.data.rt == 0 || (request.resource.data.rt == request.resource.data.t && request.resource.data.kind == 'reel' && !isPrivate()));
       allow delete: if signed() && resource.data.u == me();
       allow update: if signed() && (
-        (resource.data.u == me() && changed().hasOnly(['cap', 'loc']))
-        || onlyToggledSelf('likes')
+        (resource.data.u == me() && changed().hasOnly(['cap', 'loc', 'arc', 'pt', 'rt'])
+          && shortText(request.resource.data.cap, 2200)
+          && (request.resource.data.get('pt', 0) == 0 || (request.resource.data.pt == resource.data.t && !isPrivate()))
+          && (request.resource.data.get('rt', 0) == 0 || (request.resource.data.rt == resource.data.t && resource.data.kind == 'reel' && !isPrivate())))
+        || (onlyToggledSelf('likes') && !blockedBy(resource.data.u))
         || (changed().hasOnly(['cc']) && (request.resource.data.cc - resource.data.cc) in [1, -1])
       );
-
       match /comments/{cid} {
         allow read: if signed();
-        allow create: if signed() && request.resource.data.u == me()
-          && shortText(request.resource.data.x, 500) && request.resource.data.likes.size() == 0;
-        allow delete: if signed() && (resource.data.u == me()
-          || get(/databases/$(database)/documents/posts/$(pid)).data.u == me());
+        allow create: if signed() && request.resource.data.u == me() && shortText(request.resource.data.x, 500)
+          && request.resource.data.likes.size() == 0
+          && !blockedBy(get(/databases/$(database)/documents/posts/$(pid)).data.u);
+        allow delete: if signed() && (resource.data.u == me() || get(/databases/$(database)/documents/posts/$(pid)).data.u == me());
         allow update: if signed() && onlyToggledSelf('likes');
       }
     }
 
-    // Yakın arkadaş hikâyelerini sadece listedekiler okuyabilir
     match /stories/{sid} {
       allow read: if signed() && (resource.data.cf == false || resource.data.u == me() || me() in resource.data.aud);
-      allow create: if signed() && request.resource.data.u == me();
+      allow create: if signed() && request.resource.data.u == me() && (request.resource.data.cf == true || !isPrivate());
       allow delete: if signed() && resource.data.u == me();
+      match /views/{vid} {
+        allow create, update: if signed() && vid == me();
+        allow read: if signed() && get(/databases/$(database)/documents/stories/$(sid)).data.u == me();
+      }
     }
 
     match /highlights/{hid} {
-      allow read: if signed();
+      allow read: if signed() && canSee(resource.data.u);
       allow create: if signed() && request.resource.data.u == me();
       allow update, delete: if signed() && resource.data.u == me();
     }
 
-    // Mesajları sadece sohbetteki iki kişi görebilir
-    match /chats/{cid} {
-      allow read: if signed() && me() in resource.data.m;
-      allow create: if signed() && request.resource.data.m.size() == 2 && me() in request.resource.data.m
-        && cid == request.resource.data.m[0] + '_' + request.resource.data.m[1];
-      allow update: if signed() && me() in resource.data.m && request.resource.data.m == resource.data.m;
+    match /reports/{rid} {
+      allow create: if signed() && request.resource.data.from == me();
+    }
 
+    match /chats/{cid} {
+      function isDirect(m) { return m.size() == 2 && cid == m[0] + '_' + m[1]; }
+      allow read: if signed() && me() in resource.data.m;
+      allow create: if signed() && me() in request.resource.data.m && (
+        isDirect(request.resource.data.m)
+        || (request.resource.data.g == true && request.resource.data.adm == me() && request.resource.data.m.size() <= 32));
+      allow update: if signed() && me() in resource.data.m && (
+        request.resource.data.m == resource.data.m
+        || (resource.data.get('g', false) == true && resource.data.adm == me() && request.resource.data.m.size() <= 32 && changed().hasOnly(['m']))
+        || (resource.data.get('g', false) == true && changed().hasOnly(['m']) && request.resource.data.m.toSet() == resource.data.m.toSet().difference([me()].toSet())));
       match /msgs/{mid} {
         allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow create: if signed() && request.resource.data.from == me()
-          && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
+        allow create: if signed() && request.resource.data.from == me() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
+        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && changed().hasOnly(['re']);
         allow delete: if signed() && resource.data.from == me();
       }
     }
