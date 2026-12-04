@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Sadece Gmail'ini doğrulamış kullanıcılar okuyup yazabilir
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Bir listede sadece kendi kimliğini ekleyip çıkarabilirsin (beğeni)
+    function onlyToggledSelf(f) {
+      let after = request.resource.data.get(f, []).toSet();
+      let before = resource.data.get(f, []).toSet();
+      return changed().hasOnly([f])
+        && after.difference(before).hasOnly([me()])
+        && before.difference(after).hasOnly([me()]);
+    }
+    function shortText(x, n) { return x is string && x.size() <= n; }
+
+    match /handles/{h} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.uid == me() && h.matches('^[a-z0-9._]{3,24}$');
+    }
+
+    match /users/{uid} {
+      allow read: if signed();
+      allow create: if signed() && uid == me()
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me();
+      allow update: if signed() && uid == me() && !changed().hasAny(['h'])
+        && request.resource.data.get('fol', []).size() <= 2000;
+
+      match /priv/{d} { allow read, write: if signed() && uid == me(); }
+      match /saved/{pid} { allow read, write: if signed() && uid == me(); }
+      match /notifs/{nid} {
+        allow read, delete: if signed() && uid == me();
+        allow create: if signed() && uid != me() && request.resource.data.from == me();
+      }
+    }
+
+    match /posts/{pid} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.u == me()
+        && request.resource.data.likes.size() == 0 && request.resource.data.cc == 0
+        && request.resource.data.kind in ['post', 'reel']
+        && shortText(request.resource.data.cap, 2200);
+      allow delete: if signed() && resource.data.u == me();
+      allow update: if signed() && (
+        (resource.data.u == me() && changed().hasOnly(['cap', 'loc']))
+        || onlyToggledSelf('likes')
+        || (changed().hasOnly(['cc']) && (request.resource.data.cc - resource.data.cc) in [1, -1])
+      );
+
+      match /comments/{cid} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.u == me()
+          && shortText(request.resource.data.x, 500) && request.resource.data.likes.size() == 0;
+        allow delete: if signed() && (resource.data.u == me()
+          || get(/databases/$(database)/documents/posts/$(pid)).data.u == me());
+        allow update: if signed() && onlyToggledSelf('likes');
+      }
+    }
+
+    // Yakın arkadaş hikâyelerini sadece listedekiler okuyabilir
+    match /stories/{sid} {
+      allow read: if signed() && (resource.data.cf == false || resource.data.u == me() || me() in resource.data.aud);
+      allow create: if signed() && request.resource.data.u == me();
+      allow delete: if signed() && resource.data.u == me();
+    }
+
+    match /highlights/{hid} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.u == me();
+      allow update, delete: if signed() && resource.data.u == me();
+    }
+
+    // Mesajları sadece sohbetteki iki kişi görebilir
+    match /chats/{cid} {
+      allow read: if signed() && me() in resource.data.m;
+      allow create: if signed() && request.resource.data.m.size() == 2 && me() in request.resource.data.m
+        && cid == request.resource.data.m[0] + '_' + request.resource.data.m[1];
+      allow update: if signed() && me() in resource.data.m && request.resource.data.m == resource.data.m;
+
+      match /msgs/{mid} {
+        allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
+        allow create: if signed() && request.resource.data.from == me()
+          && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
+        allow delete: if signed() && resource.data.from == me();
+      }
+    }
+  }
+}
