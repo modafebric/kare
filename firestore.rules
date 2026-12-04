@@ -46,7 +46,7 @@ service cloud.firestore {
         && (request.resource.data.rt == 0 || (request.resource.data.rt == request.resource.data.t && request.resource.data.kind == 'reel' && !isPrivate()));
       allow delete: if signed() && resource.data.u == me();
       allow update: if signed() && (
-        (resource.data.u == me() && changed().hasOnly(['cap', 'loc', 'arc', 'pt', 'rt', 'pub', 'tags', 'alt', 'hl', 'nc', 'pin', 'ptags'])
+        (resource.data.u == me() && changed().hasOnly(['cap', 'loc', 'arc', 'pt', 'rt', 'pub', 'tags', 'alt', 'hl', 'nc', 'pin', 'ptags', 'top'])
           && shortText(request.resource.data.cap, 2200) && pubOk(request.resource.data)
           && (request.resource.data.get('pt', 0) == 0 || (request.resource.data.pt == resource.data.t && !isPrivate()))
           && (request.resource.data.get('rt', 0) == 0 || (request.resource.data.rt == resource.data.t && resource.data.kind == 'reel' && !isPrivate())))
@@ -105,7 +105,8 @@ service cloud.firestore {
       match /msgs/{mid} {
         allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
         allow create: if signed() && request.resource.data.from == me() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && changed().hasOnly(['re']);
+        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (changed().hasOnly(['re'])
+          || (resource.data.from == me() && changed().hasOnly(['x', 'ed']) && shortText(request.resource.data.x, 2000)));
         allow delete: if signed() && resource.data.from == me();
       }
     }
