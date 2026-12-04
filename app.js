@@ -507,7 +507,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1657,53 +1657,84 @@ const CALLI={phone:'<svg class="i" viewBox="0 0 24 24"><path d="M5 3.5h3.2l1.6 4
  end:'<svg class="i" viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M5 3.5h3.2l1.6 4.3-2.2 1.5a11 11 0 0 0 5.1 5.1l1.5-2.2 4.3 1.6V17a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></svg>',
  spk:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>'};
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
-let CALL=null;
-function ringTone(on){if(!on){CALL?.ring?.stop?.();return}try{const ac=new (window.AudioContext||window.webkitAudioContext)();let alive=true;const beep=()=>{if(!alive)return;[0,.45].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=d?520:660;g.gain.setValueAtTime(0,ac.currentTime+d);g.gain.linearRampToValueAtTime(.12,ac.currentTime+d+.03);g.gain.linearRampToValueAtTime(0,ac.currentTime+d+.35);o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.4)});haptic();setTimeout(beep,2200)};beep();return{stop:()=>{alive=false;ac.close().catch(()=>{})}}}catch(e){return{stop(){}}}}
-function callUI(){const c=CALL;if(!c)return;let w=document.querySelector('.callw');if(!w){w=document.createElement('div');w.className='callw';document.body.appendChild(w);document.body.classList.add('noscroll')}
- const vid=c.type==='video',other=c.other,st=c.state;
- const status=st==='out'?'Aranıyor…':st==='in'?(vid?'Görüntülü arama':'Sesli arama'):st==='conn'?'Bağlanıyor…':st==='live'?'<span id="ctime">0:00</span>':st==='fail'?'Bağlantı kurulamadı':'Arama bitti';
- w.className='callw'+(vid?' vid':'')+(st==='live'?' live':'')+(c.camOff?' camoff':'');
- w.innerHTML=`<video class="crem" id="crem" playsinline autoplay></video><video class="cloc" id="cloc" playsinline autoplay muted></video><audio id="caud" autoplay></audio>
-  <div class="cinfo">${st==='live'&&vid?'':av(other,108,'no')}<b>${esc(U(other).n||handle(other))}</b><small>${status}</small></div>
-  <div class="cbtns">${st==='in'?`<button class="cb dec" data-cl="rej" aria-label="Reddet">${CALLI.end}</button><button class="cb acc" data-cl="acc" aria-label="Kabul et">${vid?CALLI.video:CALLI.phone}</button>`
-   :`<button class="cb ${c.muted?'on':''}" data-cl="mute" aria-label="Mikrofon">${c.muted?CALLI.micOff:CALLI.mic}</button>${vid?`<button class="cb ${c.camOff?'on':''}" data-cl="cam" aria-label="Kamera">${CALLI.camOff}</button><button class="cb" data-cl="flip" aria-label="Kamerayı çevir">${CALLI.flip}</button>`:`<button class="cb ${c.spk?'on':''}" data-cl="spk" aria-label="Hoparlör">${CALLI.spk}</button>`}<button class="cb dec" data-cl="end" aria-label="Kapat">${CALLI.end}</button>`}</div>`;
- const lv=w.querySelector('#cloc'),rv=w.querySelector('#crem'),au=w.querySelector('#caud');if(c.local){lv.srcObject=c.local}if(c.remote){(vid?rv:au).srcObject=c.remote;rv.play?.().catch(()=>{});au.play?.().catch(()=>{})}}
-async function getCallMedia(type,face='user'){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:type==='video'?{facingMode:face,width:{ideal:720},height:{ideal:1280}}:false})}
-function newPC(id,mySide,theirSide){const pc=new RTCPeerConnection(ICE);CALL.pc=pc;CALL.remote=new MediaStream();
- pc.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>{if(!CALL.remote.getTracks().includes(t))CALL.remote.addTrack(t)});callUI()};
- pc.onicecandidate=e=>{if(e.candidate)S.api.callCand(id,mySide,e.candidate.toJSON()).catch(()=>{})};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'&&CALL.state!=='live'){CALL.state='live';CALL.t0=Date.now();ringTone(false);callUI();tickCall()}if(s==='failed'){CALL.state='fail';callUI();setTimeout(()=>endCall(true),2500)}};
- CALL.unsubs.push(S.api.callCands(id,theirSide,c=>pc.addIceCandidate(c).catch(()=>{})));return pc}
+CALLI.add='<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/></svg>';
+let CALL=null;const MAXP=4;
+function ringTone(on){if(!on){CALL?.ring?.stop?.();if(CALL)CALL.ring=null;return}try{const ac=new (window.AudioContext||window.webkitAudioContext)();let alive=true;const beep=()=>{if(!alive)return;[0,.45].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=d?520:660;g.gain.setValueAtTime(0,ac.currentTime+d);g.gain.linearRampToValueAtTime(.12,ac.currentTime+d+.03);g.gain.linearRampToValueAtTime(0,ac.currentTime+d+.35);o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.4)});haptic();setTimeout(beep,2200)};beep();return{stop:()=>{alive=false;ac.close().catch(()=>{})}}}catch(e){return{stop(){}}}}
+const peersArr=()=>CALL?[...CALL.peers.values()]:[];
+const livePeers=()=>peersArr().filter(p=>p.state==='live');
+/* ---------- UI (built once, updated in place so videos never flicker) ---------- */
+function callUI(){const c=CALL;if(!c)return;let w=document.querySelector('.callw');
+ if(!w){w=document.createElement('div');w.className='callw';w.innerHTML='<div class="ctiles" id="ctiles"></div><video class="cloc" id="cloc" playsinline autoplay muted></video><div class="cinfo" id="cinfo"></div><div class="cbtns" id="cbtns"></div>';document.body.appendChild(w);document.body.classList.add('noscroll')}
+ const vid=c.type==='video',ps=peersArr(),lp=livePeers(),live=c.state==='live';
+ w.className='callw'+(vid?' vid':'')+(live?' live':'')+(c.camOff?' camoff':'')+' n'+Math.max(1,ps.length);
+ const lv=w.querySelector('#cloc');if(c.local&&lv.srcObject!==c.local)lv.srcObject=c.local;
+ /* tiles */
+ const tl=w.querySelector('#ctiles');[...tl.children].forEach(t=>{if(!c.peers.has(t.dataset.u))t.remove()});
+ ps.forEach(p=>{let t=tl.querySelector(`[data-u="${p.u}"]`);if(!t){t=document.createElement('div');t.className='ctile';t.dataset.u=p.u;t.innerHTML=`<video playsinline autoplay></video><audio autoplay></audio><div class="ctav">${av(p.u,vid?72:88,'no')}</div><span class="ctn"></span>`;tl.appendChild(t)}
+  const v=t.querySelector('video'),a=t.querySelector('audio');if(p.remote){if(vid&&v.srcObject!==p.remote){v.srcObject=p.remote;v.play?.().catch(()=>{})}if(!vid&&a.srcObject!==p.remote){a.srcObject=p.remote;a.play?.().catch(()=>{})}}
+  t.classList.toggle('on',p.state==='live');t.classList.toggle('hasv',vid&&p.state==='live'&&!!p.remote?.getVideoTracks().length);
+  t.querySelector('.ctn').textContent=handle(p.u)+(p.state==='live'?'':p.state==='ring'?' · çalıyor…':' · bağlanıyor…')});
+ /* header info */
+ const names=ps.map(p=>U(p.u).n||handle(p.u));const title=names.length>1?names.slice(0,-1).join(', ')+' ve '+names.at(-1):names[0]||'';
+ const status=c.state==='out'?'Aranıyor…':c.state==='in'?(vid?'Görüntülü arama':'Sesli arama')+(c.inviter&&c.inviter!==c.first?'':'')+(c.ppN>1?` · ${c.ppN+1} kişi`:''):c.state==='conn'?'Bağlanıyor…':live?'<span id="ctime">0:00</span>':c.state==='fail'?'Bağlantı kurulamadı':'Arama bitti';
+ w.querySelector('#cinfo').innerHTML=`${!vid&&ps.length>1&&c.state!=='in'?`<div class="avrow">${ps.map(p=>`<span class="${p.state==='live'?'':'dim'}">${av(p.u,72,'no')}</span>`).join('')}</div>`:c.state==='in'||(!live&&ps.length===1)||(!vid&&ps.length===1)?av(ps[0]?.u||c.from,108,'no'):''}<b>${esc(c.state==='in'?(U(c.from).n||handle(c.from)):title)}</b><small>${status}</small>`;
+ w.querySelector('#cbtns').innerHTML=c.state==='in'?`<button class="cb dec" data-cl="rej" aria-label="Reddet">${CALLI.end}</button><button class="cb acc" data-cl="acc" aria-label="Kabul et">${vid?CALLI.video:CALLI.phone}</button>`
+  :`<button class="cb ${c.muted?'on':''}" data-cl="mute" aria-label="Mikrofon">${c.muted?CALLI.micOff:CALLI.mic}</button>${vid?`<button class="cb ${c.camOff?'on':''}" data-cl="cam" aria-label="Kamera">${CALLI.camOff}</button><button class="cb" data-cl="flip" aria-label="Kamerayı çevir">${CALLI.flip}</button>`:`<button class="cb ${c.spk?'on':''}" data-cl="spk" aria-label="Hoparlör">${CALLI.spk}</button>`}${ps.length<MAXP-1?`<button class="cb" data-cl="add" aria-label="Kişi ekle">${CALLI.add}</button>`:''}<button class="cb dec" data-cl="end" aria-label="Kapat">${CALLI.end}</button>`;
+ if(live&&!c.ti)tickCall()}
 function tickCall(){clearInterval(CALL?.ti);if(!CALL)return;CALL.ti=setInterval(()=>{const el=document.getElementById('ctime');if(el&&CALL?.t0)el.textContent=fmtT((Date.now()-CALL.t0)/1000)},500)}
-async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)return toast('Grup aramaları yakında');const other=ci.other;if(!other||blocked(other)||blockedMe(other))return toast('Bu kişiyi arayamazsın');
+async function getCallMedia(type,face='user'){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:type==='video'?{facingMode:face,width:{ideal:720},height:{ideal:1280}}:false})}
+/* ---------- one peer connection per person (mesh) ---------- */
+async function connectPeer(u,id,role,offer){const c=CALL;if(!c||c.peers.has(u))return;const pc=new RTCPeerConnection(ICE),me=role==='caller'?'cc':'ac',them=role==='caller'?'ac':'cc';
+ const p={u,id,pc,remote:new MediaStream(),state:role==='caller'?'ring':'conn',unsubs:[]};c.peers.set(u,p);
+ pc.ontrack=e=>{(e.streams[0]?.getTracks()||[e.track]).forEach(t=>{if(!p.remote.getTracks().includes(t))p.remote.addTrack(t)});callUI()};
+ pc.onicecandidate=e=>{if(e.candidate)S.api.callCand(id,me,e.candidate.toJSON()).catch(()=>{})};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'&&p.state!=='live'){p.state='live';clearTimeout(p.to);if(CALL&&CALL.state!=='live'){CALL.state='live';CALL.t0=Date.now();ringTone(false)}haptic();callUI()}
+  if(s==='failed'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}};
+ p.unsubs.push(S.api.callCands(id,them,x=>pc.addIceCandidate(x).catch(()=>{})));
+ c.local?.getTracks().forEach(t=>pc.addTrack(t,c.local));
+ p.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.peers.get(u)!==p||!d)return;if(role==='caller'&&d.answer&&!pc.currentRemoteDescription){p.state='conn';callUI();pc.setRemoteDescription(d.answer).catch(()=>{})}
+  if(['end','rej','miss'].includes(d.st)){if(d.st==='rej'&&p.state==='ring')toast(`${handle(u)} aramayı reddetti`);dropPeer(u,false)}}));
+ if(role==='caller'){const off=await pc.createOffer();await pc.setLocalDescription(off);await S.api.callUpdate(id,{offer:{type:off.type,sdp:off.sdp}});p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state==='ring'){S.api.callUpdate(id,{st:'miss'}).catch(()=>{});toast(`${handle(u)} cevap vermedi`);dropPeer(u,false)}},40000)}
+ else{await pc.setRemoteDescription(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'})}
+ callUI()}
+function dropPeer(u,notify){const c=CALL;const p=c?.peers.get(u);if(!p)return;if(notify)S.api.callUpdate(p.id,{st:'end'}).catch(()=>{});clearTimeout(p.to);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}c.peers.delete(u);
+ if(!c.peers.size){if(c.state==='live'||c.state==='conn')toast('Arama sona erdi');endCall(false)}else callUI()}
+/* ---------- start / accept / invite ---------- */
+async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)return toast('Grup sohbetinden arama yakında; aramaya kişi ekleyebilirsin');const other=ci.other;if(!other||blocked(other)||blockedMe(other))return toast('Bu kişiyi arayamazsın');
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return toast('Bu cihaz aramayı desteklemiyor');
- CALL={type,other,state:'out',unsubs:[],cid:cur.a,face:'user'};callUI();
- try{CALL.local=await getCallMedia(type)}catch(e){CALL=null;document.querySelector('.callw')?.remove();document.body.classList.remove('noscroll');return toast(type==='video'?'Kamera ve mikrofon izni gerekiyor':'Mikrofon izni gerekiyor')}
- callUI();const id=await S.api.callCreate({to:other,type,st:'ring',cid:CALL.cid}).catch(err);if(!id||!CALL)return endCall(false);CALL.id=id;
- const pc=newPC(id,'cc','ac');CALL.local.getTracks().forEach(t=>pc.addTrack(t,CALL.local));const off=await pc.createOffer();await pc.setLocalDescription(off);await S.api.callUpdate(id,{offer:{type:off.type,sdp:off.sdp}});
- CALL.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.id!==id||!d)return;if(d.answer&&!pc.currentRemoteDescription){CALL.state='conn';callUI();pc.setRemoteDescription(d.answer).catch(()=>{})}if(['end','rej','miss'].includes(d.st)){toast(d.st==='rej'?'Arama reddedildi':'Arama sona erdi');endCall(false)}}));
- CALL.to=setTimeout(()=>{if(CALL&&CALL.state==='out'){S.api.callUpdate(id,{st:'miss'}).catch(()=>{});logCall('miss');toast('Cevap yok');endCall(false)}},40000)}
+ CALL={type,state:'out',peers:new Map(),cid:cur.a,face:'user',first:other,starter:true};
+ try{CALL.local=await getCallMedia(type)}catch(e){CALL=null;return toast(type==='video'?'Kamera ve mikrofon izni gerekiyor':'Mikrofon izni gerekiyor')}
+ const id=await S.api.callCreate({to:other,type,st:'ring',cid:CALL.cid}).catch(err);if(!id||!CALL)return endCall(false);CALL.room=id;
+ await connectPeer(other,id,'caller');callUI()}
+async function invitePeer(u){const c=CALL;if(!c||c.peers.has(u)||u===ME())return;if(c.peers.size>=MAXP-1)return toast(`Bir aramada en fazla ${MAXP} kişi olabilir`);if(blocked(u)||blockedMe(u))return toast('Bu kişiyi arayamazsın');
+ const pp=[ME(),...c.peers.keys()];const id=await S.api.callCreate({to:u,type:c.type,st:'ring',cid:cidOf(u),room:c.room,pp}).catch(err);if(!id||!CALL)return;await connectPeer(u,id,'caller');toast(`${handle(u)} aranıyor…`)}
+function addSheet(){const c=CALL;if(!c)return;const inCall=new Set([ME(),...c.peers.keys()]);const cand=[...new Set([...following(ME()),...followers(ME()),...S.chats.filter(x=>!x.g).map(x=>arr(x,'m').find(y=>y!==ME()))])].filter(u=>u&&S.users[u]&&!inCall.has(u)&&!hidden(u)&&!blocked(u));
+ const s=sheet('Aramaya ekle',cand.length?`<div class="ul" style="margin:0 -16px">${cand.map(u=>`<div><span>${avOn(u,44)}</span><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}${online(u)?' · Şu an aktif':''}</small></div><button class="btn sm pri" data-inv="${esc(u)}">Ekle</button></div>`).join('')}</div>`:'<div class="empty">Eklenebilecek kimse yok</div>');s.style.zIndex=110;
+ s.addEventListener('click',e=>{const b=e.target.closest('[data-inv]');if(!b)return;b.disabled=true;b.textContent='Aranıyor';invitePeer(b.dataset.inv);setTimeout(()=>close(s),500)})}
 async function acceptCall(){const c=CALL;if(!c||c.state!=='in')return;ringTone(false);c.state='conn';callUI();
- try{c.local=await getCallMedia(c.type)}catch(e){toast('Mikrofon izni gerekiyor');return endCall(true)}callUI();
- const pc=newPC(c.id,'ac','cc');c.local.getTracks().forEach(t=>pc.addTrack(t,c.local));await pc.setRemoteDescription(c.offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
- await S.api.callUpdate(c.id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'}).catch(err)}
-function logCall(kind){const c=CALL;if(!c||!c.cid||c.logged)return;c.logged=1;const d=c.t0?Math.round((Date.now()-c.t0)/1000):0;
- const x=kind==='miss'?(c.type==='video'?'Cevapsız görüntülü arama':'Cevapsız sesli arama'):(c.type==='video'?'Görüntülü arama':'Sesli arama')+(d?' · '+fmtT(d):'');S.api.sendMsg?.(c.cid,[ME(),c.other].sort(),{k:'call',x,ct:c.type,cd:d,t:Date.now(),from:ME()},{}).catch(()=>{})}
-function endCall(notify){const c=CALL;if(!c)return;if(notify&&c.id)S.api.callUpdate(c.id,{st:'end'}).catch(()=>{});if(c.t0&&(c.dir!=='in'))logCall('done');ringTone(false);clearTimeout(c.to);clearInterval(c.ti);c.unsubs.forEach(f=>{try{f()}catch(e){}});
- try{c.pc?.close()}catch(e){}c.local?.getTracks().forEach(t=>t.stop());CALL=null;const w=document.querySelector('.callw');if(w){w.classList.add('out');setTimeout(()=>w.remove(),250)}if(!document.querySelector('.sheet:not(.out),.camwrap,.story'))document.body.classList.remove('noscroll')}
+ try{c.local=await getCallMedia(c.type)}catch(e){toast('Mikrofon izni gerekiyor');S.api.callUpdate(c.inv.id,{st:'rej'}).catch(()=>{});return endCall(false)}
+ const d=c.inv;c.room=d.room||d.id;await connectPeer(d.from,d.id,'callee',d.offer);
+ /* joined an ongoing group call: connect to everyone else already in it */
+ for(const u of arr(d,'pp').filter(x=>x!==ME()&&x!==d.from)){const id=await S.api.callCreate({to:u,type:c.type,st:'ring',cid:cidOf(u),room:c.room,auto:true}).catch(()=>null);if(id&&CALL)await connectPeer(u,id,'caller')}
+ callUI()}
+function logCall(kind){const c=CALL;if(!c||!c.cid||c.logged||!c.starter)return;c.logged=1;const d=c.t0?Math.round((Date.now()-c.t0)/1000):0;
+ const x=kind==='miss'?(c.type==='video'?'Cevapsız görüntülü arama':'Cevapsız sesli arama'):(c.type==='video'?'Görüntülü arama':'Sesli arama')+(d?' · '+fmtT(d):'');S.api.sendMsg?.(c.cid,[ME(),c.first].sort(),{k:'call',x,ct:c.type,cd:d,t:Date.now(),from:ME()},{}).catch(()=>{})}
+function endCall(notify){const c=CALL;if(!c)return;if(c.starter)logCall(c.t0?'done':'miss');if(notify)peersArr().forEach(p=>S.api.callUpdate(p.id,{st:'end'}).catch(()=>{}));if(c.state==='in'&&notify===false&&c.inv)void 0;
+ ringTone(false);clearInterval(c.ti);peersArr().forEach(p=>{clearTimeout(p.to);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}});(c.unsubs||[]).forEach(f=>{try{f()}catch(e){}});
+ c.local?.getTracks().forEach(t=>t.stop());CALL=null;const w=document.querySelector('.callw');if(w){w.classList.add('out');setTimeout(()=>w.remove(),250)}if(!document.querySelector('.sheet:not(.out),.camwrap,.story'))document.body.classList.remove('noscroll')}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-call]');if(b){e.stopPropagation();haptic();return startCall(b.dataset.call)}
  const k=e.target.closest('[data-cl]')?.dataset.cl;if(!k||!CALL)return;e.stopPropagation();haptic();const c=CALL;
- if(k==='acc')return acceptCall();if(k==='rej'){S.api.callUpdate(c.id,{st:'rej'}).catch(()=>{});return endCall(false)}if(k==='end')return endCall(true);
+ if(k==='acc')return acceptCall();if(k==='rej'){S.api.callUpdate(c.inv.id,{st:'rej'}).catch(()=>{});return endCall(false)}if(k==='end')return endCall(true);if(k==='add')return addSheet();
  if(k==='mute'){c.muted=!c.muted;c.local?.getAudioTracks().forEach(t=>t.enabled=!c.muted)}
  if(k==='cam'){c.camOff=!c.camOff;c.local?.getVideoTracks().forEach(t=>t.enabled=!c.camOff)}
- if(k==='spk'){c.spk=!c.spk;try{const a=document.getElementById('caud');a.volume=c.spk?1:.6}catch(_){}}
- if(k==='flip'&&c.pc){c.face=c.face==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.face}});const nt=ns.getVideoTracks()[0],snd=c.pc.getSenders().find(s=>s.track?.kind==='video');await snd?.replaceTrack(nt);c.local.getVideoTracks().forEach(t=>{t.stop();c.local.removeTrack(t)});c.local.addTrack(nt)}catch(er){toast('Kamera çevrilemedi')}}
+ if(k==='spk'){c.spk=!c.spk;document.querySelectorAll('.ctile audio').forEach(a=>{try{a.volume=c.spk?1:.6}catch(_){}})}
+ if(k==='flip'){c.face=c.face==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.face}});const nt=ns.getVideoTracks()[0];for(const p of peersArr()){const snd=p.pc.getSenders().find(s=>s.track?.kind==='video');await snd?.replaceTrack(nt)}c.local.getVideoTracks().forEach(t=>{t.stop();c.local.removeTrack(t)});c.local.addTrack(nt);const lv=document.getElementById('cloc');if(lv){lv.srcObject=null;lv.srcObject=c.local}}catch(er){toast('Kamera çevrilemedi')}}
  callUI()},true);
-/* incoming calls (while the app is open) */
-function watchCalls(){if(!S.api.watchIncoming)return;unsub.push(S.api.watchIncoming(l=>{const d=l.filter(x=>Date.now()-(x.t||0)<45000&&x.offer&&!hidden(x.from)&&!blocked(x.from)).sort((a,b)=>b.t-a.t)[0];if(!d)return;
- if(CALL){if(CALL.id!==d.id)S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
- CALL={id:d.id,type:d.type,other:d.from,state:'in',dir:'in',offer:d.offer,unsubs:[],cid:d.cid};callUI();CALL.ring=ringTone(true);
- CALL.unsubs.push(S.api.callWatch(d.id,x=>{if(!CALL||CALL.id!==d.id||!x)return;if(['end','miss','rej'].includes(x.st)){if(CALL.state==='in')toast('Cevapsız arama');endCall(false)}}))}))}
+/* ---------- incoming ---------- */
+function watchCalls(){if(!S.api.watchIncoming)return;unsub.push(S.api.watchIncoming(l=>{l.filter(x=>Date.now()-(x.t||0)<45000&&x.offer&&!hidden(x.from)&&!blocked(x.from)).sort((a,b)=>a.t-b.t).forEach(d=>{
+  if(CALL){if(CALL.peers.has(d.from)||d.id===CALL.inv?.id)return;if(d.room&&d.room===CALL.room&&d.auto&&CALL.state!=='in'){connectPeer(d.from,d.id,'callee',d.offer);return}S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
+  CALL={type:d.type,state:'in',from:d.from,inv:d,ppN:arr(d,'pp').length,peers:new Map(),cid:d.cid,face:'user',unsubs:[]};callUI();CALL.ring=ringTone(true);
+  CALL.unsubs.push(S.api.callWatch(d.id,x=>{if(!CALL||CALL.inv?.id!==d.id||!x)return;if(['end','miss','rej'].includes(x.st)&&CALL.state==='in'){toast('Cevapsız arama');endCall(false)}}))})}))}
 
 /* ---------- v7.1: restrict, forward, audio pages ---------- */
 const isRst=u=>arr(S.me,'rst').includes(u);
