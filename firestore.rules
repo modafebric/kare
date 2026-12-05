@@ -38,7 +38,13 @@ service cloud.firestore {
       match /saved/{pid} { allow read, write: if signed() && uid == me(); }
       match /notifs/{nid} {
         allow read, delete: if signed() && uid == me();
-        allow create: if signed() && uid != me() && request.resource.data.from == me() && !blockedBy(uid);
+        allow create: if signed() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
+          && request.resource.data.keys().hasOnly(['k', 'p', 'x', 'th', 'from', 't'])
+          && request.resource.data.k is string && request.resource.data.k.size() <= 16
+          && (!('x' in request.resource.data) || shortText(request.resource.data.x, 200))
+          && (!('th' in request.resource.data) || (request.resource.data.th is string && request.resource.data.th.size() <= 600))
+          && (!('p' in request.resource.data) || (request.resource.data.p is string && request.resource.data.p.size() <= 64))
+          && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 3600000 && request.resource.data.t < request.time.toMillis() + 3600000;
       }
     }
 
@@ -75,12 +81,13 @@ service cloud.firestore {
       allow read: if signed() && (resource.data.cf == false || resource.data.u == me() || me() in resource.data.aud);
       allow create: if signed() && request.resource.data.u == me() && (request.resource.data.cf == true || !isPrivate());
       allow delete: if signed() && resource.data.u == me();
+      function storyOk() { let st = get(/databases/$(database)/documents/stories/$(sid)).data; return st.u == me() || (!blockedBy(st.u) && (st.cf == false || me() in st.get('aud', []))); }
       match /views/{vid} {
-        allow create, update: if signed() && vid == me();
+        allow create, update: if signed() && vid == me() && storyOk();
         allow read: if signed() && get(/databases/$(database)/documents/stories/$(sid)).data.u == me();
       }
       match /votes/{vid} {
-        allow create, update: if signed() && vid == me() && request.resource.data.o is int && request.resource.data.o >= 0 && request.resource.data.o <= 100;
+        allow create, update: if signed() && vid == me() && storyOk() && request.resource.data.o is int && request.resource.data.o >= 0 && request.resource.data.o <= 100;
         allow read: if signed();
       }
       match /answers/{vid} {

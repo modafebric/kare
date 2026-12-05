@@ -34,9 +34,11 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
       kelimeler herkesin okuyabildiği kullanıcı belgesinde duruyor; `users/{uid}/priv` altına taşınacak.
       (`p2-api.js`, `firestore.rules`)
-- [ ] **Kural açıkları:** bildirim gönderme sınırı yok; hikâye görüntüleme/oylama erişim kontrolü yok;
-      engellenen kişi herkese açık gönderileri doğrudan okuyabiliyor. (`firestore.rules`)
-- [ ] **Grup aramasına davet:** yeni katılan kişi, henüz açmamış (hâlâ çalan) kişilere de bağlanmaya
+- [x] Claude — **Kural açıkları:** bildirimler artık yalnızca bilinen alanları, kısa metni ve güncel zamanı
+      kabul ediyor; hikâye görüntüleme/oylama sadece hikâyeyi görebilenlere açık. (`firestore.rules`)
+      Not: engellenen kişinin herkese açık gönderileri okumasını kuralla kapatmak akış sorgularını
+      bozar (Firestore liste sorgularında belge başına get() kanıtlanamaz); istemcide gizleniyor.
+- [x] Claude — **Grup aramasına davet:** yeni katılan kişi, henüz açmamış (hâlâ çalan) kişilere de bağlanmaya
       çalışıyor. (`p16-call.js`)
 
 ## Bilinen sınırlar (çözüm ücretli/sunucu gerektirir)
