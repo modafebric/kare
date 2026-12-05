@@ -7,7 +7,7 @@ function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m
 function outboxAdd(cid,msg){const o={...msg,id:'tmp'+msg.t+Math.random().toString(36).slice(2,6),cid,from:ME(),pending:1};S.outbox.push(o);if(cur.v==='chat'&&cur.a===cid){renderChat();scrollTo(0,document.body.scrollHeight)}return o}
 function outboxFail(o,e){o.pending=0;o.failed=1;o.prog=0;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
 function outboxDone(o){o.pending=0;setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o)},15000)}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o)return;S.outbox=S.outbox.filter(x=>x!==o);const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(file&&o.k==='voice')return sendVoice(file,o.dur,cid);if(file)return sendMedia([file],cid,o.vo||0);sendTo(cid,msg)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o)return;S.outbox=S.outbox.filter(x=>x!==o);const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(file&&o.k==='voice')return sendVoice(file,o.dur,cid,o);if(file)return sendMedia([file],cid,o.vo||0,o);sendTo(cid,msg)});
 
 /* in-app message banner (like iOS notifications while the app is open) */
 function msgBanner(l){const first=!S.chatInit;S.chatInit=1;const prev=S.chatLast||{},nx={};
