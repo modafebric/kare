@@ -5,12 +5,11 @@
 const MC_MAX_CLIPS=8,MC_MAX_TOTAL=90,MC_IMAGE_SECONDS=3,MC_FPS=30;
 function mcFmt(n){return (Math.floor(n/60))+':'+(n%60).toFixed(1).padStart(4,'0')}
 function mcIsVideo(f){return /^video\//i.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'')}
-function mcLoadClip(f){return new Promise(async(resolve,reject)=>{const url=URL.createObjectURL(f),v=mcIsVideo(f),c={f,url,isV:v,s:0,e:MC_IMAGE_SECONDS,d:MC_IMAGE_SECONDS,asset:null};
- if(v){const el=document.createElement('video');el.preload='metadata';el.muted=true;el.playsInline=true;el.setAttribute('playsinline','');el.src=url;
-  const done=()=>{if(!isFinite(el.duration)||el.duration<=0){URL.revokeObjectURL(url);return reject(new Error('Video süresi okunamadı: '+f.name))}
-   c.asset=el;c.d=el.duration;c.e=Math.min(el.duration,30);resolve(c)};
-  el.addEventListener('loadedmetadata',done,{once:true});el.addEventListener('error',()=>{URL.revokeObjectURL(url);reject(new Error('Video açılamadı: '+f.name))},{once:true});
- }else{const im=new Image();im.onload=()=>{c.asset=im;resolve(c)};im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Fotoğraf açılamadı: '+f.name))};im.src=url}
+function mcLoadClip(f){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(f),v=mcIsVideo(f),c={f,url,isV:v,s:0,e:MC_IMAGE_SECONDS,d:MC_IMAGE_SECONDS,asset:null};let settled=false;
+ const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);if(error){URL.revokeObjectURL(url);reject(error)}else resolve(c)};
+ const timer=setTimeout(()=>finish(new Error('Dosya zamanında açılamadı: '+(f.name||'medya'))),15000);
+ if(v){const el=document.createElement('video');el.preload='metadata';el.muted=true;el.playsInline=true;el.setAttribute('playsinline','');el.addEventListener('loadedmetadata',()=>{if(!isFinite(el.duration)||el.duration<=0)return finish(new Error('Video süresi okunamadı: '+f.name));c.asset=el;c.d=el.duration;c.e=Math.min(el.duration,30);finish()},{once:true});el.addEventListener('error',()=>finish(new Error('Video açılamadı: '+f.name)),{once:true});el.src=url;
+ }else{const im=new Image();im.onload=()=>{c.asset=im;finish()};im.onerror=()=>finish(new Error('Fotoğraf açılamadı: '+f.name));im.src=url}
  })}
 function mcTotal(clips){return clips.reduce((n,c)=>n+Math.max(0,c.e-c.s),0)}
 function mcSeek(video,time,timeout=1500){return new Promise(resolve=>{if(Math.abs((video.currentTime||0)-time)<.04)return resolve();let timer;const done=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);resolve()};video.addEventListener('seeked',done,{once:true});timer=setTimeout(done,timeout);try{video.currentTime=time}catch(_){done()}})}
