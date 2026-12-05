@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: "20"
       - name: Build generated application files
-        run: python3 kaynak/build.py .
+        run: python3 kaynak/build.py ..
       - name: Check JavaScript syntax
         run: node --check app.js
       - name: Commit generated files on this branch only
