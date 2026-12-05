@@ -417,6 +417,24 @@ function bindMore(){const el=$('#more');if(!el)return;moreIO&&moreIO.disconnect(
 async function loadMore(){if(S.postsReady&&feedPosts().length>(S.feedN||12)){S.feedN=(S.feedN||12)+12;return draw(true)}if(S.loadingMore||S.olderDone||!S.postsReady)return;const all=[...S.posts,...S.older];if(!all.length){S.olderDone=true;return draw(true)}S.loadingMore=true;const last=Math.min(...all.map(p=>p.pt||Infinity));
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;draw(true)}
 
+/* ---------- Hesaba özel cihaz ayarları ---------- */
+const accountSettingKey=k=>`kare-account:${ME()}:${k}`;
+function migrateAccountSettings(){
+ const uid=ME();if(!uid)return;
+ const done='kare-account-settings-v1:'+uid,owner='kare-account-settings-v1-owner';
+ if(ls.get(done))return;
+ if(!ls.get(owner)){
+  ['kare-recent','kare-feed','kare-use','kare-limit'].forEach(k=>{const v=ls.get(accountSettingKey(k));if(v!==null)ls.set(accountSettingKey(k),v)});
+  try{
+   const old=Object.keys(localStorage).filter(k=>/^kare-limit-(?:x|shown)-/.test(k));
+   old.forEach(k=>{const v=ls.get(accountSettingKey(k));if(v!==null)ls.set(accountSettingKey(k),v);localStorage.removeItem(k)});
+   ['kare-recent','kare-feed','kare-use','kare-limit'].forEach(k=>localStorage.removeItem(k));
+  }catch(e){}
+  ls.set(owner,uid);
+ }
+ ls.set(done,'1');
+}
+
 /* ---------- explore & search ---------- */
 function engagement(p){return(arr(p,'likes').length+(p.cc||0)*2+1)/Math.pow((Date.now()-p.t)/H+2,1.2)}
 function vExplore(){
@@ -430,7 +448,7 @@ function vExplore(){
   else{const counts={};allKnownPosts().filter(p=>p.loc&&visiblePost(p)).forEach(p=>counts[p.loc]=(counts[p.loc]||0)+1);const r=Object.keys(counts).filter(l=>fold(l).includes(fold(ql))).sort((a,b)=>counts[b]-counts[a]);
    body=r.length?`<div class="ul">${r.map(l=>`<button data-place="${esc(l)}" data-recent="l:${esc(l)}"><span class="hic">${I.place}</span><div class="tx"><b>${esc(l)}</b><small>${counts[l]} gönderi</small></div></button>`).join('')}</div>`:`<div class="empty">“${esc(q)}” için yer bulunamadı.</div>`}
   return searchBar+tabs+body}
- if(cur.focus){const rec=ls.json('kare-recent',[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
+ if(cur.focus){const rec=ls.json(accountSettingKey('kare-recent'),[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
  const ps=allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)&&p.u!==ME()&&exploreFilter(p)).sort((a,b)=>engagement(b)-engagement(a));
  body=exploreChips()+(ps.length?gridHTML(ps,true):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b></div>`);
  return searchBar+body}
@@ -1629,19 +1647,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-acct2]');i
 /* local calendar day (toISOString is UTC: in Türkiye the 'day' would roll over at 03:00) */
 const locDay=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const todayKey=()=>locDay(Date.now());
-const usage=()=>ls.json('kare-use',{});
-{let last=Date.now();setInterval(()=>{const now=Date.now();if(document.visibilityState==='visible'&&S.me){const u=usage(),k=todayKey();u[k]=(u[k]||0)+Math.min(60,(now-last)/1000);const keys=Object.keys(u).sort();while(keys.length>14)delete u[keys.shift()];ls.set('kare-use',JSON.stringify(u));checkLimit(u[k])}last=now},15000);
+const usage=()=>ls.json(accountSettingKey('kare-use'),{});
+{let last=Date.now();setInterval(()=>{const now=Date.now();if(document.visibilityState==='visible'&&S.me){const u=usage(),k=todayKey();u[k]=(u[k]||0)+Math.min(60,(now-last)/1000);const keys=Object.keys(u).sort();while(keys.length>14)delete u[keys.shift()];ls.set(accountSettingKey('kare-use'),JSON.stringify(u));checkLimit(u[k])}last=now},15000);
  document.addEventListener('visibilitychange',()=>{last=Date.now()})}
-function checkLimit(sec){const lim=+(ls.get('kare-limit')||0),xk='kare-limit-x-'+todayKey(),ex=+(ls.get(xk)||0);if(!lim||sec<(lim+ex)*60)return;const k='kare-limit-shown-'+todayKey();if(ls.get(k))return;ls.set(k,'1');
+function checkLimit(sec){const lim=+(ls.get(accountSettingKey('kare-limit'))||0),xk='kare-limit-x-'+todayKey(),ex=+(ls.get(accountSettingKey(xk))||0);if(!lim||sec<(lim+ex)*60)return;const k='kare-limit-shown-'+todayKey();if(ls.get(accountSettingKey(k)))return;ls.set(accountSettingKey(k),'1');
  const s=sheet('',`<div class="limsheet"><div class="limic">⏰</div><b>Günlük sınırına ulaştın</b><p>Bugün Kare'de ${fmtMin(sec)} geçirdin. Belki biraz mola vermenin zamanı gelmiştir.</p><button class="btn pri big w" data-x>Tamam</button><button class="btn w" data-lim15>15 dakika daha</button></div>`);
- s.addEventListener('click',e=>{if(e.target.closest('[data-lim15]')){ls.set(xk,String(ex+15));ls.set(k,'');close(s);toast('Bugünlük 15 dakika eklendi')}})}
+ s.addEventListener('click',e=>{if(e.target.closest('[data-lim15]')){ls.set(accountSettingKey(xk),String(ex+15));ls.set(accountSettingKey(k),'');close(s);toast('Bugünlük 15 dakika eklendi')}})}
 const fmtMin=sec=>{const m=Math.round(sec/60);return m<60?m+' dakika':Math.floor(m/60)+' sa '+(m%60)+' dk'};
-function timeSheet(){const u=usage(),days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5);return{k:locDay(d),l:d.toLocaleDateString('tr-TR',{weekday:'short'}),v:u[locDay(d)]||0}}),mx=Math.max(60,...days.map(d=>d.v)),avg=days.reduce((a,d)=>a+d.v,0)/7,lim=+(ls.get('kare-limit')||0);
+function timeSheet(){const u=usage(),days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5);return{k:locDay(d),l:d.toLocaleDateString('tr-TR',{weekday:'short'}),v:u[locDay(d)]||0}}),mx=Math.max(60,...days.map(d=>d.v)),avg=days.reduce((a,d)=>a+d.v,0)/7,lim=+(ls.get(accountSettingKey('kare-limit'))||0);
  const s=sheet('Zaman yönetimi',`<div class="tmhead"><small>Günlük ortalama</small><b>${fmtMin(avg)}</b><small>Bugün: ${fmtMin(days[6].v)}</small></div>
   <div class="tmbars">${days.map((d,i)=>`<div><i style="height:${Math.max(3,d.v/mx*100)}%" class="${i===6?'on':''}"></i><span>${d.l}</span></div>`).join('')}</div>
   <p class="sec" style="padding:14px 0 6px">Günlük sınır hatırlatıcısı</p><div class="chips" style="padding:0">${[0,15,30,45,60,90,120].map(m=>`<button class="chip ${m===lim?'on':''}" data-lim="${m}" style="padding:6px 12px">${m?m+' dk':'Kapalı'}</button>`).join('')}</div>
   <p class="hint">Belirlediğin süreye ulaştığında sana nazikçe hatırlatırız. Süre sadece bu cihazda ölçülür.</p>`);
- s.addEventListener('click',e=>{const b=e.target.closest('[data-lim]');if(!b)return;ls.set('kare-limit',b.dataset.lim);ls.set('kare-limit-shown-'+todayKey(),'');s.querySelectorAll('[data-lim]').forEach(x=>x.classList.toggle('on',x===b));haptic();toast(+b.dataset.lim?'Günlük sınır: '+b.dataset.lim+' dakika':'Hatırlatıcı kapatıldı')})}
+ s.addEventListener('click',e=>{const b=e.target.closest('[data-lim]');if(!b)return;ls.set(accountSettingKey('kare-limit'),b.dataset.lim);ls.set(accountSettingKey('kare-limit-shown-'+todayKey()),'');s.querySelectorAll('[data-lim]').forEach(x=>x.classList.toggle('on',x===b));haptic();toast(+b.dataset.lim?'Günlük sınır: '+b.dataset.lim+' dakika':'Hatırlatıcı kapatıldı')})}
 
 /* highlight editing: long-press a highlight (or use ⋯ in the viewer) */
 function hlEdit(u,h){menuSheet([{t:'Öne çıkanı izle',ic:I.eye,f:()=>openStory(u,h)},{t:'Adını değiştir',ic:I.edit,f:async()=>{const n=(await promptSheet('Öne çıkan adı','Ad',16,h.title))?.trim();if(!n)return;try{await S.api.updateHighlight(h.id,{title:n});h.title=n;draw(true);toast('Ad değiştirildi')}catch(er){err(er)}}},
@@ -2000,7 +2018,7 @@ document.addEventListener('pointermove',e=>{if(lpXY&&Math.abs(e.clientX-lpXY[0])
 let rhold=null;document.addEventListener('pointerdown',e=>{const r=e.target.closest('.reel');if(!r||e.target.closest('button,a'))return;rhold=setTimeout(()=>{const v=r.querySelector('video');v.pause();r.classList.add('held');rhold='held'},260)});
 document.addEventListener('pointerup',e=>{if(rhold==='held'){const r=document.querySelector('.reel.held');if(r){r.classList.remove('held');r.querySelector('video').play().catch(()=>{})}rhold='skip';setTimeout(()=>rhold=null,50);return}clearTimeout(rhold);rhold=null});
 
-const pushRecent=r=>{const l=ls.json('kare-recent',[]).filter(x=>x!==r);l.unshift(r);ls.set('kare-recent',JSON.stringify(l.slice(0,15)))};
+const pushRecent=r=>{const l=ls.json(accountSettingKey('kare-recent'),[]).filter(x=>x!==r);l.unshift(r);ls.set(accountSettingKey('kare-recent'),JSON.stringify(l.slice(0,15)))};
 document.addEventListener('click',async e=>{
  const t=e.target,c=s=>t.closest(s);
  if(c('.sheet')||c('.story')||c('.tmodal'))return;
@@ -2034,7 +2052,7 @@ document.addEventListener('click',async e=>{
  if(c('[data-dmt]')){cur.a=c('[data-dmt]').dataset.dmt;return draw(true)}
  if(c('[data-st]')){cur.st=c('[data-st]').dataset.st;return draw()}
  if(c('[data-tm]')){cur.tm=c('[data-tm]').dataset.tm;return draw(true)}
- if(c('[data-recdel]')){const r=c('[data-recdel]').dataset.recdel;ls.set('kare-recent',JSON.stringify(ls.json('kare-recent',[]).filter(x=>x!==r)));return draw()}
+ if(c('[data-recdel]')){const r=c('[data-recdel]').dataset.recdel;ls.set(accountSettingKey('kare-recent'),JSON.stringify(ls.json(accountSettingKey('kare-recent'),[]).filter(x=>x!==r)));return draw()}
  if(c('[data-follow]'))return toggleFollow(c('[data-follow]').dataset.follow);
  if(c('[data-acc]')){const u=c('[data-acc]').dataset.acc;try{await S.api.updateMe({ok:[...new Set([...arr(S.me,'ok'),u])]});S.api.notify(u,{k:'acc'}).catch(()=>{});toast(handle(u)+' artık seni takip ediyor')}catch(er){err(er)}return}
  if(c('[data-rej]')){const u=c('[data-rej]').dataset.rej;try{await S.api.updateMe({rej:[...new Set([...arr(S.me,'rej'),u])],rejT:{...(S.me.rejT||{}),[u]:Date.now()}})}catch(er){err(er)}return}
@@ -2045,12 +2063,12 @@ document.addEventListener('click',async e=>{
  if(c('[data-cft]')){const u=c('[data-cft]').dataset.cft;S.cf=S.cf.includes(u)?S.cf.filter(x=>x!==u):[...S.cf,u];draw(true);try{await S.api.setCF(S.cf)}catch(er){err(er)}return}
  if(c('[data-pt]')){ptab=c('[data-pt]').dataset.pt;return draw(true)}
  if(c('[data-qe]')){const f=c('form'),i=f.querySelector('input');i.value+=c('[data-qe]').dataset.qe;i.focus();return}
- if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set('kare-feed','fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set('kare-feed','fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
+ if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set(accountSettingKey('kare-feed'),'fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set(accountSettingKey('kare-feed'),'fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set(accountSettingKey('kare-feed'),'fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
  if(act==='favedit')return favSheet();
- if(act==='fymode'){S.feedMode='fy';ls.set('kare-feed','fy');return draw()}
+ if(act==='fymode'){S.feedMode='fy';ls.set(accountSettingKey('kare-feed'),'fy');return draw()}
  if(act==='totop'){S.newPill=false;scrollTo({top:0,behavior:'smooth'});return draw(true)}
  if(act==='qclear'){cur.q='';cur.focus=false;return draw()}
- if(act==='recclear'){ls.set('kare-recent','[]');return draw()}
+ if(act==='recclear'){ls.set(accountSettingKey('kare-recent'),'[]');return draw()}
  if(act==='create')return openCamera();
  if(act==='newreel')return newReel();
  if(act==='addstory')return openCamera('story');
@@ -2140,7 +2158,7 @@ function afterAuth(){
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{err(e);cur={v:'welcome'};draw()}));
 }
 function startData(){rememberAcct();watchCalls();
- const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);S.feedMode=ls.get('kare-feed')||'fy';
+ const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
