@@ -40,13 +40,14 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       her klip kırpılabilsin (önceki kırpma göreviyle birleşir), klipler arasına geçiş eklenebilsin, müzik ve
       yazı üstte kalsın; sonuç tarayıcıda canvas + MediaRecorder ile tek bir videoya (iPhone'da `video/mp4`)
       işlenip yüklensin, işlem sırasında ilerleme çubuğu ve iptal olsun. Yeni dosya: `p26-multiclip.js` (koordinasyon kararı).
-- [ ] **ÇOK ZOR — Canlı yayın:** profilden "Canlı yayın başlat". Sunucu yok; mevcut arama sinyalleşmesini
+- [GPT] **ÇOK ZOR — Canlı yayın:** profilden "Canlı yayın başlat". Sunucu yok; mevcut arama sinyalleşmesini
       (`p16-call.js`, Firestore `calls`) örnek alıp yayıncıdan izleyicilere tek yönlü WebRTC (en fazla ~8 izleyici),
       takipçilere hikâye şeridinde "CANLI" halkası, izleyici sayısı, canlı yorum ve kalp akışı (Firestore alt
       koleksiyon), yayın bitince kayıt yok. Gerekli Firestore kurallarını ayrı bir `rules-onerisi.md` dosyasına yaz,
       `firestore.rules`'a sen dokunma; Claude inceleyip ekleyecek. Yeni dosya: `p24-live.js`.
 
 ## Claude
+- [ ] **Claude — Canlı yayın API/güvenlik köprüsü:** `p2-api.js` içine p24-live.js tarafından beklenen liveRooms API metotlarını ekle; `rules-onerisi.md` önerisini mevcut kurallarla birleştir, izleyici başına SDP/ICE erişimini izole et ve Emulator Suite testlerini çalıştır. `firestore.rules` değişikliğini bu PR'da inceleme sonrası ayrı commit olarak yap.
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
       kelimeler herkesin okuyabildiği kullanıcı belgesinde duruyor; `users/{uid}/priv` altına taşınacak.
       (`p2-api.js`, `firestore.rules`)
