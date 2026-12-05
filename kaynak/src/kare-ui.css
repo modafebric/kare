@@ -1,0 +1,226 @@
+/* ================= KARE UI — sade, nötr, kendine has =================
+   Zemin: saf beyaz / saf siyah (telefon ayarına göre). Instagram düzeni,
+   Kare imzası: mor vurgu, yüzen cam menü, mor-pembe hikâye halkası. */
+:root{
+ --v1:#7c3aed;--v2:#a855f7;--vg:linear-gradient(135deg,#7c3aed,#c026d3);
+ --bg:light-dark(#ffffff,#000000);--ink:light-dark(#0f0f12,#f5f5f7);--mute:light-dark(#737380,#9a9aa5);
+ --line:light-dark(#efeff2,#1c1c20);--soft:light-dark(#f3f3f6,#141417);
+ --blue:light-dark(#7c3aed,#a78bfa);--ring:linear-gradient(45deg,#f59e0b,#ec4899 45%,#8b5cf6);
+}
+body{font-family:-apple-system,'SF Pro Text',Inter,system-ui,sans-serif;letter-spacing:-.1px}
+::selection{background:rgba(139,92,246,.3)}
+
+/* logo */
+.logo{font:700 27px/1 -apple-system,'SF Pro Display',Inter,system-ui,sans-serif!important;letter-spacing:-1.1px;font-style:normal!important;text-transform:lowercase}
+.logo i{border-radius:50%!important;width:12px!important;height:12px!important;background:var(--vg)!important;transform:none!important}
+
+/* başlık: hafif cam */
+.hdr,.search{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px);border-bottom:0!important}
+
+/* karşılama */
+.greet{padding:4px 16px 0}
+.greet small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.greet h2{margin:1px 0 0;font:700 23px/1.2 -apple-system,'SF Pro Display',Inter,sans-serif;letter-spacing:-.6px}
+.greet em{font-style:normal;background:var(--vg);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gsq{display:none}
+
+/* yuvarlak avatarlar, mor-pembe halka */
+.av,.rg{border-radius:50%!important}
+.rg.cf{background:#22c55e}
+.plus{background:var(--vg)!important;color:#fff!important;border-radius:50%!important}
+.stories{border-bottom:1px solid var(--line)!important}
+
+/* gönderiler: Instagram düzeni, kenardan kenara */
+.post .fl,.lnk2,.blink,.mutual b{color:var(--blue)}
+.post .ib.liked .i{color:#ff3b6b;fill:#ff3b6b}
+.post .ib.liked .i{animation:likepop .45s var(--spring)}
+@keyframes likepop{40%{transform:scale(1.25)}}
+.pop svg{fill:#fff!important}
+
+/* düğmeler */
+.btn{border-radius:12px!important;font-weight:600}
+.btn.pri{background:var(--vg)!important;color:#fff!important}
+.btn:active,.chip:active{transform:scale(.96)}
+[data-xcat]{border-radius:999px!important}
+[data-xcat].on{background:var(--ink)!important;color:var(--bg)!important}
+.stabs button.on{color:var(--ink)}
+
+/* yüzen cam menü — Kare imzası */
+.tabs{bottom:calc(10px + env(safe-area-inset-bottom))!important;width:calc(100% - 28px)!important;max-width:420px!important;height:62px;padding:0 8px!important;border-radius:31px;
+ background:color-mix(in srgb,var(--bg) 72%,transparent)!important;color:var(--ink)!important;border:1px solid light-dark(rgba(0,0,0,.06),rgba(255,255,255,.1))!important;
+ backdrop-filter:saturate(1.8) blur(24px);-webkit-backdrop-filter:saturate(1.8) blur(24px);box-shadow:0 12px 34px -12px rgba(0,0,0,.35)}
+.tabs button{height:62px!important;position:relative;isolation:isolate}
+.tabs button::after{content:'';position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.1));z-index:-1;transform:scale(.5);opacity:0;transition:transform .35s var(--spring),opacity .2s}
+.tabs button.on::after{transform:none;opacity:1}
+.tabs button[data-tab=me]::after,.tabs [data-act=create]::after{display:none}
+.tabs [data-act=create] .i{background:var(--vg);color:#fff;border-radius:50%;padding:10px;width:42px!important;height:42px!important;box-sizing:border-box;stroke-width:2.3;box-shadow:0 6px 16px -6px rgba(124,58,237,.8)}
+.tabs [data-act=create] .i rect{display:none}
+.tabs button.on .av{outline-color:var(--v2)!important}
+body.dark-tabs .tabs{background:rgba(0,0,0,.6)!important;color:#fff!important;border-color:rgba(255,255,255,.12)!important}
+body.tabhide .tabs{transform:translateX(-50%) translateY(150%)!important}
+#main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+body.notabs #main{padding-bottom:0}
+
+/* sohbet */
+.bub.me{background:var(--vg);color:#fff}
+.camb{background:var(--vg)!important}
+#cform{border-radius:999px!important}
+.bub.poll,.bub.poll.me{background:var(--soft);color:var(--ink)}
+
+/* alt sayfalar */
+.sheet .card{border-radius:24px 24px 0 0!important}
+.toast{border-radius:14px!important}
+
+/* ---------- reels: TikTok dokunuşları ---------- */
+.rtop{font:inherit!important;gap:6px}
+.rtabs{display:flex;gap:16px;font:700 17px/1 -apple-system,Inter,sans-serif}
+.rtabs button{color:rgba(255,255,255,.6);position:relative;padding:6px 0;transition:color .2s}
+.rtabs button.on{color:#fff}
+.rtabs button.on::after{content:'';position:absolute;left:50%;bottom:-3px;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:#fff}
+.rchip{height:30px;min-width:38px;padding:0 9px;border-radius:15px;background:rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 13px Inter,sans-serif;display:grid;place-items:center;border:1px solid rgba(255,255,255,.15)}
+.rchip.on{background:var(--vg);border-color:transparent}
+.rdisc{border-radius:50%!important;border:6px solid #1b1b1f!important;width:40px!important;height:40px!important;box-sizing:border-box;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.rdisc .av{border-radius:50%!important}
+.rseek{position:absolute;left:0;right:0;bottom:0;height:30px;z-index:4;touch-action:none}
+.rprog{transition:height .2s}
+.reel.seeking .rprog{height:6px;background:rgba(255,255,255,.3)}
+.reel.seeking .rprog i{background:#fff}
+.rtime{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);font:700 22px Inter,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none}
+.reel.seeking .rtime{opacity:1}
+.reel.seeking .rside,.reel.seeking .rbot,.reel.seeking .rtop{opacity:0;transition:opacity .2s}
+
+/* kalp patlaması */
+.pop.hide{visibility:hidden}
+.hburst{position:fixed;z-index:40;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;animation:hb 1s cubic-bezier(.2,.9,.3,1) both}
+.hburst svg{width:100%;height:100%;fill:#ff3b6b;filter:drop-shadow(0 6px 18px rgba(255,59,107,.55))}
+@keyframes hb{0%{transform:scale(0) rotate(var(--r));opacity:0}15%{transform:scale(calc(var(--s)*1.25)) rotate(var(--r));opacity:1}30%{transform:scale(var(--s)) rotate(var(--r))}70%{opacity:1}100%{transform:translate(var(--dx),-140px) scale(calc(var(--s)*.6)) rotate(var(--r));opacity:0}}
+
+/* mesaj odak görünümü */
+.sheet.mfocus{background:light-dark(rgba(255,255,255,.35),rgba(0,0,0,.4));backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);align-items:flex-start}
+.sheet.mfocus>.card{position:fixed;left:0;right:0;bottom:auto;width:auto;max-width:none;background:none!important;box-shadow:none!important;border:0!important;padding:0 10px;animation:mfin .34s var(--spring)!important;max-height:none}
+.sheet.mfocus.out>.card{animation:mfout .2s ease forwards!important}
+@keyframes mfin{from{transform:scale(.94);opacity:0}}@keyframes mfout{to{transform:scale(.96);opacity:0}}
+.mfocus .grab{display:none}
+.mfocus .cbody{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0!important;overflow:visible}
+.mfocus.mfme .cbody{align-items:flex-end}
+.mfocus .rxbar{background:var(--bg);border-radius:999px;padding:4px 6px!important;gap:0;box-shadow:0 10px 30px -10px rgba(0,0,0,.35);justify-content:flex-start}
+.mfocus .rxbar button{font-size:27px;width:44px;height:44px;transition:transform .2s var(--spring)}
+.mfocus .rxbar button:active{transform:scale(1.35)}
+.mfocus .rxbar button{animation:rxin .4s var(--spring) both}
+.mfocus .rxbar button:nth-child(2){animation-delay:.03s}.mfocus .rxbar button:nth-child(3){animation-delay:.06s}.mfocus .rxbar button:nth-child(4){animation-delay:.09s}.mfocus .rxbar button:nth-child(5){animation-delay:.12s}.mfocus .rxbar button:nth-child(6){animation-delay:.15s}.mfocus .rxbar button:nth-child(7){animation-delay:.18s}
+@keyframes rxin{from{transform:translateY(10px) scale(.4);opacity:0}}
+.mfclone{pointer-events:none;margin:0!important;transform:scale(1.03);transform-origin:center}
+.mfocus .menu{width:240px;background:var(--bg);border-radius:16px;overflow:hidden;box-shadow:0 12px 32px -10px rgba(0,0,0,.35)}
+.mfocus .menu button{border-radius:0!important;justify-content:space-between;flex-direction:row-reverse;padding:0 16px;height:46px}
+.mfocus .menu button+button{border-top:1px solid var(--line)}
+.mfocus .menu [data-x]{display:none}
+/* reels tam ekran, yüzen menü üstte */
+.reels{height:100vh!important;height:100dvh!important}
+body.dark-tabs #main{padding-bottom:0!important}
+.rbot{bottom:calc(106px + env(safe-area-inset-bottom))!important}
+.rside{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+.rprog{bottom:calc(84px + env(safe-area-inset-bottom))!important;left:14px!important;right:14px!important;border-radius:2px}
+.rseek{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+.rtime{bottom:60px}
+/* iOS: çift dokunuşta sayfa yakınlaşmasın, basılı tutunca seçim/menü açılmasın */
+.post .media,.reels,.reel{touch-action:manipulation}
+.reel,.post .media{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* camera / story editor: portrait only (iOS PWA can't lock orientation) */
+.cview .fxi canvas{position:static;display:block;width:100%;height:100%;object-fit:cover}
+.crot{display:none}
+@media (orientation:landscape) and (max-height:540px){
+ .crot{display:flex;position:absolute;inset:0;z-index:50;background:#000;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left))}
+ .crot .i{width:56px;height:56px;stroke-width:1.6;animation:crot 2.2s ease-in-out infinite}
+ .crot b{font-size:17px;font-weight:700;max-width:320px;line-height:1.35}
+ .camwrap>.cam,.sedit>:not(.crot){visibility:hidden}
+}
+@keyframes crot{0%,25%{transform:rotate(90deg)}55%,100%{transform:rotate(0)}}
+/* short screens: keep the camera tools between the top bar and the effect strip */
+@media (max-height:700px){.cside{gap:2px}.cst{height:38px}.cst>span{width:34px;height:34px}.cst .i{width:24px;height:24px}.cst em{font-size:23px}.cst b{font-size:14px}}
+@media (max-height:600px){.cside{top:60px;transform:none;max-height:calc(100% - 60px - 120px);overflow:hidden}.cst{height:32px}.cst>span{width:30px;height:30px}.cst .i{width:21px;height:21px}.cst em{font-size:20px}}
+/* story editor canvas is exactly 9:16 so what you see (text/sticker positions, drawing) is what gets posted */
+.sedit .sted{flex:none;height:auto;max-height:none;aspect-ratio:9/16;width:min(100%,calc((100vh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*9/16));width:min(100%,calc((100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*9/16))}
+.sedit .sbot{margin-top:auto}
+/* story viewer: stickers, text and drawing sit in the same 9:16 "cover" box as the photo/video, matching the editor */
+.story .sw{overflow:hidden}
+.story .sw>.ovl,.story .sw>.drl{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;aspect-ratio:9/16;width:max(100%,calc(100vh*9/16));width:max(100%,calc(100dvh*9/16))}
+.story{-webkit-touch-callout:none}
+
+/* chat: iOS touch fixes (no text-selection/callout on long press, no double-tap zoom, mic hold isn't stolen by scrolling) */
+.chat{touch-action:manipulation}
+.chat .bub,.chat .msgstory,.chat .rx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cbar [data-act=recstart],.cbar .rec{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* group avatars: .rg{position:relative} was overriding .gav>* */
+.gav>.rg{position:absolute}
+/* reply bar makes the composer taller: keep the last messages above it */
+.chat:has(~.cbar .rpbar){padding-bottom:140px}
+/* the recording bar has no text field, so the "show Gönder only when typing" rule hid its send button */
+.cbar form [data-act=recsend]{display:block}
+
+
+/* ================= iPhone düzeltmeleri =================
+   --kb  : klavyenin kapattığı alt kısım (px)   --vvh : görünür alan yüksekliği
+   --vvt : iOS'un görünür alanı aşağı kaydırma miktarı  (p10-polish.js içinde visualViewport ile güncellenir) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{overscroll-behavior-x:none}
+button,a,[role=button],label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* uzun basma: iOS seçim/“Kaydet” balonu özel menülerle çakışmasın */
+button,.tabs,.bub,.msgw,.post img,.post video,.reels,.story,.ctile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img,video{-webkit-touch-callout:none}
+.lightbox img{-webkit-touch-callout:default}
+/* iOS odakta yakınlaştırmasın: tüm yazı alanları ≥16px */
+.addc input,.nrep input,.qform input,.share1 textarea,#sc{font-size:16px}
+
+/* yüzen menünün altında kalan içerik / toast */
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+body.notabs .toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+.app{padding-bottom:0} /* eski alt menü boşluğu; #main zaten yüzen menü kadar boşluk bırakıyor */
+body.notabs #main,body.dark-tabs #main{padding-bottom:0!important}
+
+/* ---- klavye açıkken ---- */
+body.kb .tabs{display:none!important}
+.cbar{bottom:var(--kb,0px)}
+body.kb .cbar{padding-bottom:8px}
+.chat{padding-bottom:calc(90px + var(--kb,0px))}
+body.kb .hdr{transform:translateY(var(--vvt,0px))}
+body.kb .sheet{top:var(--vvt,0px);bottom:var(--kb,0px)}
+body.kb .sheet>.card{max-height:calc(var(--vvh,100vh) - 8px);padding-bottom:0}
+body.kb .sheet.full>.card{max-height:none}
+body.kb .story{top:var(--vvt,0px);bottom:var(--kb,0px);height:auto}
+body.kb .srep{bottom:10px}
+body.kb .toast{bottom:calc(var(--kb,0px) + 76px)}
+body.kb .tmodal{padding-bottom:10px}
+.tmodal{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+
+/* ---- yatay: tam ekran sayfalar, çentik kenarları ---- */
+.sheet.full>.card{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);border-radius:0!important}
+.lightbox{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.lightbox .ib{right:calc(6px + env(safe-area-inset-right))}
+.callw{padding-left:calc(20px + env(safe-area-inset-left));padding-right:calc(20px + env(safe-area-inset-right))}
+.callw.vid .cloc{right:calc(14px + env(safe-area-inset-right))}
+
+@media (orientation:landscape) and (max-height:500px){
+ .tabs{height:52px;bottom:calc(6px + env(safe-area-inset-bottom))!important}
+ .tabs button{height:52px!important}
+ .tabs [data-act=create] .i{width:36px!important;height:36px!important;padding:8px}
+ #main{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(66px + env(safe-area-inset-bottom))}
+ .sheet>.card{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)}
+ .sheet:not(.full)>.card{border-radius:20px 20px 0 0!important}
+ .callw{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ .callw .cinfo .av{width:64px!important;height:64px!important}
+ .callw.vid .cloc{width:auto;height:42%;max-width:none}
+ .newpill{top:calc(60px + env(safe-area-inset-top))}
+ /* gönderi düzenleyici (tam sayfa) yatayda ortada, makul genişlikte */
+ #ped{max-width:470px;margin:0 auto}
+ #ped .frame{height:calc(100vh - 170px);height:calc(100dvh - 170px);width:auto;max-width:100%;margin:0 auto}
+ /* dikey tasarlanmış tam ekran deneyimler: hikâye izleyici, reels (kamera/hikâye düzenleyici kendi yatay çözümünü kullanır) */
+ html:has(.story:not(.out)),html:has(#main .reels){overflow:hidden}
+ html:has(.story:not(.out))::after,html:has(#main .reels)::after{
+  content:"Telefonunu dik tut";position:fixed;inset:0;top:var(--vvt,0px);bottom:var(--kb,0px);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding-top:96px;
+  background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='20' y='6' width='24' height='42' rx='5'/%3E%3Cpath d='M29 42h6'/%3E%3Cpath d='M10 40a22 22 0 0 0 14 17' stroke='%23a855f7'/%3E%3Cpath d='m20 53 4 4-5 3' stroke='%23a855f7'/%3E%3C/svg%3E") center calc(50% - 26px)/64px no-repeat;
+  color:#fff;font:600 17px/1.3 -apple-system,'SF Pro Text',Inter,system-ui,sans-serif;letter-spacing:-.2px;touch-action:none;animation:fd .25s}
+}
+.fvh{margin:14px 2px 6px;font-size:14px;font-weight:700}
+#fvl .ul1{display:flex;align-items:center;gap:12px;padding:6px 0}#fvl .ul1 .tx{flex:1;min-width:0}#fvl .ul1 .tx b,#fvl .ul1 .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fvl .ul1 .tx small{color:var(--mute)}#fvl .btn{height:32px;padding:0 16px}

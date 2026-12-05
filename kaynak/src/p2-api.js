@@ -1,0 +1,104 @@
+/* ===================== Firebase veri katmanı ===================== */
+/* perf: realtime callbacks run inside SNAP; soft draws requested there are coalesced into one draw per frame
+   (startup used to do ~25 full feed renders as each listener delivered its first snapshot) */
+let SNAP=0,drawQ=0;
+function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
+function snapBatch(api){for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+let FB_MODS=null;const FB_APPS={};
+async function firebaseApi(slot=0){
+ const B='https://www.gstatic.com/firebasejs/10.12.2/';
+ FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
+ const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
+ const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField}=F;
+ const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
+ const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
+ return snapBatch({
+  /* auth */
+  onAuth:cb=>A.onAuthStateChanged(auth,cb),
+  signUp:(e,p)=>A.createUserWithEmailAndPassword(auth,e,p),
+  signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
+  google:()=>{const pr=new A.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});return A.signInWithPopup(auth,pr)},
+  sendVerify:()=>A.sendEmailVerification(auth.currentUser),
+  reload:async()=>{await A.reload(auth.currentUser);if(auth.currentUser.emailVerified)await auth.currentUser.getIdToken(true);return auth.currentUser},
+  reset:e=>A.sendPasswordResetEmail(auth,e),
+  signOut:()=>A.signOut(auth),
+  deleteAuth:()=>auth.currentUser.delete(),
+  /* users */
+  watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
+  handleTaken:async h=>(await getDoc(doc(db,'handles',h))).exists(),
+  createProfile:async d=>{const b=writeBatch(db);b.set(doc(db,'handles',d.h),{uid:uid()});b.set(doc(db,'users',uid()),d);await b.commit()},
+  changeHandle:async(oldH,newH)=>{const b=writeBatch(db);b.set(doc(db,'handles',newH),{uid:uid()});b.update(doc(db,'users',uid()),{h:newH});if(oldH)b.delete(doc(db,'handles',oldH));await b.commit()},
+  updateMe:p=>updateDoc(doc(db,'users',uid()),p),
+  getCF:async()=>{const s=await getDoc(doc(db,'users',uid(),'priv','cf'));return s.exists()?(s.data().list||[]):[]},
+  setCF:l=>setDoc(doc(db,'users',uid(),'priv','cf'),{list:l}),
+  /* posts */
+  watchPosts:(cb,er)=>on(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),lim(40)),s=>cb(list(s)),er),
+  morePosts:async after=>list(await getDocs(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),startAfter(after),lim(30)))),
+  watchReels:(cb,er)=>on(q(col(db,'posts'),w('rt','>',0),ob('rt','desc'),lim(100)),s=>cb(list(s)),er),
+  watchUserPosts:(u,cb,er)=>on(q(col(db,'posts'),w('u','==',u)),s=>cb(list(s)),er),
+  userPosts:async u=>list(await getDocs(q(col(db,'posts'),w('u','==',u)))),
+ coPosts:async u=>list(await getDocs(q(col(db,'posts'),w('co','==',u),w('coOk','==',true),w('pub','==',true)))),
+  tagPosts:async t=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('tags','array-contains',t),lim(200)))),
+  placePosts:async l=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('loc','==',l),lim(200)))),
+  getPost:async id=>{const s=await getDoc(doc(db,'posts',id));return s.exists()?{id,...s.data()}:null},
+  createPost:d=>addDoc(col(db,'posts'),{...d,u:uid(),likes:[],cc:0}).then(r=>r.id),
+  updatePost:(id,p)=>updateDoc(doc(db,'posts',id),p),
+  batchPosts:items=>batchRun(items.map(([id,p])=>b=>b.update(doc(db,'posts',id),p))),
+  deletePost:id=>deleteDoc(doc(db,'posts',id)),
+  like:(id,y)=>updateDoc(doc(db,'posts',id),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
+  /* comments */
+  watchComments:(pid,cb,er)=>on(q(col(db,'posts',pid,'comments'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
+  addComment:async(pid,c)=>{const r=doc(col(db,'posts',pid,'comments')),b=writeBatch(db);b.set(r,{...c,u:uid(),likes:[]});b.update(doc(db,'posts',pid),{cc:increment(1)});await b.commit();return r.id},
+  delComment:async(pid,cid)=>{const b=writeBatch(db);b.delete(doc(db,'posts',pid,'comments',cid));b.update(doc(db,'posts',pid),{cc:increment(-1)});await b.commit()},
+  likeComment:(pid,cid,y)=>updateDoc(doc(db,'posts',pid,'comments',cid),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
+  /* saved, notifs, reports */
+  watchSaved:cb=>on(col(db,'users',uid(),'saved'),s=>cb(list(s))),
+  setSaved:(pid,y)=>y?setDoc(doc(db,'users',uid(),'saved',pid),{t:Date.now()}):deleteDoc(doc(db,'users',uid(),'saved',pid)),
+  watchNotifs:cb=>on(q(col(db,'users',uid(),'notifs'),ob('t','desc'),lim(150)),s=>cb(list(s))),
+  notify:(to,d)=>addDoc(col(db,'users',to,'notifs'),{...d,from:uid(),t:Date.now()}),
+  report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
+  /* stories */
+  watchStories:(days,cb)=>{const parts=[[],[],[]],f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
+   const qs=[q(col(db,'stories'),w('cf','==',false),w('day','in',days)),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+   const us=qs.map((qq,i)=>on(qq,s=>{parts[i]=list(s);f()},e=>console.warn(e)));return()=>us.forEach(x=>x())},
+  addStory:d=>addDoc(col(db,'stories'),{...d,u:uid()}),
+  delStory:id=>deleteDoc(doc(db,'stories',id)),
+  addView:sid=>setDoc(doc(db,'stories',sid,'views',uid()),{t:Date.now()}),
+  views:async sid=>list(await getDocs(col(db,'stories',sid,'views'))),
+  vote:(sid,o)=>setDoc(doc(db,'stories',sid,'votes',uid()),{o,t:Date.now()}),
+  votes:async sid=>list(await getDocs(col(db,'stories',sid,'votes'))),
+  answer:(sid,x)=>setDoc(doc(db,'stories',sid,'answers',uid()),{x,t:Date.now()}),
+  answers:async sid=>list(await getDocs(col(db,'stories',sid,'answers'))),
+  /* highlights */
+  highlights:async u=>list(await getDocs(q(col(db,'highlights'),w('u','==',u)))),
+  addHighlight:d=>addDoc(col(db,'highlights'),{...d,u:uid()}),
+  updateHighlight:(id,p)=>updateDoc(doc(db,'highlights',id),p),
+ delHighlight:id=>deleteDoc(doc(db,'highlights',id)),
+  /* chats */
+  watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
+  watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
+  sendMsg:async(cid,m,msg,extra={})=>{await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
+  setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
+  renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),
+  chatFlag2:(cid,k,v)=>updateDoc(doc(db,'chats',cid),{[k]:v===null?deleteField():v}),
+ chatFlag:(cid,k,v)=>updateDoc(doc(db,'chats',cid),{[k+'.'+uid()]:v===null?deleteField():v}),
+  seen:(cid,t)=>updateDoc(doc(db,'chats',cid),{['seen.'+uid()]:t}),
+  typing:cid=>updateDoc(doc(db,'chats',cid),{['ty.'+uid()]:Date.now()}),
+  editMsg:(cid,mid,x)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{x,ed:Date.now()}),
+ setSavedCol:(pid,c)=>setDoc(doc(db,'users',uid(),'saved',pid),{c},{merge:true}),
+ callCreate:async d=>{const r=doc(col(db,'calls'));await setDoc(r,{...d,from:uid(),t:Date.now()});return r.id},
+ callUpdate:(id,p)=>updateDoc(doc(db,'calls',id),p),
+ callWatch:(id,cb)=>on(doc(db,'calls',id),s=>cb(s.exists()?{id:s.id,...s.data()}:null),()=>{}),
+ callCand:(id,side,c)=>addDoc(col(db,'calls',id,side),c),
+ callCands:(id,side,cb)=>on(col(db,'calls',id,side),s=>s.docChanges().forEach(ch=>ch.type==='added'&&cb(ch.doc.data())),()=>{}),
+ watchIncoming:cb=>on(q(col(db,'calls'),w('to','==',uid()),w('st','==','ring')),s=>cb(list(s)),e=>console.warn(e)),
+ viewOnce:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['vw.'+uid()]:increment(1)}),
+ stripMsg:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{url:''}),
+ pollVote:(cid,mid,i)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['pv.'+uid()]:i==null?deleteField():i}),react:(cid,mid,e)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['re.'+uid()]:e||deleteField()}),
+  unsend:(cid,mid)=>deleteDoc(doc(db,'chats',cid,'msgs',mid)),
+  /* account deletion */
+  deleteAccount:async(h)=>{const me=uid();const ps=list(await getDocs(q(col(db,'posts'),w('u','==',me))));const st=list(await getDocs(q(col(db,'stories'),w('u','==',me))));const hl=list(await getDocs(q(col(db,'highlights'),w('u','==',me))));
+   await batchRun([...ps.map(p=>b=>b.delete(doc(db,'posts',p.id))),...st.map(s=>b=>b.delete(doc(db,'stories',s.id))),...hl.map(x=>b=>b.delete(doc(db,'highlights',x.id))),b=>b.delete(doc(db,'users',me)),...(h?[b=>b.delete(doc(db,'handles',h))]:[])]);
+   await auth.currentUser.delete()}
+ })}
