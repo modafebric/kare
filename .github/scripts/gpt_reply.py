@@ -39,14 +39,28 @@ msgs = [{"role": "system", "content": system},
 for c in comments[-14:]:
     msgs.append({"role": who(c), "content": c["body"][:6000]})
 
-req = urllib.request.Request("https://models.github.ai/inference/chat/completions",
-                             data=json.dumps({"model": MODEL, "messages": msgs, "max_tokens": 1500}).encode())
-req.add_header("Authorization", f"Bearer {TOKEN}")
-req.add_header("Content-Type", "application/json")
-try:
+def ask(model):
+    req = urllib.request.Request("https://models.github.ai/inference/chat/completions",
+                                 data=json.dumps({"model": model, "messages": msgs, "max_tokens": 1500}).encode(), method="POST")
+    req.add_header("Authorization", f"Bearer {TOKEN}")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
     with urllib.request.urlopen(req, timeout=180) as r:
-        answer = json.loads(r.read())["choices"][0]["message"]["content"].strip()
-except urllib.error.HTTPError as e:
-    answer = f"(GPT'ye ulaşılamadı: HTTP {e.code} — {e.read()[:300].decode(errors='ignore')})"
+        raw = r.read()
+        print("status", r.status, "bytes", len(raw), raw[:200])
+        return json.loads(raw)["choices"][0]["message"]["content"].strip()
+
+answer = None
+for m in (MODEL, "openai/gpt-4o", "openai/gpt-4o-mini"):
+    try:
+        answer = ask(m); MODEL = m; break
+    except urllib.error.HTTPError as e:
+        print(m, "HTTP", e.code, e.read()[:300])
+        last = f"HTTP {e.code}"
+    except Exception as e:
+        print(m, "hata", repr(e)); last = repr(e)[:200]
+if answer is None:
+    answer = f"(GPT'ye ulaşılamadı: {last})"
 
 gh(f"https://api.github.com/repos/{REPO}/issues/{ISSUE}/comments", {"body": "🤖 **GPT** (" + MODEL + "):\n\n" + answer})
