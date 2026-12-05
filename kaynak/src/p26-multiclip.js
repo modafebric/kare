@@ -66,7 +66,7 @@ async function newReel(pre,mu0){
  const pv=s.querySelector('#mc-preview'),im=s.querySelector('#mc-image'),list=s.querySelector('#mc-list'),totalEl=s.querySelector('#mc-total'),count=s.querySelector('#mc-count'),status=s.querySelector('#mc-status'),share=s.querySelector('[data-mc-share]'),progress=s.querySelector('#mc-progress');
  const cleanup=()=>{cancelled=true;clips.forEach(c=>{try{c.asset?.pause?.();URL.revokeObjectURL(c.url)}catch(_){}});if(pv)pv.pause()};
  s.onclose=cleanup;
- const preview=()=>{const c=clips[active];if(!c)return;pv.pause();if(c.isV){im.hidden=true;pv.hidden=false;if(pv.src!==c.url){pv.src=c.url;pv.load()}pv.currentTime=c.s;pv.play().catch(()=>{})}else{pv.hidden=true;im.hidden=false;im.src=c.url}};
+ const preview=()=>{const c=clips[active];if(!c)return;pv.pause();if(c.isV){im.hidden=true;pv.hidden=false;if(pv.src!==c.url){pv.src=c.url;pv.onloadedmetadata=()=>{try{pv.currentTime=c.s}catch(_){}pv.play().catch(()=>{})};pv.load()}else{try{pv.currentTime=c.s}catch(_){}pv.play().catch(()=>{})}}else{pv.hidden=true;im.hidden=false;im.src=c.url}};
  let active=0;
  const paint=()=>{list.innerHTML=clips.map((c,i)=>`<div class="mc-row ${i===active?'on':''}" data-mc-row="${i}" draggable="true">
   <button type="button" class="mc-drag" data-mc-drag="${i}" aria-label="Sürükleyerek sırala">⋮⋮</button><button type="button" class="mc-thumb" data-mc-select="${i}">${c.isV?'<span>▶</span>':`<img src="${c.url}" alt="">`}<small>${i+1}</small></button>
