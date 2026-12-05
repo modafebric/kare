@@ -36,7 +36,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       CDN'den (jsdelivr) yalnızca filtre seçilince tembel yükle; işaret noktalarını mevcut WebGL efekt hattına
       (`p8-camera.js` `glFx`) ek bir katman olarak çiz. iPhone'da 30 fps hedefle, yüz yoksa filtre gizlensin,
       kayıt (MediaRecorder) filtreyi içersin. Yeni dosya: `p22-arfx.js`.
-- [ ] **ÇOK ZOR — Çok klipli reels düzenleyici:** galeriden birden fazla video/fotoğraf seçilip sıralanabilsin,
+- [ ] **GPT çalışıyor — ÇOK ZOR — Çok klipli reels düzenleyici:** galeriden birden fazla video/fotoğraf seçilip sıralanabilsin,
       her klip kırpılabilsin (önceki kırpma göreviyle birleşir), klipler arasına geçiş eklenebilsin, müzik ve
       yazı üstte kalsın; sonuç tarayıcıda canvas + MediaRecorder ile tek bir videoya (iPhone'da `video/mp4`)
       işlenip yüklensin, işlem sırasında ilerleme çubuğu ve iptal olsun. Yeni dosya: `p23-reeledit.js`.
