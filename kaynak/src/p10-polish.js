@@ -30,7 +30,7 @@ async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([
 
 /* smooth, iOS-like page transitions (View Transitions where supported) */
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-function nav(change,dir,y){S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');const main=$('#main'),busy=document.querySelector('.sheet:not(.out),.story,.camwrap,.callw');
+function nav(change,dir,y){const swipeFrom=dir==='back'?Math.max(0,Number(S.swipeBackOffset)||0):0;if(dir==='back')S.swipeBackOffset=0;S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');const main=$('#main'),busy=document.querySelector('.sheet:not(.out),.story,.camwrap,.callw');
  if(reduceMotion()||busy||!main.animate||!main.firstElementChild){change();draw();scrollTo(0,y||0);return}
  S.navAnim?.();const r=main.getBoundingClientRect(),hd=$('#hdr'),hr=hd.getBoundingClientRect();
  const ghost=document.createElement('div');ghost.className='navghost';ghost.style.cssText=`position:fixed;left:${r.left}px;width:${r.width}px;top:0;bottom:0;overflow:hidden;pointer-events:none;background:var(--bg);z-index:${dir==='back'?9:4}`;
@@ -41,7 +41,7 @@ function nav(change,dir,y){S.dir='';S.navT=Date.now();document.body.classList.re
  const E='cubic-bezier(.32,.72,0,1)',anims=[];const A=(el,k,o)=>{const a=el.animate(k,o);anims.push(a);return a};
  main.style.position='relative';main.style.zIndex=dir==='fwd'?'5':'1';main.style.background='var(--bg)';
  if(dir==='fwd'){A(main,[{transform:'translateX(100%)',boxShadow:'-14px 0 30px rgba(0,0,0,.14)'},{transform:'none',boxShadow:'-14px 0 30px rgba(0,0,0,0)'}],{duration:440,easing:E});A(ghost,[{transform:'none'},{transform:'translateX(-30%)',filter:'brightness(.92)'}],{duration:440,easing:E,fill:'forwards'});A(hd,[{opacity:0},{opacity:1}],{duration:280,easing:'ease'})}
- else if(dir==='back'){A(ghost,[{transform:'none',boxShadow:'-14px 0 30px rgba(0,0,0,.14)'},{transform:'translateX(100%)',boxShadow:'-14px 0 30px rgba(0,0,0,0)'}],{duration:400,easing:E,fill:'forwards'});A(main,[{transform:'translateX(-30%)',filter:'brightness(.92)'},{transform:'none',filter:'none'}],{duration:400,easing:E})}
+ else if(dir==='back'){A(ghost,[{transform:swipeFrom?'translateX('+swipeFrom+'px)':'none',boxShadow:'-14px 0 30px rgba(0,0,0,.14)'},{transform:'translateX(100%)',boxShadow:'-14px 0 30px rgba(0,0,0,0)'}],{duration:400,easing:E,fill:'forwards'});A(main,[{transform:'translateX(-30%)',filter:'brightness(.92)'},{transform:'none',filter:'none'}],{duration:400,easing:E})}
  else{ghost.style.zIndex=9;A(ghost,[{opacity:1},{opacity:0}],{duration:170,easing:'ease-out',fill:'forwards'});A(main,[{opacity:.4,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300,easing:E})}
  const end=()=>{if(!ghost.isConnected)return;ghost.remove();anims.forEach(a=>{try{a.cancel()}catch(e){}});main.style.position=main.style.zIndex=main.style.background='';S.navAnim=null};
  S.navAnim=end;Promise.all(anims.map(a=>a.finished)).then(end,end);setTimeout(end,700)}
