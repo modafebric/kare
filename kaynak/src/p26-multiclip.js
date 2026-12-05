@@ -69,7 +69,7 @@ async function newReel(pre,mu0){
  const preview=()=>{const c=clips[active];if(!c)return;pv.pause();if(c.isV){im.hidden=true;pv.hidden=false;if(pv.src!==c.url){pv.src=c.url;pv.load()}pv.currentTime=c.s;pv.play().catch(()=>{})}else{pv.hidden=true;im.hidden=false;im.src=c.url}};
  let active=0;
  const paint=()=>{list.innerHTML=clips.map((c,i)=>`<div class="mc-row ${i===active?'on':''}" data-mc-row="${i}" draggable="true">
-  <button type="button" class="mc-thumb" data-mc-select="${i}">${c.isV?'<span>▶</span>':`<img src="${c.url}" alt="">`}<small>${i+1}</small></button>
+  <button type="button" class="mc-drag" data-mc-drag="${i}" aria-label="Sürükleyerek sırala">⋮⋮</button><button type="button" class="mc-thumb" data-mc-select="${i}">${c.isV?'<span>▶</span>':`<img src="${c.url}" alt="">`}<small>${i+1}</small></button>
   <div class="mc-detail"><b>${esc(c.f.name||('Klip '+(i+1)))}</b><small>${c.isV?'Video':'Fotoğraf'} · ${(c.e-c.s).toFixed(1)} sn</small>
    ${c.isV?`<div class="mc-range"><label>Başlangıç <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.s.toFixed(1)}" data-mc-start="${i}"></label><label>Bitiş <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.e.toFixed(1)}" data-mc-end="${i}"></label></div>`:'<small>Fotoğraf süresi: 3 sn</small>'}
   </div><div class="mc-row-actions"><button type="button" data-mc-up="${i}" aria-label="Yukarı">↑</button><button type="button" data-mc-down="${i}" aria-label="Aşağı">↓</button><button type="button" data-mc-remove="${i}" aria-label="Kaldır">×</button></div></div>`).join('');
@@ -82,7 +82,7 @@ async function newReel(pre,mu0){
   if(rm){const i=+rm.dataset.mcRemove;const [x]=clips.splice(i,1);URL.revokeObjectURL(x.url);if(!clips.length){close(s);return}active=Math.min(active,clips.length-1);paint();return}
   if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(f.size>95e6){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
   if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(m)mu=m;return}
-  if(e.target.closest('[data-mc-cancel]')){if(rendering){cancelled=true;status.textContent='İşlem iptal ediliyor…';share.disabled=true}else close(s);return}
+  if(e.target.closest('[data-mc-cancel]')){if(rendering){cancelled=true;status.textContent='İşlem iptal ediliyor…';share.disabled=true}else if(uploading){status.textContent='Yükleme sürüyor; tamamlanınca kapatabilirsin.'}else close(s);return}
   if(e.target.closest('[data-mc-share]')){if(rendering||uploading)return;if(!clips.length)return toast('En az bir klip ekle');const duration=mcTotal(clips);if(duration>MC_MAX_TOTAL)return toast('Toplam video süresi 90 saniyeyi geçemez');if(duration<1)return toast('Video en az 1 saniye olmalı');
    rendering=true;cancelled=false;share.disabled=true;status.textContent='Video hazırlanıyor…';const cv=document.createElement('canvas');
    try{const out=await mcRender(clips,cv,s.querySelector('#mc-text').value,s.querySelector('#mc-transition').value,p=>{progress.style.width=Math.round(p*75)+'%'},()=>cancelled);
@@ -99,8 +99,11 @@ async function newReel(pre,mu0){
  });
  s.addEventListener('change',e=>{const a=e.target.closest('[data-mc-start],[data-mc-end]');if(!a)return;const i=+(a.dataset.mcStart??a.dataset.mcEnd),c=clips[i];if(!c)return;let v=Math.max(0,Math.min(c.d,Number(a.value)||0));if(a.hasAttribute('data-mc-start'))c.s=Math.min(v,c.e-1);else c.e=Math.max(v,c.s+1);if(c.e>c.d)c.e=c.d;if(c.e-c.s<1)c.s=Math.max(0,c.e-1);paint()});
  /* Drag-and-drop sıralama: masaüstünde HTML drag, dokunmatik cihazlarda yukarı/aşağı kontrolleri. */
- let dragIndex=-1;list.addEventListener('dragstart',e=>{const r=e.target.closest('[data-mc-row]');if(!r)return;dragIndex=+r.dataset.mcRow;e.dataTransfer?.setData('text/plain',String(dragIndex))});
+ let dragIndex=-1,touchDrag=-1;list.addEventListener('dragstart',e=>{const r=e.target.closest('[data-mc-row]');if(!r)return;dragIndex=+r.dataset.mcRow;e.dataTransfer?.setData('text/plain',String(dragIndex))});
  list.addEventListener('dragover',e=>{if(e.target.closest('[data-mc-row]'))e.preventDefault()});
  list.addEventListener('drop',e=>{const r=e.target.closest('[data-mc-row]');if(!r||dragIndex<0)return;e.preventDefault();const to=+r.dataset.mcRow,[x]=clips.splice(dragIndex,1);clips.splice(to,0,x);active=to;dragIndex=-1;paint()});
+ list.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-mc-drag]');if(!h)return;e.preventDefault();touchDrag=+h.dataset.mcDrag;try{h.setPointerCapture(e.pointerId)}catch(_){}});
+ list.addEventListener('pointerup',e=>{if(touchDrag<0)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mc-row]'),to=target?+target.dataset.mcRow:touchDrag;if(to!==touchDrag){const [x]=clips.splice(touchDrag,1);clips.splice(to,0,x);active=to;paint()}touchDrag=-1});
+ list.addEventListener('pointercancel',()=>{touchDrag=-1});
  if(mu){status.textContent='Müzik seçildi: '+mu.n}
 }
