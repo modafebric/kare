@@ -673,7 +673,7 @@ html[data-vt=tab]::view-transition-old(main){animation:vtfo .16s ease both}html[
 .cbtns{gap:14px;padding:12px 16px}.cb{width:56px;height:56px}
 .avrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.avrow .dim{opacity:.45}
 /* ===== v7.3 ===== */
-button.blink{background:none;padding:0}.lkrow{display:flex;align-items:center;gap:12px;padding:10px 16px;color:inherit;text-decoration:none}.lkrow small{display:block;color:var(--mute)}
+button.blink{background:none;padding:0;text-align:left}.blink .i{flex:none}.lkrow{display:flex;align-items:center;gap:12px;padding:10px 16px;color:inherit;text-decoration:none}.lkrow small{display:block;color:var(--mute)}
 .elx{display:block;width:100%;margin:-4px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:12px;color:var(--ink);font-size:15px}
 .csort{display:flex;gap:8px;padding:2px 0 10px}.csort button{padding:6px 14px;border-radius:16px;border:1px solid var(--line);font-size:13px;font-weight:600}.csort button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .thgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.thgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px}.thgrid span{width:56px;height:56px;border-radius:50%;box-shadow:inset 0 0 0 3px var(--bg)}.thgrid button.on span{outline:3px solid var(--ink)}
@@ -821,3 +821,100 @@ body.dark-tabs #main{padding-bottom:0!important}
 /* iOS: çift dokunuşta sayfa yakınlaşmasın, basılı tutunca seçim/menü açılmasın */
 .post .media,.reels,.reel{touch-action:manipulation}
 .reel,.post .media{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* camera / story editor: portrait only (iOS PWA can't lock orientation) */
+.cview .fxi canvas{position:static;display:block;width:100%;height:100%;object-fit:cover}
+.crot{display:none}
+@media (orientation:landscape) and (max-height:540px){
+ .crot{display:flex;position:absolute;inset:0;z-index:50;background:#000;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left))}
+ .crot .i{width:56px;height:56px;stroke-width:1.6;animation:crot 2.2s ease-in-out infinite}
+ .crot b{font-size:17px;font-weight:700;max-width:320px;line-height:1.35}
+ .camwrap>.cam,.sedit>:not(.crot){visibility:hidden}
+}
+@keyframes crot{0%,25%{transform:rotate(90deg)}55%,100%{transform:rotate(0)}}
+/* short screens: keep the camera tools between the top bar and the effect strip */
+@media (max-height:700px){.cside{gap:2px}.cst{height:38px}.cst>span{width:34px;height:34px}.cst .i{width:24px;height:24px}.cst em{font-size:23px}.cst b{font-size:14px}}
+@media (max-height:600px){.cside{top:60px;transform:none;max-height:calc(100% - 60px - 120px);overflow:hidden}.cst{height:32px}.cst>span{width:30px;height:30px}.cst .i{width:21px;height:21px}.cst em{font-size:20px}}
+/* story editor canvas is exactly 9:16 so what you see (text/sticker positions, drawing) is what gets posted */
+.sedit .sted{flex:none;height:auto;max-height:none;aspect-ratio:9/16;width:min(100%,calc((100vh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*9/16));width:min(100%,calc((100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*9/16))}
+.sedit .sbot{margin-top:auto}
+/* story viewer: stickers, text and drawing sit in the same 9:16 "cover" box as the photo/video, matching the editor */
+.story .sw{overflow:hidden}
+.story .sw>.ovl,.story .sw>.drl{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;aspect-ratio:9/16;width:max(100%,calc(100vh*9/16));width:max(100%,calc(100dvh*9/16))}
+.story{-webkit-touch-callout:none}
+
+/* chat: iOS touch fixes (no text-selection/callout on long press, no double-tap zoom, mic hold isn't stolen by scrolling) */
+.chat{touch-action:manipulation}
+.chat .bub,.chat .msgstory,.chat .rx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cbar [data-act=recstart],.cbar .rec{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* group avatars: .rg{position:relative} was overriding .gav>* */
+.gav>.rg{position:absolute}
+/* reply bar makes the composer taller: keep the last messages above it */
+.chat:has(~.cbar .rpbar){padding-bottom:140px}
+/* the recording bar has no text field, so the "show Gönder only when typing" rule hid its send button */
+.cbar form [data-act=recsend]{display:block}
+
+
+/* ================= iPhone düzeltmeleri =================
+   --kb  : klavyenin kapattığı alt kısım (px)   --vvh : görünür alan yüksekliği
+   --vvt : iOS'un görünür alanı aşağı kaydırma miktarı  (p10-polish.js içinde visualViewport ile güncellenir) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{overscroll-behavior-x:none}
+button,a,[role=button],label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* uzun basma: iOS seçim/“Kaydet” balonu özel menülerle çakışmasın */
+button,.tabs,.bub,.msgw,.post img,.post video,.reels,.story,.ctile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img,video{-webkit-touch-callout:none}
+.lightbox img{-webkit-touch-callout:default}
+/* iOS odakta yakınlaştırmasın: tüm yazı alanları ≥16px */
+.addc input,.nrep input,.qform input,.share1 textarea,#sc{font-size:16px}
+
+/* yüzen menünün altında kalan içerik / toast */
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+body.notabs .toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+.app{padding-bottom:0} /* eski alt menü boşluğu; #main zaten yüzen menü kadar boşluk bırakıyor */
+body.notabs #main,body.dark-tabs #main{padding-bottom:0!important}
+
+/* ---- klavye açıkken ---- */
+body.kb .tabs{display:none!important}
+.cbar{bottom:var(--kb,0px)}
+body.kb .cbar{padding-bottom:8px}
+.chat{padding-bottom:calc(90px + var(--kb,0px))}
+body.kb .hdr{transform:translateY(var(--vvt,0px))}
+body.kb .sheet{top:var(--vvt,0px);bottom:var(--kb,0px)}
+body.kb .sheet>.card{max-height:calc(var(--vvh,100vh) - 8px);padding-bottom:0}
+body.kb .sheet.full>.card{max-height:none}
+body.kb .story{top:var(--vvt,0px);bottom:var(--kb,0px);height:auto}
+body.kb .srep{bottom:10px}
+body.kb .toast{bottom:calc(var(--kb,0px) + 76px)}
+body.kb .tmodal{padding-bottom:10px}
+.tmodal{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+
+/* ---- yatay: tam ekran sayfalar, çentik kenarları ---- */
+.sheet.full>.card{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);border-radius:0!important}
+.lightbox{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.lightbox .ib{right:calc(6px + env(safe-area-inset-right))}
+.callw{padding-left:calc(20px + env(safe-area-inset-left));padding-right:calc(20px + env(safe-area-inset-right))}
+.callw.vid .cloc{right:calc(14px + env(safe-area-inset-right))}
+
+@media (orientation:landscape) and (max-height:500px){
+ .tabs{height:52px;bottom:calc(6px + env(safe-area-inset-bottom))!important}
+ .tabs button{height:52px!important}
+ .tabs [data-act=create] .i{width:36px!important;height:36px!important;padding:8px}
+ #main{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(66px + env(safe-area-inset-bottom))}
+ .sheet>.card{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)}
+ .sheet:not(.full)>.card{border-radius:20px 20px 0 0!important}
+ .callw{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ .callw .cinfo .av{width:64px!important;height:64px!important}
+ .callw.vid .cloc{width:auto;height:42%;max-width:none}
+ .newpill{top:calc(60px + env(safe-area-inset-top))}
+ /* gönderi düzenleyici (tam sayfa) yatayda ortada, makul genişlikte */
+ #ped{max-width:470px;margin:0 auto}
+ #ped .frame{height:calc(100vh - 170px);height:calc(100dvh - 170px);width:auto;max-width:100%;margin:0 auto}
+ /* dikey tasarlanmış tam ekran deneyimler: hikâye izleyici, reels (kamera/hikâye düzenleyici kendi yatay çözümünü kullanır) */
+ html:has(.story:not(.out)),html:has(#main .reels){overflow:hidden}
+ html:has(.story:not(.out))::after,html:has(#main .reels)::after{
+  content:"Telefonunu dik tut";position:fixed;inset:0;top:var(--vvt,0px);bottom:var(--kb,0px);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding-top:96px;
+  background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='20' y='6' width='24' height='42' rx='5'/%3E%3Cpath d='M29 42h6'/%3E%3Cpath d='M10 40a22 22 0 0 0 14 17' stroke='%23a855f7'/%3E%3Cpath d='m20 53 4 4-5 3' stroke='%23a855f7'/%3E%3C/svg%3E") center calc(50% - 26px)/64px no-repeat;
+  color:#fff;font:600 17px/1.3 -apple-system,'SF Pro Text',Inter,system-ui,sans-serif;letter-spacing:-.2px;touch-action:none;animation:fd .25s}
+}
