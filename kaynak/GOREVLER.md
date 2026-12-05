@@ -20,12 +20,12 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       seçilen aralıkta dönsün. Videoyu telefonda yeniden kodlama; Cloudinary adres dönüşümü kullan
       (`so_<başlangıç>,eo_<bitiş>` — ör. `/video/upload/so_2.5,eo_9/...`). Gönderiye `trim:{s,e}` alanı ekle,
       oynatırken bu dönüşümlü adresi kullan. En fazla 90 sn.
-- [ ] **GPT çalışıyor — ZOR — Çevrimdışı mod:** internet yokken uygulama boş ekran göstermesin. Son yüklenen akış,
+- [x] **ZOR — Çevrimdışı mod (GPT #6, #7 + Claude):** internet yokken uygulama boş ekran göstermesin. Son yüklenen akış,
       sohbet listesi ve açılan sohbetlerin son 50 mesajı IndexedDB'de saklansın (zaten `DB` yardımcısı var,
       `p12-more.js`), açılışta önce bunlar gösterilsin, bağlantı gelince canlı veriyle değişsin.
       Üstte ince "Çevrimdışısın" şeridi çıksın. Çevrimdışıyken gönderilen mesajlar mevcut giden kutusu
       (`p11-dm.js` outbox) ile bağlantı gelince gitsin.
-- [ ] **ZOR — Tüm sohbetlerde arama:** Mesajlar ekranının üstündeki arama kutusu sadece kişi adı değil,
+- [x] **ZOR — Tüm sohbetlerde arama:** Mesajlar ekranının üstündeki arama kutusu sadece kişi adı değil,
       tüm sohbetlerdeki mesaj metinlerinde de arasın (Türkçe karakter duyarsız, `fold()` fonksiyonu var).
       Sonuca dokununca ilgili sohbet açılıp mesaja kaydırılsın ve mesaj kısa süre vurgulansın
       (sohbet içi arama zaten var: `p18-more.js` `chatSearch`).

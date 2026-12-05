@@ -147,7 +147,7 @@ function afterAuth(){
  stopAll();usersReady=false;cur={v:'load'};draw();
  unsub.push(S.api.watchUsers(list=>{S.users=Object.fromEntries(list.map(x=>[x.id,x]));S.me=S.users[u.uid]||null;
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
-  else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;kareOfflineInit().then(()=>{if(usersReady||!S.me)return;usersReady=true;cur={v:'home'};startData()}).catch(()=>{});if(!usersReady){err(e);cur={v:'welcome'};draw()}}));
+  else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
