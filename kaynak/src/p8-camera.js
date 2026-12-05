@@ -77,7 +77,7 @@ async function openCamera(mode,opts={}){
   <div class="cperm" id="cperm" hidden></div>
   <div class="cbot"><div class="cfx" id="cfx">${FX.map((n,i)=>`<button class="fxi" data-fx="${i}" aria-label="${n}"><span><canvas width="132" height="132"></canvas></span></button>`).join('')}</div>
    <div class="cshut" id="cshut" role="button" aria-label="Çek"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" class="r0"/><circle cx="42" cy="42" r="38" class="r1" id="cring"/></svg><i></i></div></div></div>
-  <div class="cmodes"><button class="cgal" data-c="gal" aria-label="Galeri">${S.camThumb?`<img src="${S.camThumb}" alt="">`:CI.gal}</button><div class="cmtw"><div class="cmt" id="cmt">${CAM_MODES.map(m=>`<button data-m="${m}">${CAM_LBL[m]}</button>`).join('')}</div></div><button class="cflip" data-c="flip" aria-label="Kamerayı çevir">${CI.flip}</button></div></div>${ROT_HTML('Kamerayı kullanmak için telefonunu dik tut')}`;
+  <div class="cmodes"><button class="cgal" data-c="gal" aria-label="Galeri">${S.camThumb?`<img src="${S.camThumb}" alt="">`:CI.gal}</button><div class="cmtw"><div class="cmt" id="cmt">${CAM_MODES.map(m=>`<button data-m="${m}">${CAM_LBL[m]}</button>`).join('')}<button data-m="live">CANLI</button></div></div><button class="cflip" data-c="flip" aria-label="Kamerayı çevir">${CI.flip}</button></div></div>${ROT_HTML('Kamerayı kullanmak için telefonunu dik tut')}`;
  const $c=s=>w.querySelector(s),vid=$c('#cvid'),cv=$c('#ccv'),arCanvas=$c('#carfx'),lay=$c('#clay'),view=$c('#cview'),fxBox=$c('#cfx');
  let G=glFx(cv),g2=G?null:cv.getContext('2d'),AR=arFxCreate(vid,arCanvas);if(!G)w.classList.add('nofx');
  const vw=()=>vid.videoWidth,vh=()=>vid.videoHeight;
@@ -181,7 +181,7 @@ async function openCamera(mode,opts={}){
   if(c==='flip'){C.face=C.face==='user'?'environment':'user';ls.set('kare-face',C.face);C.z=1;w.classList.add('flipping');await start();setTimeout(()=>w.classList.remove('flipping'),250);return}
   if(c==='gal')return gallery();
   if(c==='retry')return start();
-  if(m&&m!==C.mode)return setMode(m);
+  if(m==='live'){shut();return liveStart()}if(m&&m!==C.mode)return setMode(m);
   if(fx){fxBox.scrollTo({left:+fx.dataset.fx*ITEM,behavior:'smooth'});return}
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
   if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');if(!C.dead)side();try{await AR.set(key)}catch(e){C.arFx='';await AR.set('');if(!C.dead)side();throw e}finally{C.arLoading=false;if(!C.dead)side()}});

@@ -72,7 +72,7 @@ async function uploadMusic(m,onp){if(!m)return null;if(m.remote)return{url:m.rem
 const mrow=m=>`${I.note}<span>${m?esc(m.n)+(m.ar?' · '+esc(m.ar):''):'Müzik ekle'}</span>${m?'<b class="mute">Değiştir</b>':I.fwd}`;
 
 /* ---------- create menu ---------- */
-function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Reels',ic:I.reel,f:newReel},{t:'Hikâye',ic:I.plus,f:()=>addStory()},{t:'Öne çıkan hikâye',ic:I.star,f:newHighlight}])}
+function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Reels',ic:I.reel,f:newReel},{t:'Hikâye',ic:I.plus,f:()=>addStory()},{t:'Öne çıkan hikâye',ic:I.star,f:newHighlight},{t:'Canlı yayın',ic:I.cam||I.plus,f:()=>liveStart()}])}
 const visFor=(t,kind)=>S.me?.priv?{pt:0,rt:0,pub:false}:{pt:t,rt:kind==='reel'?t:0,pub:true};
 
 /* ---------- post editor: crop → edit → share ---------- */
