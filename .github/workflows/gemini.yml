@@ -1,0 +1,23 @@
+name: Gemini ile konus
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: gemini-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  reply:
+    if: contains(github.event.comment.body, '@gemini') && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gemini'ye sor ve cevabı yaz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: python3 .github/scripts/gemini_reply.py
