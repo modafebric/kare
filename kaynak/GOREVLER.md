@@ -30,6 +30,22 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       Sonuca dokununca ilgili sohbet açılıp mesaja kaydırılsın ve mesaj kısa süre vurgulansın
       (sohbet içi arama zaten var: `p18-more.js` `chatSearch`).
 
+## GPT — çok zor görevler (her biri kendi dalında, ayrı yeni dosyada)
+- [ ] **ÇOK ZOR — Yüz takipli AR filtreler (kamera):** kameraya Instagram/Snapchat tarzı yüz filtreleri ekle
+      (gözlük, köpek kulağı/burnu, kalp gözler, güzellik yumuşatma). Yüz takibi için MediaPipe Face Landmarker'ı
+      CDN'den (jsdelivr) yalnızca filtre seçilince tembel yükle; işaret noktalarını mevcut WebGL efekt hattına
+      (`p8-camera.js` `glFx`) ek bir katman olarak çiz. iPhone'da 30 fps hedefle, yüz yoksa filtre gizlensin,
+      kayıt (MediaRecorder) filtreyi içersin. Yeni dosya: `p22-arfx.js`.
+- [ ] **ÇOK ZOR — Çok klipli reels düzenleyici:** galeriden birden fazla video/fotoğraf seçilip sıralanabilsin,
+      her klip kırpılabilsin (önceki kırpma göreviyle birleşir), klipler arasına geçiş eklenebilsin, müzik ve
+      yazı üstte kalsın; sonuç tarayıcıda canvas + MediaRecorder ile tek bir videoya (iPhone'da `video/mp4`)
+      işlenip yüklensin, işlem sırasında ilerleme çubuğu ve iptal olsun. Yeni dosya: `p23-reeledit.js`.
+- [ ] **ÇOK ZOR — Canlı yayın:** profilden "Canlı yayın başlat". Sunucu yok; mevcut arama sinyalleşmesini
+      (`p16-call.js`, Firestore `calls`) örnek alıp yayıncıdan izleyicilere tek yönlü WebRTC (en fazla ~8 izleyici),
+      takipçilere hikâye şeridinde "CANLI" halkası, izleyici sayısı, canlı yorum ve kalp akışı (Firestore alt
+      koleksiyon), yayın bitince kayıt yok. Gerekli Firestore kurallarını ayrı bir `rules-onerisi.md` dosyasına yaz,
+      `firestore.rules`'a sen dokunma; Claude inceleyip ekleyecek. Yeni dosya: `p24-live.js`.
+
 ## Claude
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
       kelimeler herkesin okuyabildiği kullanıcı belgesinde duruyor; `users/{uid}/priv` altına taşınacak.
