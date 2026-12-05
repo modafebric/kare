@@ -44,7 +44,7 @@ async function liveStart(){
  try{
   const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:'user',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:24,max:30}}});
   LIVE.local=ms;LIVE.mode='host';
-  const id=await S.api.liveCreate({owner:ME(),title:String(title).trim().slice(0,80),state:'live',visibility:'followers',createdAt:Date.now()});
+  const id=await S.api.liveCreate({owner:ME(),title:String(title).trim().slice(0,80),state:'live',visibility:'public',createdAt:Date.now()});
   if(!id)throw new Error('Yayın odası oluşturulamadı');
   LIVE.room={id,title:String(title).trim().slice(0,80),owner:ME()};
   const sh=liveShell();sh.classList.add('host');sh.querySelector('#live-title').textContent=LIVE.room.title;liveVideo(ms,true);liveComments(id);
@@ -85,7 +85,7 @@ async function liveJoin(id){
  }catch(e){console.warn('live join',e);liveCleanup();toast('Canlı yayına katılınamadı')}
 }
 async function liveHeart(){if(!LIVE.room||!liveNeedApi())return;try{await S.api.liveHeart(LIVE.room.id);haptic()}catch(e){toast('Kalp gönderilemedi')}}
-function liveWatchDirectory(){if(!liveApi()||LIVE.directoryUnsub)return;LIVE.directoryUnsub=S.api.liveList(list=>{LIVE.directory=(list||[]).filter(x=>x.state==='live'&&x.owner!==ME())})}
+function liveWatchDirectory(){if(!liveApi()||LIVE.directoryUnsub)return;LIVE.directoryUnsub=S.api.liveList(list=>{LIVE.directory=(list||[]).filter(x=>x.state==='live'&&x.owner!==ME());if(cur?.v==='user')draw(true)})}
 function liveRoomFor(uid){if(!liveApi())return null;liveWatchDirectory();return(LIVE.directory||[]).find(x=>x.owner===uid)||null}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-live-start]');if(a){e.preventDefault();e.stopPropagation();liveStart();return}const b=e.target.closest('[data-live-view]');if(b){e.preventDefault();e.stopPropagation();liveJoin(b.dataset.liveView)}},true);
 window.addEventListener('pagehide',()=>{if(!LIVE.room)return;const r=LIVE.room;if(LIVE.mode==='host')S.api?.liveUpdate?.(r.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});else S.api?.liveLeave?.(r.id,ME()).catch(()=>{});liveCleanup()});
