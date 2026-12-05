@@ -818,3 +818,6 @@ body.dark-tabs #main{padding-bottom:0!important}
 .rprog{bottom:calc(84px + env(safe-area-inset-bottom))!important;left:14px!important;right:14px!important;border-radius:2px}
 .rseek{bottom:calc(72px + env(safe-area-inset-bottom))!important}
 .rtime{bottom:60px}
+/* iOS: çift dokunuşta sayfa yakınlaşmasın, basılı tutunca seçim/menü açılmasın */
+.post .media,.reels,.reel{touch-action:manipulation}
+.reel,.post .media{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

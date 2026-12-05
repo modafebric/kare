@@ -14,11 +14,17 @@ service cloud.firestore {
     function canSee(u) { return u == me() || !userDoc(u).get('priv', false) || me() in userDoc(u).get('ok', []); }
     function blockedBy(u) { return me() in userDoc(u).get('blk', []); }
     function isPrivate() { return userDoc(me()).get('priv', false); }
+    function postDoc(pid) { return get(/databases/$(database)/documents/posts/$(pid)).data; }
+    function postVisible(p) { return p.get('pub', false) == true || p.get('pt', 0) > 0 || p.get('rt', 0) > 0 || canSee(p.u); }
+    // per-member map fields (seen.<uid>, re.<uid> ...): a user may only touch their own key
+    function ownKey(f) { return request.resource.data.get(f, {}).diff(resource.data.get(f, {})).affectedKeys().hasOnly([me()]); }
 
     match /handles/{h} {
       allow read: if signed();
-      allow create: if signed() && request.resource.data.uid == me() && h.matches('^[a-z0-9._]{3,24}$');
-      allow delete: if signed() && resource.data.uid == me();
+      allow create: if signed() && request.resource.data.uid == me() && h.matches('^[a-z0-9._]{3,24}$')
+        && getAfter(/databases/$(database)/documents/users/$(me())).data.h == h;
+      allow delete: if signed() && resource.data.uid == me()
+        && (!existsAfter(/databases/$(database)/documents/users/$(me())) || getAfter(/databases/$(database)/documents/users/$(me())).data.h != h);
     }
 
     match /users/{uid} {
@@ -52,11 +58,11 @@ service cloud.firestore {
           && (request.resource.data.get('rt', 0) == 0 || (request.resource.data.rt == resource.data.t && resource.data.kind == 'reel' && !isPrivate())))
         || (onlyToggledSelf('likes') && !blockedBy(resource.data.u))
         || (changed().hasOnly(['cc']) && (request.resource.data.cc - resource.data.cc) in [1, -1])
-        || (resource.data.get('co', '') == me() && changed().hasOnly(['coOk', 'co']) && (request.resource.data.get('coOk', false) == true || request.resource.data.get('co', '') == ''))
+        || (resource.data.get('co', '') == me() && changed().hasOnly(['coOk', 'co']) && ((request.resource.data.get('coOk', false) == true && request.resource.data.get('co', '') == me()) || request.resource.data.get('co', '') == ''))
       );
       match /comments/{cid} {
-        allow read: if signed();
-        allow create: if signed() && request.resource.data.u == me() && shortText(request.resource.data.x, 500)
+        allow read: if signed() && postVisible(postDoc(pid));
+        allow create: if signed() && request.resource.data.u == me() && shortText(request.resource.data.x, 500) && postVisible(postDoc(pid))
           && request.resource.data.likes.size() == 0
           && !blockedBy(get(/databases/$(database)/documents/posts/$(pid)).data.u)
           && get(/databases/$(database)/documents/posts/$(pid)).data.get('nc', false) != true;
@@ -86,7 +92,8 @@ service cloud.firestore {
     match /highlights/{hid} {
       allow read: if signed() && canSee(resource.data.u);
       allow create: if signed() && request.resource.data.u == me();
-      allow update, delete: if signed() && resource.data.u == me();
+      allow update: if signed() && resource.data.u == me() && request.resource.data.u == me();
+      allow delete: if signed() && resource.data.u == me();
     }
 
     match /calls/{id} {
@@ -107,18 +114,25 @@ service cloud.firestore {
 
     match /chats/{cid} {
       function isDirect(m) { return m.size() == 2 && cid == m[0] + '_' + m[1]; }
+      // 1:1 chats: no messages (or chat previews) to someone who blocked you
+      function dmOpen(c) { return c.get('g', false) == true || c.m.removeAll([me()]).size() == 0 || !blockedBy(c.m.removeAll([me()])[0]); }
       allow read: if signed() && me() in resource.data.m;
       allow create: if signed() && me() in request.resource.data.m && (
-        isDirect(request.resource.data.m)
-        || (request.resource.data.g == true && request.resource.data.adm == me() && request.resource.data.m.size() <= 32));
+        (isDirect(request.resource.data.m) && request.resource.data.get('g', false) == false && !('adm' in request.resource.data)
+          && request.resource.data.get('by', me()) == me() && dmOpen(request.resource.data))
+        || (request.resource.data.g == true && request.resource.data.adm == me() && request.resource.data.m.size() <= 32 && !cid.matches('.*_.*')));
       allow update: if signed() && me() in resource.data.m && (
-        request.resource.data.m == resource.data.m
+        (request.resource.data.m == resource.data.m && !changed().hasAny(['g', 'adm', 'by'])
+          && (!changed().hasAny(['name']) || resource.data.get('adm', '') == me())
+          && ownKey('seen') && ownKey('acc') && ownKey('hid') && ownKey('mu') && ownKey('pin') && ownKey('ty')
+          && (!changed().hasAny(['last']) || dmOpen(resource.data)))
         || (resource.data.get('g', false) == true && resource.data.adm == me() && request.resource.data.m.size() <= 32 && changed().hasOnly(['m', 'name']))
         || (resource.data.get('g', false) == true && changed().hasOnly(['m']) && request.resource.data.m.toSet() == resource.data.m.toSet().difference([me()].toSet())));
       match /msgs/{mid} {
+        function chatDoc() { return get(/databases/$(database)/documents/chats/$(cid)).data; }
         allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow create: if signed() && request.resource.data.from == me() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (changed().hasOnly(['re']) || changed().hasOnly(['vw']) || changed().hasOnly(['re', 'vw'])
+        allow create: if signed() && request.resource.data.from == me() && me() in chatDoc().m && dmOpen(chatDoc());
+        allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (((changed().hasOnly(['re']) || changed().hasOnly(['vw']) || changed().hasOnly(['re', 'vw'])) && ownKey('re') && ownKey('vw'))
           || (changed().hasOnly(['pv']) && request.resource.data.pv.diff(resource.data.get('pv', {})).affectedKeys().hasOnly([me()]))
           || (resource.data.from == me() && changed().hasOnly(['url']) && request.resource.data.url == '')
           || (resource.data.from == me() && changed().hasOnly(['x', 'ed']) && shortText(request.resource.data.x, 2000)));
