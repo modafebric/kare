@@ -3,7 +3,7 @@ S.outbox=[];
 const reqChats=()=>S.chats.filter(c=>chatReq(c)&&c.last&&c.last.from!==ME()&&!((c.hid?.[ME()]||0)>=c.last.t)&&!hiddenWord(c.last?.x)&&S.users[arr(c,'m').find(x=>x!==ME())]&&!hidden(arr(c,'m').find(x=>x!==ME())));
 function reqRow(){const r=reqChats();if(!r.length)return'';const us=r.slice(0,2).map(c=>arr(c,'m').find(x=>x!==ME()));
  return `<button class="reqrow2" data-dmt="req"><span class="stack2">${us.map(u=>av(u,40,'no')).join('')}</span><div class="tx"><b>Mesaj istekleri</b><small>${esc(handle(us[0]))}${r.length>1?` ve ${r.length-1} kişi daha`:''} sana mesaj göndermek istiyor</small></div><i class="dot"></i></button>`}
-function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m=>m.from===ME()&&(p._id&&m.id===p._id||!p._id&&m.t===p.t)))}
+function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m=>m.from===ME()&&m.t===p.t))}
 function outboxAdd(cid,msg){const o={...msg,id:'tmp'+msg.t+Math.random().toString(36).slice(2,6),cid,from:ME(),pending:1};S.outbox.push(o);if(cur.v==='chat'&&cur.a===cid){renderChat();scrollTo(0,document.body.scrollHeight)}return o}
 function outboxFail(o,e){o.pending=0;o.failed=1;o.prog=0;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
 function outboxDone(o){o.pending=0;setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o)},15000)}
