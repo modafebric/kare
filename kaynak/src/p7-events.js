@@ -141,7 +141,7 @@ document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
 /* ---------- start ---------- */
-function stopAll(){if(CALL)endCall(true);unsub.splice(0).forEach(f=>{try{f()}catch(e){}});Object.values(S.privSubs).forEach(f=>{try{f()}catch(e){}});S.privSubs={};S.privPosts={};chatSub&&chatSub();chatSub=null;chatFor=null;migrated=false;clearInterval(S.presT);resetSession()}
+function stopAll(){S.feedFresh=false;if(CALL)endCall(true);unsub.splice(0).forEach(f=>{try{f()}catch(e){}});Object.values(S.privSubs).forEach(f=>{try{f()}catch(e){}});S.privSubs={};S.privPosts={};chatSub&&chatSub();chatSub=null;chatFor=null;migrated=false;clearInterval(S.presT);resetSession()}
 let usersReady=false;
 function afterAuth(){
  const u=S.au;if(!u.emailVerified){cur={v:'verify'};return draw()}
