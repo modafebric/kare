@@ -55,10 +55,11 @@ document.addEventListener('click',async e=>{
  if(c('[data-cft]')){const u=c('[data-cft]').dataset.cft;S.cf=S.cf.includes(u)?S.cf.filter(x=>x!==u):[...S.cf,u];draw(true);try{await S.api.setCF(S.cf)}catch(er){err(er)}return}
  if(c('[data-pt]')){ptab=c('[data-pt]').dataset.pt;return draw(true)}
  if(c('[data-qe]')){const f=c('form'),i=f.querySelector('input');i.value+=c('[data-qe]').dataset.qe;i.focus();return}
- if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set('kare-feed','fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set('kare-feed','fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
+ if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';S.feedFresh=false;ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';S.feedFresh=false;ls.set('kare-feed','fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';S.feedFresh=false;ls.set('kare-feed','fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
  if(act==='favedit')return favSheet();
- if(act==='fymode'){S.feedMode='fy';ls.set('kare-feed','fy');return draw()}
- if(act==='totop'){S.newPill=false;scrollTo({top:0,behavior:'smooth'});return draw(true)}
+ if(act==='fymode'){S.feedMode='fy';S.feedFresh=false;ls.set('kare-feed','fy');return draw()}
+ if(act==='totop'){S.newPill=false;S.feedFresh=true;S.feedN=12;S._aff=null;scrollTo({top:0,behavior:'smooth'});return draw(true)}
+ if(act==='freshmodeoff'){S.feedFresh=false;S.feedN=12;return draw(true)}
  if(act==='qclear'){cur.q='';cur.focus=false;return draw()}
  if(act==='recclear'){ls.set('kare-recent','[]');return draw()}
  if(act==='create')return openCamera();
@@ -135,7 +136,7 @@ addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.repla
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
-document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
+document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.feedFresh=false;S.newPill=false;await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
 /* new posts pill */
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
