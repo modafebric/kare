@@ -920,3 +920,7 @@ body.kb .tmodal{padding-bottom:10px}
 }
 .fvh{margin:14px 2px 6px;font-size:14px;font-weight:700}
 #fvl .ul1{display:flex;align-items:center;gap:12px;padding:6px 0}#fvl .ul1 .tx{flex:1;min-width:0}#fvl .ul1 .tx b,#fvl .ul1 .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fvl .ul1 .tx small{color:var(--mute)}#fvl .btn{height:32px;padding:0 16px}
+/* hızlı yanıtlar */
+.qri{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.qri>div{flex:1;min-width:0}.qri b{display:block;font-size:14px}.qri span{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrs{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;margin:0 0 6px;overflow:hidden;box-shadow:0 8px 24px -12px rgba(0,0,0,.3)}
+.qrs button{display:flex;gap:8px;align-items:baseline;text-align:left;padding:10px 14px;font:inherit;color:inherit;min-width:0}.qrs button+button{border-top:1px solid var(--line)}.qrs b{flex:none;color:var(--blue)}.qrs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:14px}

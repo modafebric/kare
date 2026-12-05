@@ -33,3 +33,23 @@ function favSheet(){const list=()=>{const q=(s.querySelector('#fvq')?.value||'')
  s.querySelector('#fvq').addEventListener('input',paint);
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();await toggleFav(b.dataset.fav);paint()});
  s.addEventListener('click',e=>{if(e.target.closest('[data-go]'))close(s)})}
+
+/* ---------- Hızlı yanıtlar (Instagram "Quick replies") ----------
+   Kısayol + mesaj; sohbette "/" ile başlayınca öneri olarak çıkar. Bu cihazda, hesaba özel saklanır. */
+const qrKey=()=>'kare-qr-'+(ME()||'');
+function qrList(){try{const l=JSON.parse(localStorage.getItem(qrKey())||'[]');return Array.isArray(l)?l.filter(x=>x&&x.k&&x.x):[]}catch(_){return[]}}
+function qrSave(l){try{localStorage.setItem(qrKey(),JSON.stringify(l.slice(0,50)))}catch(_){toast('Kaydedilemedi')}}
+function qrSet(){const s=sheet('Hızlı yanıtlar',`<p class="mute small" style="margin:0 0 10px">Sık yazdığın mesajları kaydet. Sohbette <b>/</b> ve kısayolu yazınca öneri olarak çıkar.</p><div id="qrl"></div><button class="btn pri big w" data-qradd style="margin-top:10px">+ Yeni hızlı yanıt</button>`);
+ const paint=()=>{const l=qrList();s.querySelector('#qrl').innerHTML=l.length?l.map((q,i)=>`<div class="qri"><div><b>/${esc(q.k)}</b><span>${esc(q.x)}</span></div><button class="ib" data-qrdel="${i}" aria-label="Sil">${I.trash}</button></div>`).join(''):'<p class="mute" style="text-align:center;padding:14px">Henüz hızlı yanıt yok.</p>'};paint();
+ s.addEventListener('click',async e=>{const d=e.target.closest('[data-qrdel]');if(d){const l=qrList();l.splice(+d.dataset.qrdel,1);qrSave(l);haptic();return paint()}
+  if(e.target.closest('[data-qradd]')){const x=((await promptSheet('Mesaj','Örn: Merhaba! Şu an müsait değilim, sonra yazarım.',500,''))||'').trim();if(!x)return;
+   let k=((await promptSheet('Kısayol','Örn: musait',20,''))||'').trim().toLocaleLowerCase('tr').replace(/^\/+/,'').replace(/\s+/g,'');if(!k)return;
+   const l=qrList().filter(q=>q.k!==k);l.unshift({k,x});qrSave(l);toast('Hızlı yanıt kaydedildi');paint();if(cur.v==='settings')draw(true)}})}
+/* sohbet kutusunda "/" önerileri */
+document.addEventListener('input',e=>{if(e.target.id!=='cin')return;const v=e.target.value,box=$('#qrs');if(!v.startsWith('/')){box?.remove();return}
+ const q=v.slice(1).toLocaleLowerCase('tr'),l=qrList().filter(x=>x.k.startsWith(q)).slice(0,5);if(!l.length){box?.remove();return}
+ const html=l.map(x=>`<button type="button" data-qrx="${esc(x.k)}"><b>/${esc(x.k)}</b><span>${esc(x.x)}</span></button>`).join('');
+ if(box)box.innerHTML=html;else $('#cform')?.insertAdjacentHTML('beforebegin',`<div id="qrs" class="qrs">${html}</div>`)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="qrset"]')){e.stopPropagation();return qrSet()}
+ const b=e.target.closest('[data-qrx]');if(!b)return;e.preventDefault();const q=qrList().find(x=>x.k===b.dataset.qrx),i=$('#cin');if(q&&i){i.value=q.x;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}$('#qrs')?.remove()},true);
+document.addEventListener('submit',e=>{if(e.target.id==='cform')$('#qrs')?.remove()},true);

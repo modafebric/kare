@@ -510,7 +510,7 @@ const tgl=(on,attr)=>`<button class="tgl${on?' on':''}" ${attr} role="switch" ar
 function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME()]||[];
  return `<div class="sgroup"><p class="sgt">Hesabın</p>${srow(av(ME(),28,'no'),'Profili düzenle','data-act="edit"',`<span class="sval">${esc(S.me?.h||'')}</span>`)}${srow(I.key,'Şifre','data-act="pwreset"','<span class="sval">Sıfırlama bağlantısı</span>')}</div>
  <div class="sgroup"><p class="sgt">Kare'yi nasıl kullanıyorsun</p>${srow(I.save,'Kaydedilenler','data-act="gosaved"')}${srow(I.arch,'Arşiv','data-go="archive" data-a="posts"')}${srow(I.heart,'Beğendiklerin','data-go="liked"')}${srow(I.clock,'Zaman yönetimi','data-act="timemgmt"',`<span class="sval">${fmtMin(usage()[todayKey()]||0)}</span>`)}</div>
- <div class="sgroup"><p class="sgt">İçeriğini kimler görebilir</p>${srow(I.lock,'Hesap gizliliği','data-go="privacy"',`<span class="sval">${S.me?.priv?'Gizli':'Herkese açık'}</span>`)}${srow(I.star,'Yakın Arkadaşlar','data-go="cf"',`<span class="sval">${S.cf.length}</span>`)}${srow(I.ban,'Engellenenler','data-go="blocked"',`<span class="sval">${arr(S.me,'blk').length}</span>`)}</div>
+ <div class="sgroup"><p class="sgt">İçeriğini kimler görebilir</p>${srow(I.lock,'Hesap gizliliği','data-go="privacy"',`<span class="sval">${S.me?.priv?'Gizli':'Herkese açık'}</span>`)}${srow(I.star,'Yakın Arkadaşlar','data-go="cf"',`<span class="sval">${S.cf.length}</span>`)}${srow(I.reply,'Hızlı yanıtlar','data-act="qrset"',`<span class="sval">${qrList().length}</span>`)}${srow(I.ban,'Engellenenler','data-go="blocked"',`<span class="sval">${arr(S.me,'blk').length}</span>`)}</div>
  <div class="sgroup"><p class="sgt">Başkaları seninle nasıl etkileşim kurabilir</p>${srow(I.bellOff,'Sessize alınan hesaplar','data-go="mutedv"',`<span class="sval">${arr(S.me,'mut').length}</span>`)}${srow(I.eyeoff,'Gizli kelimeler','data-go="hw"',`<span class="sval">${arr(S.me,'hw').length}</span>`)}<div class="srow"><span class="sic">${I.clock}</span><span class="st1">Etkinlik durumu<small>Kapalıysa ne zaman aktif olduğunu kimse görmez, sen de başkalarınınkini göremezsin.</small></span>${tgl(S.me?.as!==false,'data-act="tgas"')}</div></div>
  <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${srow(I.info,'Hakkında','data-go="about"')}</div>
  <div class="sgroup"><button class="srow red" data-act="logout"><span class="sic">${I.out}</span><span class="st1">Çıkış yap</span></button><button class="srow red" data-act="delacct"><span class="sic">${I.trash}</span><span class="st1">Hesabı sil</span></button></div>`}
@@ -525,7 +525,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1901,6 +1901,26 @@ function favSheet(){const list=()=>{const q=(s.querySelector('#fvq')?.value||'')
  s.querySelector('#fvq').addEventListener('input',paint);
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();await toggleFav(b.dataset.fav);paint()});
  s.addEventListener('click',e=>{if(e.target.closest('[data-go]'))close(s)})}
+
+/* ---------- Hızlı yanıtlar (Instagram "Quick replies") ----------
+   Kısayol + mesaj; sohbette "/" ile başlayınca öneri olarak çıkar. Bu cihazda, hesaba özel saklanır. */
+const qrKey=()=>'kare-qr-'+(ME()||'');
+function qrList(){try{const l=JSON.parse(localStorage.getItem(qrKey())||'[]');return Array.isArray(l)?l.filter(x=>x&&x.k&&x.x):[]}catch(_){return[]}}
+function qrSave(l){try{localStorage.setItem(qrKey(),JSON.stringify(l.slice(0,50)))}catch(_){toast('Kaydedilemedi')}}
+function qrSet(){const s=sheet('Hızlı yanıtlar',`<p class="mute small" style="margin:0 0 10px">Sık yazdığın mesajları kaydet. Sohbette <b>/</b> ve kısayolu yazınca öneri olarak çıkar.</p><div id="qrl"></div><button class="btn pri big w" data-qradd style="margin-top:10px">+ Yeni hızlı yanıt</button>`);
+ const paint=()=>{const l=qrList();s.querySelector('#qrl').innerHTML=l.length?l.map((q,i)=>`<div class="qri"><div><b>/${esc(q.k)}</b><span>${esc(q.x)}</span></div><button class="ib" data-qrdel="${i}" aria-label="Sil">${I.trash}</button></div>`).join(''):'<p class="mute" style="text-align:center;padding:14px">Henüz hızlı yanıt yok.</p>'};paint();
+ s.addEventListener('click',async e=>{const d=e.target.closest('[data-qrdel]');if(d){const l=qrList();l.splice(+d.dataset.qrdel,1);qrSave(l);haptic();return paint()}
+  if(e.target.closest('[data-qradd]')){const x=((await promptSheet('Mesaj','Örn: Merhaba! Şu an müsait değilim, sonra yazarım.',500,''))||'').trim();if(!x)return;
+   let k=((await promptSheet('Kısayol','Örn: musait',20,''))||'').trim().toLocaleLowerCase('tr').replace(/^\/+/,'').replace(/\s+/g,'');if(!k)return;
+   const l=qrList().filter(q=>q.k!==k);l.unshift({k,x});qrSave(l);toast('Hızlı yanıt kaydedildi');paint();if(cur.v==='settings')draw(true)}})}
+/* sohbet kutusunda "/" önerileri */
+document.addEventListener('input',e=>{if(e.target.id!=='cin')return;const v=e.target.value,box=$('#qrs');if(!v.startsWith('/')){box?.remove();return}
+ const q=v.slice(1).toLocaleLowerCase('tr'),l=qrList().filter(x=>x.k.startsWith(q)).slice(0,5);if(!l.length){box?.remove();return}
+ const html=l.map(x=>`<button type="button" data-qrx="${esc(x.k)}"><b>/${esc(x.k)}</b><span>${esc(x.x)}</span></button>`).join('');
+ if(box)box.innerHTML=html;else $('#cform')?.insertAdjacentHTML('beforebegin',`<div id="qrs" class="qrs">${html}</div>`)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="qrset"]')){e.stopPropagation();return qrSet()}
+ const b=e.target.closest('[data-qrx]');if(!b)return;e.preventDefault();const q=qrList().find(x=>x.k===b.dataset.qrx),i=$('#cin');if(q&&i){i.value=q.x;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}$('#qrs')?.remove()},true);
+document.addEventListener('submit',e=>{if(e.target.id==='cform')$('#qrs')?.remove()},true);
 
 /* ---------- polls in chats ---------- */
 function pollSheet(){const cid=cur.a;let n=2;
