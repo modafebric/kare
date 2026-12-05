@@ -31,13 +31,13 @@ async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([
 /* smooth, iOS-like page transitions (View Transitions where supported) */
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function nav(change,dir,y){S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');const main=$('#main'),busy=document.querySelector('.sheet:not(.out),.story,.camwrap,.callw');
- if(reduceMotion()||busy||!main.animate||!main.firstElementChild){change();draw();scrollTo(0,y||0);return}
+ if(reduceMotion()||busy||!main.animate||!main.firstElementChild){change();draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(y||0));return}
  S.navAnim?.();const r=main.getBoundingClientRect(),hd=$('#hdr'),hr=hd.getBoundingClientRect();
  const ghost=document.createElement('div');ghost.className='navghost';ghost.style.cssText=`position:fixed;left:${r.left}px;width:${r.width}px;top:0;bottom:0;overflow:hidden;pointer-events:none;background:var(--bg);z-index:${dir==='back'?9:4}`;
  const inner=main.cloneNode(true);inner.removeAttribute('id');inner.style.cssText=`position:absolute;left:0;right:0;top:${r.top}px;margin:0`;inner.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));inner.querySelectorAll('video,audio').forEach(v=>{v.removeAttribute('autoplay');v.muted=true;try{v.pause()}catch(e){}});
  const hclone=hd.style.display==='none'?null:hd.cloneNode(true);if(hclone){hclone.removeAttribute('id');hclone.style.cssText=`position:absolute;left:0;right:0;top:0;margin:0;height:${hr.height}px;z-index:2`;ghost.appendChild(hclone)}
  ghost.appendChild(inner);document.body.appendChild(ghost);
- change();draw();scrollTo(0,y||0);
+ change();draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(y||0));
  const E='cubic-bezier(.32,.72,0,1)',anims=[];const A=(el,k,o)=>{const a=el.animate(k,o);anims.push(a);return a};
  main.style.position='relative';main.style.zIndex=dir==='fwd'?'5':'1';main.style.background='var(--bg)';
  if(dir==='fwd'){A(main,[{transform:'translateX(100%)',boxShadow:'-14px 0 30px rgba(0,0,0,.14)'},{transform:'none',boxShadow:'-14px 0 30px rgba(0,0,0,0)'}],{duration:440,easing:E});A(ghost,[{transform:'none'},{transform:'translateX(-30%)',filter:'brightness(.92)'}],{duration:440,easing:E,fill:'forwards'});A(hd,[{opacity:0},{opacity:1}],{duration:280,easing:'ease'})}
