@@ -6,7 +6,7 @@ function reqRow(){const r=reqChats();if(!r.length)return'';const us=r.slice(0,2)
 function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m=>m.from===ME()&&m.t===p.t))}
 function outboxAdd(cid,msg){const o={...msg,id:'tmp'+msg.t+Math.random().toString(36).slice(2,6),cid,from:ME(),pending:1};S.outbox.push(o);if(cur.v==='chat'&&cur.a===cid){renderChat();scrollTo(0,document.body.scrollHeight)}return o}
 function outboxFail(o,e){o.pending=0;o.failed=1;o.prog=0;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
-function outboxDone(o){o.pending=0;setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o)},15000)}
+function outboxDone(o){o.pending=0;clearTimeout(o._doneTimer);o._doneTimer=setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o);if(o.local&&typeof o.url==='string'&&o.url.startsWith('blob:'))URL.revokeObjectURL(o.url);o.file=null;o._doneTimer=0},15000)}
 document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o||o.pending)return;/* kayıt giden kutusunda kalır: tekrar denerken balon kaybolmaz */o.failed=0;o.pending=1;const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(cur.v==='chat'&&cur.a===cid)renderChat();if(file&&o.k==='voice')return sendVoice(file,o.dur,cid,o);if(file)return sendMedia([file],cid,o.vo||0,o);sendTo(cid,msg,o)});
 
 /* in-app message banner (like iOS notifications while the app is open) */
@@ -19,7 +19,7 @@ function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=cha
  b.addEventListener('click',()=>{clearTimeout(T);hide();if(S.me)go('chat',c.id)});
  b.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});b.addEventListener('touchmove',e=>{if(y0===null)return;const d=Math.min(0,e.touches[0].clientY-y0);b.style.transform=`translate(-50%,${d}px)`},{passive:true});
  b.addEventListener('touchend',e=>{if(y0===null)return;const d=e.changedTouches[0].clientY-y0;y0=null;if(d<-30){clearTimeout(T);hide()}else b.style.transform=''})}
-function resetSession(){S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.fresh=new Set();S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
+function resetSession(){(S.outbox||[]).forEach(o=>{clearTimeout(o._doneTimer);if(o.local&&typeof o.url==='string'&&o.url.startsWith('blob:'))URL.revokeObjectURL(o.url)});S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.fresh=new Set();S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
 
 /* tiny DOM morph: updates only what changed so images, videos and inputs don't flash */
 function morph(from,html){const t=document.createElement('template');t.innerHTML=html;morphKids(from,t.content)}
