@@ -477,7 +477,7 @@ function vProfile(uid){
  const vis=(c||[]).filter(x=>!x.arc).sort((a,b)=>(b.top||0)-(a.top||0)||b.t-a.t),posts=vis.filter(x=>x.kind!=='reel'),reels=vis.filter(x=>x.kind==='reel');
  const svd=allKnownPosts().concat(Object.values(S.single).filter(Boolean)).filter((x,i,a)=>S.saved[x.id]&&!x.gone&&a.findIndex(y=>y.id===x.id)===i).sort((a,b)=>(S.saved[b.id].t||0)-(S.saved[a.id].t||0));
  const mu=mine?[]:mutuals(uid),lk=okLink(p.link);
- const top=`<div class="prof"><div class="pr1"><button ${st?`data-story="${esc(uid)}"`:mine?'data-act="addstory"':''} aria-label="Hikâye" style="position:relative">${av(uid,86,st?undefined:'no')}${mine?`<span class="plus" ${st?'data-act="addstory"':''} style="width:26px;height:26px">+</span>`:''}${(mine||canSeeNote(uid))&&noteOf(uid)?`<span class="nbub pnb">${esc(noteOf(uid).x)}</span>`:''}</button><div class="pr1r"><b class="pname">${esc(p.n||p.h)}</b><div class="nums"><div><b>${see&&c?nf(vis.length):'–'}</b><span>gönderi</span></div><button data-act="fs" data-u="${esc(uid)}"><b>${nf(fs.length)}</b><span>takipçi</span></button><button data-act="fg" data-u="${esc(uid)}"><b>${nf(fg.length)}</b><span>takip</span></button></div></div></div>
+ const top=`<div class="prof"><div class="pr1"><button ${st?`data-story="${esc(uid)}"`:mine?'data-act="addstory"':''} aria-label="Hikâye" style="position:relative">${av(uid,86,st?undefined:'no')}${mine?`<span class="plus" ${st?'data-act="addstory"':''} style="width:26px;height:26px">+</span>`:''}${(mine||canSeeNote(uid))&&noteOf(uid)?`<span class="nbub pnb" data-pnb="${esc(uid)}">${esc(noteOf(uid).x)}</span>`:''}</button><div class="pr1r"><b class="pname">${esc(p.n||p.h)}</b><div class="nums"><div><b>${see&&c?nf(vis.length):'–'}</b><span>gönderi</span></div><button data-act="fs" data-u="${esc(uid)}"><b>${nf(fs.length)}</b><span>takipçi</span></button><button data-act="fg" data-u="${esc(uid)}"><b>${nf(fg.length)}</b><span>takip</span></button></div></div></div>
  <div class="bio">${p.cat?`<span class="mute">${esc(p.cat)}</span>`:''}${mine&&!p.bio?'<button class="mute" data-act="edit">Biyografi ekle</button>':rich(p.bio||'')}${lk?(()=>{const ls2=userLinks(p);return ls2.length>1?`<button class="blink" data-links="${esc(uid)}">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,32))} ve ${ls2.length-1} diğer</button>`:`<a class="blink" href="${esc(lk)}" target="_blank" rel="noopener nofollow">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,40))}</a>`})():''}</div>
  ${mu.length?`<button class="mutual" data-act="fs" data-u="${esc(uid)}"><span class="stack2">${mu.slice(0,2).map(u=>av(u,20,'no')).join('')}</span><span><b>${esc(handle(mu[0]))}</b>${mu.length>1?` ve diğer ${mu.length-1} kişi`:''} takip ediyor</span></button>`:''}
  ${!mine&&followsMe(uid)?'<p class="mute small" style="margin:6px 0 0">Seni takip ediyor</p>':''}
@@ -523,7 +523,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -615,7 +615,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
   if(c('[data-cmenu]')){const cm=S.openC.list.find(x=>x.id===c('[data-cmenu]').dataset.cmenu);if(!cm)return;const own=cm.u===ME(),po=p?.u===ME();
    menuSheet([po&&!cm.re?{t:p.pin===cm.id?'Sabitlemeyi kaldır':'Yorumu sabitle',ic:I.pin,f:()=>S.api.updatePost(pid,{pin:p.pin===cm.id?'':cm.id}).then(()=>{p.pin=p.pin===cm.id?'':cm.id;renderComments();toast(p.pin?'Yorum sabitlendi':'Sabitleme kaldırıldı')},err)}:null,
     {t:'Kopyala',ic:I.copy,f:()=>navigator.clipboard?.writeText(cm.x).then(()=>toast('Kopyalandı'),()=>{})},
-    own||po?{t:'Sil',ic:I.trash,cls:'red',f:()=>S.api.delComment(pid,cm.id).then(()=>toast('Yorum silindi'),err)}:null,
+    own||po?{t:'Sil',ic:I.trash,cls:'red',f:async()=>{try{const reps=cm.re?[]:S.openC.list.filter(x=>x.re===cm.id&&(po||x.u===ME()));await S.api.delComment(pid,cm.id);for(const r of reps)await S.api.delComment(pid,r.id).catch(()=>{});toast('Yorum silindi')}catch(e){err(e)}}}:null,
     !own?{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('comment',pid+'/'+cm.id)}:null]);return}
   if(c('[data-go]')){close(s);const g=c('[data-go]');g.dataset.a===ME()?tab('me'):go('user',g.dataset.a);return}
   if(c('[data-mention]')){close(s);const u=byHandle(c('[data-mention]').dataset.mention);if(u)u===ME()?tab('me'):go('user',u);return}
@@ -624,7 +624,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
  setTimeout(()=>inp.focus(),350)}
 function renderComments(){const o=S.openC;if(!o||!document.body.contains(o.s))return;const p=findP(o.pid),own=p?.u===ME();
  const rstd=arr(U(p?.u),'rst'),list=o.list.filter(c=>!hidden(c.u)&&!(own&&c.u!==ME()&&hiddenWord(c.x))&&!(rstd.includes(c.u)&&c.u!==ME()&&!own)),kids=id=>list.filter(c=>c.re===id);
- let top=list.filter(c=>!c.re);const srt=o.sort||'pop',score=c=>arr(c,'likes').length*3+kids(c.id).length*2;top.sort((a,b)=>(b.id===p?.pin)-(a.id===p?.pin)||(srt==='new'?b.t-a.t:(score(b)-score(a))||(b.u===ME())-(a.u===ME())||a.t-b.t));
+ const ids=new Set(o.list.map(c=>c.id));let top=list.filter(c=>!c.re||!ids.has(c.re));/* üst yorumu silinmiş yanıtlar kaybolmasın */const srt=o.sort||'pop',score=c=>arr(c,'likes').length*3+kids(c.id).length*2;top.sort((a,b)=>(b.id===p?.pin)-(a.id===p?.pin)||(srt==='new'?b.t-a.t:(score(b)-score(a))||(b.u===ME())-(a.u===ME())||a.t-b.t));
  const row=(c,rep)=>{const L=arr(c,'likes').includes(ME()),n=arr(c,'likes').length,ks=rep?[]:kids(c.id);
   return `<div class="cr${rep?' rep':''}${own&&rstd.includes(c.u)?' rstd':''}"><button data-go="user" data-a="${esc(c.u)}">${av(c.u,rep?28:36)}</button><div class="bd">${c.id===p?.pin?`<small class="pinned">${I.pin.replace('class="i"','class="i" style="width:12px;height:12px"')} ${esc(handle(p.u))} tarafından sabitlendi</small>`:''}<p><button data-go="user" data-a="${esc(c.u)}"><b>${esc(handle(c.u))}</b></button>${c.u===p?.u?' <span class="auth">Yazar</span>':''} <span class="mute small">${ago(c.t)}</span></p><p>${rich(c.x)}</p><small>${n?`<span>${n} beğenme</span>`:''}<button data-rep="${esc(rep||c.id)}|${esc(c.u)}">Yanıtla</button><button data-cmenu="${esc(c.id)}" aria-label="Seçenekler">${I.dots.replace('class="i"','class="i" style="width:16px;height:16px"')}</button></small>
   ${ks.length?`<button class="more-r" data-more="${esc(c.id)}"><i></i>${o.open.has(c.id)?'Yanıtları gizle':`Diğer ${ks.length} yanıtı gör`}</button>`:''}</div><button class="lkc ${L?'liked':''}" data-clk="${esc(c.id)}" aria-label="Yorumu beğen">${I.heart}${n?`<span>${n}</span>`:''}</button></div>${!rep&&o.open.has(c.id)?ks.map(k=>row(k,c.id)).join(''):''}`};
@@ -1447,6 +1447,9 @@ document.addEventListener('click',e=>{const t=e.target;
  const cl=t.closest('[data-col]');if(cl){S.colSel=cl.dataset.col||null;return draw(true)}
  if(t.closest('[data-act="repost"]')){const a=t.closest('.post,.reel');const p=a&&findP(a.dataset.id);if(p)toggleRepost(p)}});
 
+/* profildeki not baloncuğu: hikâye/kamera yerine notu aç */
+document.addEventListener('click',e=>{const n=e.target.closest('[data-pnb]');if(!n)return;e.stopPropagation();e.preventDefault();n.dataset.pnb===ME()?noteSheet():noteView(n.dataset.pnb)},true);
+
 /* ---------- v5 polish: haptics, emoji picker, story fonts, smooth navigation ---------- */
 const haptic=(()=>{let lb=null;return()=>{try{if(navigator.vibrate&&!/iP(hone|ad|od)/.test(navigator.userAgent))return navigator.vibrate(8);
  if(!lb){lb=document.createElement('label');lb.setAttribute('aria-hidden','true');lb.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';lb.innerHTML='<input type="checkbox" switch tabindex="-1">';lb.addEventListener('click',e=>e.stopPropagation());document.body.append(lb)}lb.click()}catch(e){}}})();
@@ -2071,11 +2074,11 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
    await S.api.createProfile({h,n:$('#pn').value.trim().slice(0,30),bio:'',av:avu,fol:[],ok:[],rej:[],blk:[],mut:[],hw:[],priv:false,as:true,t:Date.now()});pAv=null}catch(x){err(x);b.disabled=false;b.textContent='Başla'}}
 });
 document.addEventListener('input',e=>{const id=e.target.id;
- if(id==='q'){cur.q=e.target.value;const pos=e.target.selectionStart;draw();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}
- if(id==='pq'||id==='cfq'||id==='dq'){if(id==='pq')cur.a.q=e.target.value;if(id==='cfq')cur.q2=e.target.value;if(id==='dq')cur.q3=e.target.value;const pos=e.target.selectionStart;draw();const q=$('#'+id);q.focus();q.setSelectionRange(pos,pos)}
+ if(id==='q'){cur.q=e.target.value;const el=e.target;draw(true,1);if(document.activeElement!==el){const q=$('#q');if(q){const pos=el.selectionStart;q.focus();q.setSelectionRange(pos,pos)}}}
+ if(id==='pq'||id==='cfq'||id==='dq'){if(id==='pq')cur.a.q=e.target.value;if(id==='cfq')cur.q2=e.target.value;if(id==='dq')cur.q3=e.target.value;const el=e.target;draw(true,1);if(document.activeElement!==el){const q=$('#'+id);if(q){const pos=el.selectionStart;q.focus();q.setSelectionRange(pos,pos)}}}
  if(id==='ph'){e.target.value=e.target.value.toLowerCase().replace(/[^a-z0-9._]/g,'')}
  if(id==='cin'&&Date.now()-tyT>3000&&S.chats.some(c=>c.id===cur.a)){tyT=Date.now();S.api.typing(cur.a).catch(()=>{})}});
-document.addEventListener('focusin',e=>{if(e.target.id==='q'&&!cur.q&&!cur.focus){cur.focus=true;draw();$('#q')?.focus()}});
+document.addEventListener('focusin',e=>{if(e.target.id==='q'&&!cur.q&&!cur.focus){cur.focus=true;const el=e.target;draw(true,1);if(document.activeElement!==el)$('#q')?.focus()}});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!document.activeElement?.matches('input,textarea'))draw(true)},60));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(SV)closeStory();else{const s=[...document.querySelectorAll('.sheet')].pop();if(s)close(s);else if(cur.v==='explore'&&cur.focus){cur.focus=false;cur.q='';draw()}}}if(SV&&e.key==='ArrowRight')step(1);if(SV&&e.key==='ArrowLeft')step(-1)});
 function routeHash(){const h=decodeURIComponent(location.hash||'');let m;if((m=h.match(/^#p-([A-Za-z0-9]+)$/)))return{v:'post',a:m[1]};if((m=h.match(/^#u-([a-z0-9._]{3,24})$/))){const u=byHandle(m[1]);if(u)return u===ME()?{v:'me'}:{v:'user',a:u}}return null}
