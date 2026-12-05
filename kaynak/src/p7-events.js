@@ -149,14 +149,14 @@ function afterAuth(){
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{err(e);cur={v:'welcome'};draw()}));
 }
-function startData(){rememberAcct();watchCalls();
+function startData(){rememberAcct();watchCalls();kareOfflineInit();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
- unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
+ unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));kareOfflinePersist();if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
  unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
  unsub.push(S.api.watchStories([d0,d1],l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
- unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
+ unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,90000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
