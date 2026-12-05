@@ -61,6 +61,6 @@ function arFxCreate(video,canvas){
 }
 function arFxSheet(current,onPick){
  const items=[['','Kapalı','×'],['glasses','Havalı gözlük','🕶️'],['dog','Köpek','🐶'],['hearts','Kalp gözler','💖'],['beauty','Yumuşak cilt','✨']];
- const s=sheet('Yüz filtreleri',`<div class="arfx-grid">${items.map(([k,n,em])=>`<button type="button" data-ar-pick="${k}" class="${current===k?'on':''}"><span>${em}</span><b>${n}</b></button>`).join('')}</div><p class="hint">Yüz takibi, bir filtre seçtiğinde yüklenir. İlk açılışta internet bağlantısı gerekir.</p>`);
+ const s=sheet('Yüz filtreleri',`<div class="arfx-grid">${items.map(([k,n,em])=>`<button type="button" data-ar-pick="${k}" class="${current===k?'on':''}"><span>${em}</span><b>${n}</b></button>`).join('')}</div><p class="hint">Yüz takibi, filtre seçince cihazına yüklenir ve görüntü cihazında işlenir; yüz görüntüsü sunucuya gönderilmez. İlk kullanımda internet gerekir.</p>`);
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-ar-pick]');if(!b)return;const key=b.dataset.arPick;close(s);try{await onPick(key)}catch(er){console.warn(er);toast('Yüz filtreleri yüklenemedi. İnternet bağlantını kontrol et.')}});
 }
