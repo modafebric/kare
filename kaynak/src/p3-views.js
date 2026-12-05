@@ -122,6 +122,24 @@ function bindMore(){const el=$('#more');if(!el)return;moreIO&&moreIO.disconnect(
 async function loadMore(){if(S.postsReady&&feedPosts().length>(S.feedN||12)){S.feedN=(S.feedN||12)+12;return draw(true)}if(S.loadingMore||S.olderDone||!S.postsReady)return;const all=[...S.posts,...S.older];if(!all.length){S.olderDone=true;return draw(true)}S.loadingMore=true;const last=Math.min(...all.map(p=>p.pt||Infinity));
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;draw(true)}
 
+/* ---------- Hesaba özel cihaz ayarları ---------- */
+const accountSettingKey=k=>`kare-account:${ME()}:${k}`;
+function migrateAccountSettings(){
+ const uid=ME();if(!uid)return;
+ const done='kare-account-settings-v1:'+uid,owner='kare-account-settings-v1-owner';
+ if(ls.get(done))return;
+ if(!ls.get(owner)){
+  ['kare-recent','kare-feed','kare-use','kare-limit'].forEach(k=>{const v=ls.get(k);if(v!==null)ls.set(accountSettingKey(k),v)});
+  try{
+   const old=Object.keys(localStorage).filter(k=>/^kare-limit-(?:x|shown)-/.test(k));
+   old.forEach(k=>{const v=ls.get(k);if(v!==null)ls.set(accountSettingKey(k),v);localStorage.removeItem(k)});
+   ['kare-recent','kare-feed','kare-use','kare-limit'].forEach(k=>localStorage.removeItem(k));
+  }catch(e){}
+  ls.set(owner,uid);
+ }
+ ls.set(done,'1');
+}
+
 /* ---------- explore & search ---------- */
 function engagement(p){return(arr(p,'likes').length+(p.cc||0)*2+1)/Math.pow((Date.now()-p.t)/H+2,1.2)}
 function vExplore(){
@@ -135,7 +153,7 @@ function vExplore(){
   else{const counts={};allKnownPosts().filter(p=>p.loc&&visiblePost(p)).forEach(p=>counts[p.loc]=(counts[p.loc]||0)+1);const r=Object.keys(counts).filter(l=>fold(l).includes(fold(ql))).sort((a,b)=>counts[b]-counts[a]);
    body=r.length?`<div class="ul">${r.map(l=>`<button data-place="${esc(l)}" data-recent="l:${esc(l)}"><span class="hic">${I.place}</span><div class="tx"><b>${esc(l)}</b><small>${counts[l]} gönderi</small></div></button>`).join('')}</div>`:`<div class="empty">“${esc(q)}” için yer bulunamadı.</div>`}
   return searchBar+tabs+body}
- if(cur.focus){const rec=ls.json('kare-recent',[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
+ if(cur.focus){const rec=ls.json(accountSettingKey('kare-recent'),[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
  const ps=allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)&&p.u!==ME()&&exploreFilter(p)).sort((a,b)=>engagement(b)-engagement(a));
  body=exploreChips()+(ps.length?gridHTML(ps,true):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b></div>`);
  return searchBar+body}

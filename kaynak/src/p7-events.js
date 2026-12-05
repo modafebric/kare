@@ -10,7 +10,7 @@ document.addEventListener('pointermove',e=>{if(lpXY&&Math.abs(e.clientX-lpXY[0])
 let rhold=null;document.addEventListener('pointerdown',e=>{const r=e.target.closest('.reel');if(!r||e.target.closest('button,a'))return;rhold=setTimeout(()=>{const v=r.querySelector('video');v.pause();r.classList.add('held');rhold='held'},260)});
 document.addEventListener('pointerup',e=>{if(rhold==='held'){const r=document.querySelector('.reel.held');if(r){r.classList.remove('held');r.querySelector('video').play().catch(()=>{})}rhold='skip';setTimeout(()=>rhold=null,50);return}clearTimeout(rhold);rhold=null});
 
-const pushRecent=r=>{const l=ls.json('kare-recent',[]).filter(x=>x!==r);l.unshift(r);ls.set('kare-recent',JSON.stringify(l.slice(0,15)))};
+const pushRecent=r=>{const l=ls.json(accountSettingKey('kare-recent'),[]).filter(x=>x!==r);l.unshift(r);ls.set(accountSettingKey('kare-recent'),JSON.stringify(l.slice(0,15)))};
 document.addEventListener('click',async e=>{
  const t=e.target,c=s=>t.closest(s);
  if(c('.sheet')||c('.story')||c('.tmodal'))return;
@@ -44,7 +44,7 @@ document.addEventListener('click',async e=>{
  if(c('[data-dmt]')){cur.a=c('[data-dmt]').dataset.dmt;return draw(true)}
  if(c('[data-st]')){cur.st=c('[data-st]').dataset.st;return draw()}
  if(c('[data-tm]')){cur.tm=c('[data-tm]').dataset.tm;return draw(true)}
- if(c('[data-recdel]')){const r=c('[data-recdel]').dataset.recdel;ls.set('kare-recent',JSON.stringify(ls.json('kare-recent',[]).filter(x=>x!==r)));return draw()}
+ if(c('[data-recdel]')){const r=c('[data-recdel]').dataset.recdel;ls.set(accountSettingKey('kare-recent'),JSON.stringify(ls.json(accountSettingKey('kare-recent'),[]).filter(x=>x!==r)));return draw()}
  if(c('[data-follow]'))return toggleFollow(c('[data-follow]').dataset.follow);
  if(c('[data-acc]')){const u=c('[data-acc]').dataset.acc;try{await S.api.updateMe({ok:[...new Set([...arr(S.me,'ok'),u])]});S.api.notify(u,{k:'acc'}).catch(()=>{});toast(handle(u)+' artık seni takip ediyor')}catch(er){err(er)}return}
  if(c('[data-rej]')){const u=c('[data-rej]').dataset.rej;try{await S.api.updateMe({rej:[...new Set([...arr(S.me,'rej'),u])],rejT:{...(S.me.rejT||{}),[u]:Date.now()}})}catch(er){err(er)}return}
@@ -55,12 +55,12 @@ document.addEventListener('click',async e=>{
  if(c('[data-cft]')){const u=c('[data-cft]').dataset.cft;S.cf=S.cf.includes(u)?S.cf.filter(x=>x!==u):[...S.cf,u];draw(true);try{await S.api.setCF(S.cf)}catch(er){err(er)}return}
  if(c('[data-pt]')){ptab=c('[data-pt]').dataset.pt;return draw(true)}
  if(c('[data-qe]')){const f=c('form'),i=f.querySelector('input');i.value+=c('[data-qe]').dataset.qe;i.focus();return}
- if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set('kare-feed','fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set('kare-feed','fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
+ if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set(accountSettingKey('kare-feed'),'fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set(accountSettingKey('kare-feed'),'fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set(accountSettingKey('kare-feed'),'fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
  if(act==='favedit')return favSheet();
- if(act==='fymode'){S.feedMode='fy';ls.set('kare-feed','fy');return draw()}
+ if(act==='fymode'){S.feedMode='fy';ls.set(accountSettingKey('kare-feed'),'fy');return draw()}
  if(act==='totop'){S.newPill=false;scrollTo({top:0,behavior:'smooth'});return draw(true)}
  if(act==='qclear'){cur.q='';cur.focus=false;return draw()}
- if(act==='recclear'){ls.set('kare-recent','[]');return draw()}
+ if(act==='recclear'){ls.set(accountSettingKey('kare-recent'),'[]');return draw()}
  if(act==='create')return openCamera();
  if(act==='newreel')return newReel();
  if(act==='addstory')return openCamera('story');
@@ -150,7 +150,7 @@ function afterAuth(){
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{err(e);cur={v:'welcome'};draw()}));
 }
 function startData(){rememberAcct();watchCalls();
- const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);S.feedMode=ls.get('kare-feed')||'fy';
+ const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
