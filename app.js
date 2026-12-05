@@ -366,6 +366,7 @@ function affinity(){if(S._aff&&S._affT>Date.now()-30000)return S._aff;const a={}
 function score(p,aff){const age=(Date.now()-p.t)/H,eng=Math.log1p(arr(p,'likes').length)*.35+Math.log1p(p.cc||0)*.5,rel=p.u===ME()?1.3:isFol(p.u)?1.6+Math.min(1,(aff[p.u]||0)*.1):.7;return Math.exp(-age/40)*(1+eng)*rel}
 function feedPosts0(){const all=allKnownPosts().filter(p=>p.kind!=='reel'||p.u===ME()||isFol(p.u)).filter(visiblePost).filter(p=>!muted(p.u)||p.u===ME());
  if(S.feedMode==='fl')return all.filter(p=>p.u===ME()||isFol(p.u)).sort((a,b)=>b.t-a.t);
+ if(S.feedMode==='fav'){const f=favs();return all.filter(p=>f.includes(p.u)).sort((a,b)=>b.t-a.t)}
  const aff=affinity();return all.sort((a,b)=>score(b,aff)-score(a,aff))}
 function syncPrivSubs(){
  const want=new Set([ME(),...arr(S.me,'fol').filter(u=>S.users[u]?.priv&&approved(u,ME()))]);
@@ -407,6 +408,7 @@ function vHome(){
  const list=feedPosts();let h='<div id="ptr" class="ptr"><i></i></div>'+greetHTML()+storyRow()+instHTML();
  if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;
  if(!S.postsReady)return h+skelPosts(2);
+ if(!list.length&&S.feedMode==='fav')return h+`<div class="empty">${I.star}<b>${favs().length?'Favorilerinden gönderi yok':'Favori listen boş'}</b>Favorilere eklediğin kişilerin gönderileri burada, en yeniden eskiye görünür.<br><button class="btn pri" style="margin-top:14px" data-act="favedit">Favorileri düzenle</button></div>`;
  if(!list.length)return h+(S.feedMode==='fl'?`<div class="empty">${I.users}<b>Takip ettiklerinden gönderi yok</b>Kişileri takip et ya da “Senin için” akışına geç.<br><button class="btn pri" style="margin-top:14px" data-act="fymode">Senin için</button></div>`:'')+suggHTML()+(S.feedMode==='fy'?`<div class="empty">${I.cam}<b>Henüz paylaşım yok</b>İlk fotoğrafı sen paylaş, arkadaşlarına uygulamanın linkini gönder.<br><button class="btn pri" style="margin-top:14px" data-act="create">Paylaş</button></div>`:'');
  const caught=list.findIndex(p=>(p.u===ME()||isFol(p.u))&&Date.now()-p.t>3*DAY),win=list.slice(0,S.feedN=Math.max(S.feedN||0,12));/* perf: render the feed in windows of 12 posts; #more grows it while scrolling */
  return h+win.map((p,i)=>(i===caught&&S.feedMode==='fy'&&i>0?`<div class="caught">${I.check}<b>Hepsini gördün</b><small>Son 3 günün tüm yeni gönderilerini gördün</small></div>`:'')+postHTML(p,{noSugg:S.feedMode==='fl'})+(i===2?suggHTML():'')).join('')+(list.length<3?suggHTML():'')+(S.olderDone&&list.length<=win.length?`<p class="empty" style="padding:30px">Hepsi bu kadar ✓</p>`:`<div id="more" class="more">${skelPosts(1)}</div>`)}
@@ -523,7 +525,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1143,7 +1145,7 @@ function reportSheet(k,id){const R=['Sadece hoşuma gitmedi','Zorbalık veya ist
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-why]');if(!b)return;close(s);try{await S.api.report({k,id,why:b.dataset.why});const d=sheet('',`<div style="text-align:center;padding:24px 16px"><div style="font-size:44px">✓</div><b style="font-size:18px">Bildirimin için teşekkürler</b><p class="mute">Geri bildirimin Kare'yi herkes için daha güvenli yapıyor.</p>${k!=='comment'&&k!=='message'?`<div class="menu" style="margin:0 -16px"><button class="red" data-bl>Engelle</button><button data-mu2>Sessize al</button></div>`:''}<button class="btn pri big w" data-x>Kapat</button></div>`,{pad:0});
   const target=k==='user'?id:k==='post'?findP(id)?.u:k==='story'?SV?.list?.[SV.ui]?.u:null;d.querySelector('[data-bl]')?.addEventListener('click',()=>{close(d);if(target)confirmBlock(target)});d.querySelector('[data-mu2]')?.addEventListener('click',()=>{close(d);if(target&&!muted(target))toggleMute(target)})}catch(er){err(er)}})}
 function aboutAccount(u){const p=U(u);sheet('Bu hesap hakkında',`<div style="text-align:center">${av(u,80,'no')}<p><b>${esc(p.h)}</b></p><p class="mute small">Kare, topluluğu güvende tutmak için hesaplar hakkında bilgi gösterir.</p></div><div class="srow"><span class="sic">${I.clock}</span><span class="st1">Katılma tarihi<small>${p.t?new Date(p.t).toLocaleDateString('tr-TR',{month:'long',year:'numeric'}):'Bilinmiyor'}</small></span></div><div class="srow"><span class="sic">${I.users}</span><span class="st1">Takipçiler<small>${followers(u).length} kişi</small></span></div>`)}
-function userMenu(u){menuSheet([{t:isRst(u)?'Kısıtlamayı kaldır':'Kısıtla',ic:I.lock,f:()=>restrictSheet(u)},{t:blocked(u)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(u)?unblock(u):confirmBlock(u)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',u)},{t:muted(u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(u)},{t:S.cf.includes(u)?'Yakın arkadaşlardan çıkar':'Yakın arkadaşlara ekle',ic:I.star,f:async()=>{const on=!S.cf.includes(u);S.cf=on?[...S.cf,u]:S.cf.filter(x=>x!==u);try{await S.api.setCF(S.cf);toast(on?'Yakın arkadaşlara eklendi':'Yakın arkadaşlardan çıkarıldı')}catch(er){err(er)}}},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(u)},{t:'Profil bağlantısını kopyala',ic:I.link,f:()=>copyLink('#u-'+U(u).h)},{t:'QR kodu göster',ic:I.qr,f:()=>qrSheet(u)}])}
+function userMenu(u){menuSheet([u!==ME()?{t:isFav(u)?'Favorilerden çıkar':'Favorilere ekle',ic:I.star,f:()=>toggleFav(u)}:null,{t:isRst(u)?'Kısıtlamayı kaldır':'Kısıtla',ic:I.lock,f:()=>restrictSheet(u)},{t:blocked(u)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(u)?unblock(u):confirmBlock(u)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',u)},{t:muted(u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(u)},{t:S.cf.includes(u)?'Yakın arkadaşlardan çıkar':'Yakın arkadaşlara ekle',ic:I.star,f:async()=>{const on=!S.cf.includes(u);S.cf=on?[...S.cf,u]:S.cf.filter(x=>x!==u);try{await S.api.setCF(S.cf);toast(on?'Yakın arkadaşlara eklendi':'Yakın arkadaşlardan çıkarıldı')}catch(er){err(er)}}},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(u)},{t:'Profil bağlantısını kopyala',ic:I.link,f:()=>copyLink('#u-'+U(u).h)},{t:'QR kodu göster',ic:I.qr,f:()=>qrSheet(u)}])}
 let qrLib=null;
 async function qrSheet(u=ME()){const url=location.href.split('#')[0]+'#u-'+U(u).h;const s=sheet('',`<div class="qrcard"><div id="qrc" class="qrbox"><div class="sk" style="width:220px;height:220px"></div></div><b>@${esc(U(u).h).toUpperCase()}</b></div><div class="shrow"><button data-q="copy"><span>${I.link}</span>Bağlantıyı kopyala</button>${navigator.share?`<button data-q="share"><span>${I.send}</span>Paylaş…</button>`:''}</div>`);
  try{if(!qrLib)qrLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=()=>res(window.qrcode);sc.onerror=rej;document.head.appendChild(sc)});const qr=(await qrLib)(0,'M');qr.addData(url);qr.make();s.querySelector('#qrc').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){s.querySelector('#qrc').innerHTML='<p class="mute">QR kod yüklenemedi.</p>'}
@@ -1397,7 +1399,7 @@ const myRp=()=>arr(S.me,'rp');
 const reposted=id=>myRp().some(r=>r?.p===id);
 function needPost(id,view){if(findP(id)||id in S.single)return;S.single[id]=null;S.api.getPost(id).then(x=>{S.single[id]=x||{gone:1};if(cur.v===view)draw(true)}).catch(()=>{S.single[id]={gone:1}})}
 function feedPosts(){const list=feedPosts0(),ids=new Set(list.map(p=>p.id)),add=[];
- for(const u of following(ME())){if(hidden(u)||muted(u)||!S.users[u])continue;
+ for(const u of following(ME())){if(hidden(u)||muted(u)||!S.users[u]||(S.feedMode==='fav'&&!isFav(u)))continue;
   for(const r of arr(U(u),'rp').slice(0,8)){if(!r?.p||ids.has(r.p)||Date.now()-(r.t||0)>7*DAY)continue;const p=findP(r.p);if(!p){needPost(r.p,'home');continue}
    if(p.gone||p.u===u||!visiblePost(p)||(S.hide&&S.hide.has(p.id)))continue;ids.add(r.p);add.push({...p,_by:u,_rt:r.t})}}
  if(!add.length)return list;add.sort((a,b)=>b._rt-a._rt);const out=[...list];
@@ -1884,6 +1886,22 @@ function chatSearch(){const s=sheet('Sohbette ara','<div class="search" style="p
 /* hide the bottom tab bar while scrolling down (like Instagram) */
 {let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,d=y-ly;ly=y;if(['chat'].includes(cur?.v)||document.querySelector('.sheet:not(.out)')||Date.now()-(S.navT||0)<600)return document.body.classList.remove('tabhide');if(y<80||d<-6)document.body.classList.remove('tabhide');else if(d>8)document.body.classList.add('tabhide')},{passive:true})}
 
+/* ---------- Favoriler (Instagram "Favoriler" akışı) ---------- */
+const favs=()=>arr(S.me,'fav').filter(u=>S.users[u]);
+const isFav=u=>arr(S.me,'fav').includes(u);
+async function toggleFav(u){const on=!isFav(u),cur0=arr(S.me,'fav');if(on&&cur0.length>=50)return toast('En fazla 50 favori ekleyebilirsin');
+ const nx=on?[...cur0,u]:cur0.filter(x=>x!==u);S.me={...S.me,fav:nx};haptic();toast(on?`${handle(u)} favorilere eklendi`:`${handle(u)} favorilerden çıkarıldı`);
+ try{await S.api.updateMe({fav:nx})}catch(e){S.me={...S.me,fav:cur0};err(e)}if(cur.v==='home')draw(true)}
+function favSheet(){const list=()=>{const q=(s.querySelector('#fvq')?.value||'').trim();const f=favs(),others=following(ME()).filter(u=>!f.includes(u)&&!hidden(u));
+  const m=u=>!q||fold((U(u).h||'')+' '+(U(u).n||'')).includes(fold(q));
+  const row=u=>`<div class="ul1"><button data-go="user" data-a="${esc(u)}">${av(u,44)}</button><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div><button class="btn ${isFav(u)?'':'pri'}" data-fav="${esc(u)}">${isFav(u)?'Çıkar':'Ekle'}</button></div>`;
+  return `${f.filter(m).length?`<h4 class="fvh">Favorilerin · ${f.length}</h4>${f.filter(m).map(row).join('')}`:''}${others.filter(m).length?`<h4 class="fvh">Önerilenler</h4>${others.filter(m).map(row).join('')}`:''}${!f.length&&!others.length?'<p class="mute" style="text-align:center;padding:20px">Favorilere eklemek için önce birilerini takip et.</p>':''}`};
+ const s=sheet('Favoriler',`<p class="mute small" style="margin:0 0 10px">Favorilerinin gönderileri “Favoriler” akışında görünür. Kimseye bildirilmez.</p><input class="pin1" id="fvq" placeholder="Ara" autocomplete="off" style="font-size:16px"><div id="fvl"></div>`);
+ const paint=()=>{s.querySelector('#fvl').innerHTML=list()};paint();
+ s.querySelector('#fvq').addEventListener('input',paint);
+ s.addEventListener('click',async e=>{const b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();await toggleFav(b.dataset.fav);paint()});
+ s.addEventListener('click',e=>{if(e.target.closest('[data-go]'))close(s)})}
+
 /* ---------- polls in chats ---------- */
 function pollSheet(){const cid=cur.a;let n=2;
  const opt=i=>`<input class="pin1 popt" maxlength="40" placeholder="Seçenek ${i+1}">`;
@@ -2007,7 +2025,8 @@ document.addEventListener('click',async e=>{
  if(c('[data-cft]')){const u=c('[data-cft]').dataset.cft;S.cf=S.cf.includes(u)?S.cf.filter(x=>x!==u):[...S.cf,u];draw(true);try{await S.api.setCF(S.cf)}catch(er){err(er)}return}
  if(c('[data-pt]')){ptab=c('[data-pt]').dataset.pt;return draw(true)}
  if(c('[data-qe]')){const f=c('form'),i=f.querySelector('input');i.value+=c('[data-qe]').dataset.qe;i.focus();return}
- if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set('kare-feed','fl');draw()}}]);
+ if(act==='feedmode')return menuSheet([{t:(S.feedMode==='fy'?'✓ ':'')+'Senin için',ic:I.star,f:()=>{S.feedMode='fy';ls.set('kare-feed','fy');draw()}},{t:(S.feedMode==='fl'?'✓ ':'')+'Takip ettiklerin',ic:I.users,f:()=>{S.feedMode='fl';ls.set('kare-feed','fl');draw()}},{t:(S.feedMode==='fav'?'✓ ':'')+'Favoriler',ic:I.star,f:()=>{S.feedMode='fav';ls.set('kare-feed','fav');draw()}},{t:'Favorileri düzenle',ic:I.edit,f:favSheet}]);
+ if(act==='favedit')return favSheet();
  if(act==='fymode'){S.feedMode='fy';ls.set('kare-feed','fy');return draw()}
  if(act==='totop'){S.newPill=false;scrollTo({top:0,behavior:'smooth'});return draw(true)}
  if(act==='qclear'){cur.q='';cur.focus=false;return draw()}
