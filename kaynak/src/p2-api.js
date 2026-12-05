@@ -77,7 +77,16 @@ async function firebaseApi(slot=0){
   /* chats */
   watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
   watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  sendMsg:async(cid,m,msg,extra={})=>{await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  sendMsg:async(cid,m,msg,extra={})=>{
+   /* One stable message ID + one atomic batch: retries after an uncertain network
+      response update the same message instead of creating duplicates. */
+   const mid=msg._id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,12));
+   const data={...msg,from:uid()};delete data._id;
+   const b=writeBatch(db),chatRef=doc(db,'chats',cid);
+   b.set(chatRef,{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});
+   b.set(doc(db,'chats',cid,'msgs',mid),data);
+   await b.commit();return mid
+ },
   newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
   setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
   renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),
