@@ -9,7 +9,7 @@ async function firebaseApi(slot=0){
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
  FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
- const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField}=F;
+ const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
  const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
  return snapBatch({
@@ -25,6 +25,13 @@ async function firebaseApi(slot=0){
   deleteAuth:()=>auth.currentUser.delete(),
   /* users */
   watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
+  /* 5000+ kullanıcı: tüm kullanıcılar indirilmez; yalnızca kendi belgen canlı, diğerleri ihtiyaç anında toplu */
+  watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>cb(d.exists()?{id:d.id,...d.data()}:null),er),
+  getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
+  searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
+  recentUsers:async n=>list(await getDocs(q(col(db,'users'),ob('t','desc'),lim(n||30)))),
+  uidByHandle:async h=>{const d=await getDoc(doc(db,'handles',h));return d.exists()?d.data().uid:null},
   handleTaken:async h=>(await getDoc(doc(db,'handles',h))).exists(),
   createProfile:async d=>{const b=writeBatch(db);b.set(doc(db,'handles',d.h),{uid:uid()});b.set(doc(db,'users',uid()),d);await b.commit()},
   changeHandle:async(oldH,newH)=>{const b=writeBatch(db);b.set(doc(db,'handles',newH),{uid:uid()});b.update(doc(db,'users',uid()),{h:newH});if(oldH)b.delete(doc(db,'handles',oldH));await b.commit()},

@@ -31,7 +31,7 @@ document.addEventListener('click',async e=>{
   if(c('[data-play]'))return playVoice(c('[data-play]').dataset.play);if(c('[data-view]')){const u=c('[data-view]').dataset.view;return viewImage(u)}return}
  if(c('[data-back]'))return back();
  if(c('[data-tab]'))return tab(c('[data-tab]').dataset.tab);
- if(c('[data-mention]')){const u=byHandle(c('[data-mention]').dataset.mention);if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı');return}
+ if(c('[data-mention]')){uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
  if(c('[data-hashtag]'))return go('tag',c('[data-hashtag]').dataset.hashtag);
  if(c('[data-place]'))return go('place',c('[data-place]').dataset.place);
  if(c('[data-sugg]'))return go('people',{t:'Senin için öneriler',sugg:1,l:[]});
@@ -145,11 +145,16 @@ let usersReady=false;
 function afterAuth(){
  const u=S.au;if(!u.emailVerified){cur={v:'verify'};return draw()}
  stopAll();usersReady=false;cur={v:'load'};draw();
- unsub.push(S.api.watchUsers(list=>{S.users=Object.fromEntries(list.map(x=>[x.id,x]));S.me=S.users[u.uid]||null;
+ const lazy=!!S.api.watchUser;
+ const userSub=lazy?(cb,er)=>S.api.watchUser(u.uid,me=>{if(me)usersPut([me]);else delete USERS_RAW[u.uid];cb(me)},er):(cb,er)=>S.api.watchUsers(list=>{usersPut(list);cb(USERS_RAW[u.uid]||null)},er);
+ unsub.push(userSub(me=>{S.me=me||null;
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
+ /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
+ S.api.recentUsers?.(40).then(l=>{usersPut(l.filter(u=>!USERS_RAW[u.id]));drawSoon()}).catch(()=>{});
+ clearInterval(S.urT);S.urT=setInterval(()=>{if(document.visibilityState!=='visible'||!S.me||!S.api.getUsers)return;const ids=arr(S.me,'fol').filter(x=>UID_OK.test(x)).slice(0,300);if(ids.length)S.api.getUsers(ids).then(l=>{usersPut(l);drawSoon()}).catch(()=>{})},600000);
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));kareOfflinePersist();if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));

@@ -73,6 +73,30 @@ const I={
 };
 const H=36e5,DAY=24*H;
 const S={coCache:{},api:null,au:null,me:null,users:{},posts:[],older:[],olderDone:false,privPosts:{},privSubs:{},reels:[],saved:{},notifs:[],stories:[],chats:[],cf:[],seen:new Set(),viewed:new Set(),cache:{},hl:{},muted:true,single:{},feedMode:'fy',postsReady:false,tagPages:{},votes:{}};
+/* ---------- kullanıcı önbelleği (5000+ kullanıcı) ----------
+   Tüm kullanıcılar artık indirilmez. S.users bir önbellek: bilinmeyen biri istenince (U(id), S.users[id])
+   25 ms içinde toplanıp 30'arlı gruplar halinde sunucudan getirilir, gelince ekran yenilenir. */
+const USERS_RAW={},UQ=new Set(),UMISS=new Set(),UFLY=new Set(),FOLS={};let UQT=0;
+const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constructor','length','valueOf','toString','hasOwnProperty','__proto__']);
+S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
+function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
+function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k])}
+async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
+ try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
+ catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
+/* takipçiler artık sunucu sorgusuyla (fol array-contains), 2 dk önbellekli */
+function folsNeed(id,force){if(!S.api?.followersOf||!id)return;const f=FOLS[id];if(f&&(f.busy||(!force&&Date.now()-f.t<120000)))return;FOLS[id]={l:f?.l||[],t:f?.t||0,busy:1};
+ S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
+function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNeed(id);const c=new Set(FOLS[id]?.l||[]);if(S.me&&arr(S.me,'fol').includes(id))c.add(ME());return[...c]}
+/* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
+const USRCH={};let USRCH_T=0;
+function userSearch(q,onMore){const f=fold(String(q||'').replace(/^@/,'')).trim();const local=Object.keys(USERS_RAW).filter(u=>fold((USERS_RAW[u].h||'')+' '+(USERS_RAW[u].n||'')).includes(f));
+ const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||drawSoon)()}).catch(()=>{USRCH[key]=0})},220)}
+ return local}
+const HANDLE_Q={};
+function handleNeed(h){if(!h||HANDLE_Q[h]||!S.api?.uidByHandle)return;HANDLE_Q[h]=1;S.api.uidByHandle(h).then(id=>{if(id){userNeed(id)}}).catch(()=>{HANDLE_Q[h]=0})}
+async function uidOfHandle(h){const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(u)return u;if(!S.api?.uidByHandle)return null;try{const id=await S.api.uidByHandle(h);if(id&&!USERS_RAW[id])usersPut(await S.api.getUsers([id]));return id}catch(e){return null}}
 let cur={v:'load'},stack=[],ptab='grid';
 const unsub=[];
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},json:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}};
@@ -90,7 +114,7 @@ const arr=(o,k)=>Array.isArray(o?.[k])?o[k]:[];
 const approved=(u,by)=>!U(u).priv||arr(U(u),'ok').includes(by);
 const isFol=u=>!!S.me&&arr(S.me,'fol').includes(u)&&approved(u,ME());
 const pending=u=>!!S.me&&arr(S.me,'fol').includes(u)&&!approved(u,ME());
-const followers=id=>Object.keys(S.users).filter(u=>u!==id&&arr(S.users[u],'fol').includes(id)&&approved(id,u));
+const followers=id=>folCands(id).filter(u=>u!==id&&arr(USERS_RAW[u],'fol').includes(id)&&approved(id,u));
 const following=id=>arr(U(id),'fol').filter(u=>S.users[u]&&u!==id&&approved(u,id));
 const blocked=u=>arr(S.me,'blk').includes(u);
 const blockedMe=u=>arr(U(u),'blk').includes(ME());
@@ -99,7 +123,7 @@ const hidden=u=>u!==ME()&&(blocked(u)||blockedMe(u));
 const canSee=u=>u===ME()||approved(u,ME());
 const followsMe=u=>arr(U(u),'fol').includes(ME())&&approved(ME(),u);
 const mutuals=u=>followers(u).filter(x=>x!==ME()&&isFol(x));
-const requests=()=>S.me?.priv?Object.keys(S.users).filter(u=>u!==ME()&&arr(S.users[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
+const requests=()=>S.me?.priv?folCands(ME()).filter(u=>u!==ME()&&arr(USERS_RAW[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
 /* a declined/removed person who sends a new request after that shows up again */
 const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>n.k==='req'&&n.from===u&&n.t>t)};
 /* search matching: Turkish-aware, ignores case and accents (İ/ı/I/i, ş/s, ğ/g, ü/u, ö/o, ç/c) */
@@ -125,7 +149,7 @@ const TAG_RE=/#([\p{L}\p{N}_]{2,30})/gu,MEN_RE=/@([a-z0-9._]{3,24})/g;
 const mentions=x=>[...new Set((String(x||'').match(MEN_RE)||[]).map(m=>m.slice(1)))];
 const hashtags=x=>[...new Set([...String(x||'').matchAll(TAG_RE)].map(m=>m[1].toLocaleLowerCase('tr')))].slice(0,30);
 const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/#([\p{L}\p{N}_]{2,30})/gu,(m,h)=>`<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
-const byHandle=h=>Object.keys(S.users).find(u=>S.users[u].h===h);
+const byHandle=h=>{const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(!u)handleNeed(h);return u};
 
 /* media urls */
 const okUrl=u=>typeof u==='string'&&(/^https:\/\/res\.cloudinary\.com\//.test(u)||/^blob:/.test(u)||/^data:image\//.test(u));
@@ -200,7 +224,7 @@ async function firebaseApi(slot=0){
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
  FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
- const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField}=F;
+ const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
  const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
  return snapBatch({
@@ -216,6 +240,13 @@ async function firebaseApi(slot=0){
   deleteAuth:()=>auth.currentUser.delete(),
   /* users */
   watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
+  /* 5000+ kullanıcı: tüm kullanıcılar indirilmez; yalnızca kendi belgen canlı, diğerleri ihtiyaç anında toplu */
+  watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>cb(d.exists()?{id:d.id,...d.data()}:null),er),
+  getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
+  searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
+  recentUsers:async n=>list(await getDocs(q(col(db,'users'),ob('t','desc'),lim(n||30)))),
+  uidByHandle:async h=>{const d=await getDoc(doc(db,'handles',h));return d.exists()?d.data().uid:null},
   handleTaken:async h=>(await getDoc(doc(db,'handles',h))).exists(),
   createProfile:async d=>{const b=writeBatch(db);b.set(doc(db,'handles',d.h),{uid:uid()});b.set(doc(db,'users',uid()),d);await b.commit()},
   changeHandle:async(oldH,newH)=>{const b=writeBatch(db);b.set(doc(db,'handles',newH),{uid:uid()});b.update(doc(db,'users',uid()),{h:newH});if(oldH)b.delete(doc(db,'handles',oldH));await b.commit()},
@@ -459,7 +490,7 @@ function vExplore(){
  const q=(cur.q||'').trim(),ql=q.toLocaleLowerCase('tr'),st=cur.st||'acc';let body;
  const searchBar=`<div class="search"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="q" type="search" placeholder="Ara" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></label>${q||cur.focus?`<button class="cancel" data-act="qclear">Vazgeç</button>`:''}</div>`;
  if(q){const tabs=`<div class="stabs">${[['acc','Hesaplar'],['tag','Etiketler'],['loc','Yerler']].map(([k,t])=>`<button class="${st===k?'on':''}" data-st="${k}">${t}</button>`).join('')}</div>`;
-  if(st==='acc'){const r=Object.keys(S.users).filter(u=>!blockedMe(u)&&fold((S.users[u].h||'')+' '+(S.users[u].n||'')).includes(fold(ql.replace(/^@/,'')))).sort((a,b)=>(isFol(b)-isFol(a))||(followers(b).length-followers(a).length));
+  if(st==='acc'){const qf=fold(ql.replace(/^@/,''));const r=userSearch(ql).filter(u=>!blockedMe(u)&&!UMISS.has(u)).sort((a,b)=>(isFol(b)-isFol(a))||(fold(U(b).h).startsWith(qf)-fold(U(a).h).startsWith(qf))).slice(0,60);
    body=r.length?`<div class="ul">${r.map(u=>`<div class="srres"><button data-go="user" data-a="${esc(u)}" data-recent="u:${esc(u)}">${av(u,48)}<div class="tx"><b>${U(u).priv?'🔒 ':''}${esc(handle(u))}</b><small>${esc(U(u).n||'')}${isFol(u)?' · Takip ediliyor':mutuals(u).length?' · '+esc(handle(mutuals(u)[0]))+' takip ediyor':''}</small></div></button>${u!==ME()&&!isFol(u)&&!blocked(u)?followBtn(u,'sm'):''}</div>`).join('')}</div>`:`<div class="empty">“${esc(q)}” için hesap bulunamadı.</div>`}
   else if(st==='tag'){const counts={};allKnownPosts().filter(p=>p.pub!==false&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const key=ql.replace(/^#/,'');const r=Object.keys(counts).filter(t=>fold(t).includes(fold(key))).sort((a,b)=>counts[b]-counts[a]);if(key&&!r.includes(key))r.unshift(key);
    body=`<div class="ul">${r.map(t=>`<button data-hashtag="${esc(t)}" data-recent="t:${esc(t)}"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(t)}</b><small>${counts[t]?counts[t]+' gönderi':'Etiketi aç'}</small></div></button>`).join('')}</div>`}
@@ -551,7 +582,7 @@ function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME
  <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${srow(I.info,'Hakkında','data-go="about"')}</div>
  <div class="sgroup"><button class="srow red" data-act="logout"><span class="sic">${I.out}</span><span class="st1">Çıkış yap</span></button><button class="srow red" data-act="delacct"><span class="sic">${I.trash}</span><span class="st1">Hesabı sil</span></button></div>`}
 function vPrivacy(){return `<div class="sgroup"><div class="srow"><span class="sic">${I.lock}</span><span class="st1">Gizli hesap<small>Hesabın gizliyken sadece onayladığın kişiler fotoğraf ve videolarını görebilir. Profil fotoğrafın, adın ve biyografin herkese açık kalır.</small></span>${tgl(S.me?.priv,'data-act="tgpriv"')}</div></div>${S.me?.priv&&requests().length?srow(I.users,'Takip istekleri','data-go="reqs"',`<span class="sval">${requests().length}</span>`):''}`}
-function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
+function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=[...new Set([...S.cf,...following(ME()),...followers(ME()),...(q?userSearch(q):[])])].filter(u=>u!==ME()&&!hidden(u)&&USERS_RAW[u]).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
  return `<div class="note">Yakın arkadaşlarına özel paylaştığın hikâyeleri sadece bu listedekiler görür. Listede olduklarını bilmezler. <b>${S.cf.length} kişi</b></div><div class="search" style="position:static"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="cfq" type="search" placeholder="Ara" value="${esc(cur.q2||'')}" autocomplete="off"></label></div><div class="ul">${l.map(u=>`<button data-cft="${esc(u)}">${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div><span class="chk${S.cf.includes(u)?' on g':''}">${I.check}</span></button>`).join('')||'<div class="empty">Henüz başka kullanıcı yok.</div>'}</div>`}
 function vBlocked(){const l=arr(S.me,'blk').filter(u=>S.users[u]);return l.length?`<div class="note">Engellediğin kişiler seni bulamaz, sana mesaj ya da yorum gönderemez. Engellendiklerine dair bildirim almazlar.</div><div class="ul">${l.map(u=>`<div>${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div><button class="btn" data-unblock="${esc(u)}">Engeli kaldır</button></div>`).join('')}</div>`:`<div class="empty">${I.ban}<b>Engellenen kimse yok</b></div>`}
 function vMuted(){const l=arr(S.me,'mut').filter(u=>S.users[u]);return l.length?`<div class="note">Sessize aldığın kişilerin gönderi ve hikâyeleri akışında görünmez. Bunu bilmezler.</div><div class="ul">${l.map(u=>`<div>${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b></div><button class="btn" data-unmute="${esc(u)}">Sesi aç</button></div>`).join('')}</div>`:`<div class="empty">${I.bellOff}<b>Sessize alınan kimse yok</b>Bir profilin ⋯ menüsünden sessize alabilirsin.</div>`}
@@ -561,7 +592,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -636,7 +667,7 @@ function menuSheet(items){const s=sheet('',`<div class="menu">${items.map((it,i)
 
 /* mention / hashtag autocomplete for a textarea/input */
 function bindAuto(inp,box){const run=()=>{const v=inp.value.slice(0,inp.selectionStart),m=v.match(/(^|\s)([@#])([\p{L}\p{N}._]{0,30})$/u);if(!m){box.innerHTML='';return}const [,,k,qq]=m,ql=qq.toLocaleLowerCase('tr');let items=[];
-  if(k==='@')items=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(ql)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,6).map(u=>({v:'@'+U(u).h,h:`${av(u,30,'no')}<div class="tx"><b>${esc(U(u).h)}</b><small>${esc(U(u).n||'')}</small></div>`}));
+  if(k==='@')items=userSearch(ql,()=>document.activeElement?.dispatchEvent(new Event('input',{bubbles:true}))).filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(ql)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,6).map(u=>({v:'@'+U(u).h,h:`${av(u,30,'no')}<div class="tx"><b>${esc(U(u).h)}</b><small>${esc(U(u).n||'')}</small></div>`}));
   else{const c={};allKnownPosts().forEach(p=>arr(p,'tags').forEach(t=>c[t]=(c[t]||0)+1));items=Object.keys(c).filter(t=>t.startsWith(ql)).sort((a,b)=>c[b]-c[a]).slice(0,6).map(t=>({v:'#'+t,h:`<span class="hic sm">${I.hash}</span><div class="tx"><b>#${esc(t)}</b><small>${c[t]} gönderi</small></div>`}))}
   box.innerHTML=items.length?`<div class="ac">${items.map(x=>`<button type="button" data-acv="${esc(x.v)}">${x.h}</button>`).join('')}</div>`:''};
  inp.addEventListener('input',run);inp.addEventListener('click',run);
@@ -659,7 +690,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
     own||po?{t:'Sil',ic:I.trash,cls:'red',f:async()=>{try{const reps=cm.re?[]:S.openC.list.filter(x=>x.re===cm.id&&(po||x.u===ME()));await S.api.delComment(pid,cm.id);for(const r of reps)await S.api.delComment(pid,r.id).catch(()=>{});toast('Yorum silindi')}catch(e){err(e)}}}:null,
     !own?{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('comment',pid+'/'+cm.id)}:null]);return}
   if(c('[data-go]')){close(s);const g=c('[data-go]');g.dataset.a===ME()?tab('me'):go('user',g.dataset.a);return}
-  if(c('[data-mention]')){close(s);const u=byHandle(c('[data-mention]').dataset.mention);if(u)u===ME()?tab('me'):go('user',u);return}
+  if(c('[data-mention]')){close(s);uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
   if(c('[data-hashtag]')){close(s);go('tag',c('[data-hashtag]').dataset.hashtag)}});
  s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);await addComment(pid,x,re)};
  setTimeout(()=>inp.focus(),350)}
@@ -675,7 +706,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  try{await S.api.addComment(pid,{x:x.slice(0,500),t:Date.now(),...(re?{re:re.id}:{})});if(p&&!S.openC)p.cc=(p.cc||0)+1;
  const th=thumbOf(p),sent=new Set([ME()]);if(re&&!sent.has(re.u)){sent.add(re.u);S.api.notify(re.u,{k:'reply',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
  if(p&&!sent.has(p.u)){sent.add(p.u);S.api.notify(p.u,{k:'comment',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
- mentions(x).map(byHandle).filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})});if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
+ Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
 
 /* ---------- music ---------- */
 function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
@@ -787,12 +818,12 @@ function tagPeople(E,ar,R){let i=E.items.findIndex(x=>!x.isV);if(i<0)return toas
   pickUser('Kimi etiketlemek istiyorsun?',u=>{if(E.tags.some(t=>t.u===u&&t.i===i))return;E.tags.push({u,x,y,i});paint()})});
  s.onclose=R}
 function pickUser(title,fn,exclude=[]){const s=sheet(title,`<div class="search" style="position:static;padding:0 0 8px"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="puq" type="search" placeholder="Ara" autocomplete="off"></label></div><div class="ul" id="pul" style="margin:0 -16px"></div>`);
- const paint=()=>{const q=s.querySelector('#puq').value.toLocaleLowerCase('tr');s.querySelector('#pul').innerHTML=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)&&!exclude.includes(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,40).map(u=>`<button data-pu="${esc(u)}">${av(u,44,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>'};
+ const paint=()=>{const q=s.querySelector('#puq').value.toLocaleLowerCase('tr');s.querySelector('#pul').innerHTML=userSearch(q,()=>paint()).filter(u=>u!==ME()&&!hidden(u)&&!exclude.includes(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,40).map(u=>`<button data-pu="${esc(u)}">${av(u,44,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>'};
  paint();s.querySelector('#puq').oninput=paint;setTimeout(()=>s.querySelector('#puq').focus(),300);
  s.addEventListener('click',e=>{const b=e.target.closest('[data-pu]');if(!b)return;close(s);fn(b.dataset.pu)})}
 function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.url):tf(m.url,'c_fill,ar_1:1,w_120,q_auto')):'';const sent=new Set([ME()]);
  tagged.filter(u=>!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'tag',p:pid,th}).catch(()=>{})});
- mentions(cap).map(byHandle).filter(u=>u&&!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:cap.slice(0,80),th}).catch(()=>{})})}
+ Promise.all(mentions(cap).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:cap.slice(0,80),th}).catch(()=>{})}))}
 
 /* ---------- reels ---------- */
 async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;
@@ -1130,7 +1161,7 @@ function setReply(m){const atB=innerHeight+scrollY>=document.body.scrollHeight-1
 async function unsendMsg(cid,m){try{await S.api.unsend(cid,m.id);toast('Mesaj geri alındı');const c=S.chats.find(x=>x.id===cid);if(!c?.last||c.last.t!==m.t||c.last.from!==m.from)return;
  const pv=chatMsgs.filter(x=>x.id!==m.id&&x.t<=m.t).at(-1);await S.api.chatFlag2(cid,'last',pv?{x:String(pv.x||''),k:pv.k||'t',from:pv.from,t:pv.t}:{x:'Mesajı geri aldı',k:'sys',from:ME(),t:m.t})}catch(e){err(e)}}
 function newChatSheet(){const sel=new Set();const s=sheet('Yeni mesaj',`<div class="search" style="position:static;padding:0 0 6px"><label>Kime: <input id="ncq" placeholder="Ara…" autocomplete="off"></label></div><div id="ncsel" class="chips" style="padding:0 0 6px"></div><div class="ul" id="ncl" style="margin:0 -16px"></div><div id="gn" style="display:none"><label class="fld"><span>Grup adı (isteğe bağlı)</span><input id="gname" maxlength="40" placeholder="Örn: Spor ekibi"></label></div><button class="btn pri big w" data-start disabled>Sohbet başlat</button>`);
- const paint=()=>{const q=s.querySelector('#ncq').value.toLocaleLowerCase('tr');s.querySelector('#ncl').innerHTML=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,60).map(u=>`<button data-pk="${esc(u)}">${avOn(u,44)}<div class="tx"><b>${esc(U(u).n||handle(u))}</b><small>${esc(handle(u))}</small></div><span class="chk${sel.has(u)?' on':''}">${I.check}</span></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>';
+ const paint=()=>{const q=s.querySelector('#ncq').value.toLocaleLowerCase('tr');s.querySelector('#ncl').innerHTML=[...new Set([...(q?[]:[...following(ME()),...followers(ME())]),...userSearch(q,()=>paint())])].filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,60).map(u=>`<button data-pk="${esc(u)}">${avOn(u,44)}<div class="tx"><b>${esc(U(u).n||handle(u))}</b><small>${esc(handle(u))}</small></div><span class="chk${sel.has(u)?' on':''}">${I.check}</span></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>';
   s.querySelector('#ncsel').innerHTML=[...sel].map(u=>`<span class="chip">${esc(handle(u))}<button data-pk="${esc(u)}" aria-label="Kaldır">${I.x}</button></span>`).join('');s.querySelector('#gn').style.display=sel.size>1?'':'none';const st=s.querySelector('[data-start]');st.disabled=!sel.size;st.textContent=sel.size>1?'Grup sohbeti oluştur':'Sohbet başlat'};
  paint();s.querySelector('#ncq').oninput=paint;
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-pk]');if(b){const u=b.dataset.pk;sel.has(u)?sel.delete(u):sel.add(u);return paint()}
@@ -1591,7 +1622,7 @@ function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=cha
  b.addEventListener('click',()=>{clearTimeout(T);hide();if(S.me)go('chat',c.id)});
  b.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});b.addEventListener('touchmove',e=>{if(y0===null)return;const d=Math.min(0,e.touches[0].clientY-y0);b.style.transform=`translate(-50%,${d}px)`},{passive:true});
  b.addEventListener('touchend',e=>{if(y0===null)return;const d=e.changedTouches[0].clientY-y0;y0=null;if(d<-30){clearTimeout(T);hide()}else b.style.transform=''})}
-function resetSession(){(S.outbox||[]).forEach(o=>{clearTimeout(o._doneTimer);if(o.local&&typeof o.url==='string'&&o.url.startsWith('blob:'))URL.revokeObjectURL(o.url)});S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.fresh=new Set();S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
+function resetSession(){usersReset();(S.outbox||[]).forEach(o=>{clearTimeout(o._doneTimer);if(o.local&&typeof o.url==='string'&&o.url.startsWith('blob:'))URL.revokeObjectURL(o.url)});S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.fresh=new Set();S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
 
 /* tiny DOM morph: updates only what changed so images, videos and inputs don't flash */
 function morph(from,html){const t=document.createElement('template');t.innerHTML=html;morphKids(from,t.content)}
@@ -2262,7 +2293,7 @@ function kareOfflineSaveMessages(cid,messages){if(!ME()||!cid||!Array.isArray(me
 function kareOfflineMessages(cid){return KOFF_MSGS.get(cid)||[]}
 function kareOfflineSearch(query){const q=fold(query);if(q.length<2)return[];const out=[];for(const [cid,items] of KOFF_MSGS){const c=S.chats.find(x=>x.id===cid);if(!c)continue;const hid=c.hid?.[ME()]||0;const ci=chatInfo(cid);if(!ci.g&&hidden(ci.other))continue;for(const m of items){if(m.k!=='t'||!m.x||m.vm||m.vo||m.t<=hid||hidden(m.from)||hiddenWord(m.x))continue;if(fold(m.x).includes(q)){out.push({cid,msg:m,name:ci.g?(ci.name||'Grup'):(U(ci.other).n||handle(ci.other))});if(out.length>=40)return out}}}return out.sort((a,b)=>(b.msg.t||0)-(a.msg.t||0)).slice(0,40)}
 function kareOfflineBanner(){let b=document.getElementById('kare-offline-banner');if(!b){b=document.createElement('div');b.id='kare-offline-banner';b.setAttribute('role','status');b.setAttribute('aria-live','polite');document.body.appendChild(b)}const off=!navigator.onLine;b.textContent=off?'Çevrimdışısın · kayıtlı içerikler gösteriliyor':'Bağlantı yeniden kuruldu';b.classList.toggle('show',off||b.dataset.justOnline==='1');if(!off){b.dataset.justOnline='1';setTimeout(()=>{b.dataset.justOnline='0';b.classList.remove('show')},2200)}}
-async function kareOfflineInit(){if(!ME())return;KOFF_MSGS.clear();if(!window.__koffL){window.__koffL=1;window.addEventListener('online',()=>{kareOfflineBanner();setTimeout(()=>{S.outbox?.filter(x=>x.failed&&!x.pending).forEach(x=>document.querySelector('[data-retry="'+CSS.escape(x.id)+'"]')?.click())},500)});window.addEventListener('offline',kareOfflineBanner)}kareOfflineBanner();try{const uid=ME();const feed=await kareOfflineRead('snap',uid+':feed');const chats=await kareOfflineRead('snap',uid+':chats');const users=await kareOfflineRead('snap',uid+':users');if(ME()!==uid)return;if(!S.posts.length&&Array.isArray(feed)){S.posts=feed;S.postsReady=true}if(!S.chats.length&&Array.isArray(chats))S.chats=chats;if(users&&typeof users==='object'){S.users=Object.assign({},users,S.users);S.me=S.users[uid]||S.me}const db=await kareOfflineDB();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('msgs','readonly').objectStore('msgs').getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)});if(ME()!==uid)return;rows.filter(x=>x.uid===uid).forEach(x=>KOFF_MSGS.set(x.id.slice(uid.length+1),x.data||[]));KOFF_READY=true;if(feed||chats)draw(true,1)}catch(e){console.warn('KARE offline restore:',e)}}
+async function kareOfflineInit(){if(!ME())return;KOFF_MSGS.clear();if(!window.__koffL){window.__koffL=1;window.addEventListener('online',()=>{kareOfflineBanner();setTimeout(()=>{S.outbox?.filter(x=>x.failed&&!x.pending).forEach(x=>document.querySelector('[data-retry="'+CSS.escape(x.id)+'"]')?.click())},500)});window.addEventListener('offline',kareOfflineBanner)}kareOfflineBanner();try{const uid=ME();const feed=await kareOfflineRead('snap',uid+':feed');const chats=await kareOfflineRead('snap',uid+':chats');const users=await kareOfflineRead('snap',uid+':users');if(ME()!==uid)return;if(!S.posts.length&&Array.isArray(feed)){S.posts=feed;S.postsReady=true}if(!S.chats.length&&Array.isArray(chats))S.chats=chats;if(users&&typeof users==='object'){usersPut(Object.entries(users).filter(([k])=>!USERS_RAW[k]).map(([k,v])=>({...v,id:k})));S.me=USERS_RAW[uid]||S.me}const db=await kareOfflineDB();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('msgs','readonly').objectStore('msgs').getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)});if(ME()!==uid)return;rows.filter(x=>x.uid===uid).forEach(x=>KOFF_MSGS.set(x.id.slice(uid.length+1),x.data||[]));KOFF_READY=true;if(feed||chats)draw(true,1)}catch(e){console.warn('KARE offline restore:',e)}}
 /* her anlık görüntüde değil, en fazla 4 sn'de bir kaydet (yazıyor… güncellemeleri sık gelir) */
 let KOFF_T=0;function kareOfflinePersist(){if(!ME()||KOFF_T)return;KOFF_T=setTimeout(()=>{KOFF_T=0;kareOfflinePersistNow()},4000)}
 function kareOfflinePersistNow(){if(!ME())return;kareOfflineSave('feed',(S.posts||[]).slice(0,150));kareOfflineSave('chats',(S.chats||[]).slice(0,100));const ids=new Set([...(S.chats||[]).flatMap(c=>c.m||[]),...(S.posts||[]).map(p=>p.u)]);const users={};[...ids].slice(0,250).forEach(id=>{const u=S.users[id];if(u)users[id]={h:u.h||'',n:u.n||'',av:u.av||'',priv:!!u.priv,fol:Array.isArray(u.fol)?u.fol.slice(0,500):[],ok:Array.isArray(u.ok)?u.ok.slice(0,500):[],as:u.as!==false}});if(S.me)users[ME()]=S.me;kareOfflineSave('users',users)}
@@ -2484,7 +2515,7 @@ document.addEventListener('click',async e=>{
   if(c('[data-play]'))return playVoice(c('[data-play]').dataset.play);if(c('[data-view]')){const u=c('[data-view]').dataset.view;return viewImage(u)}return}
  if(c('[data-back]'))return back();
  if(c('[data-tab]'))return tab(c('[data-tab]').dataset.tab);
- if(c('[data-mention]')){const u=byHandle(c('[data-mention]').dataset.mention);if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı');return}
+ if(c('[data-mention]')){uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
  if(c('[data-hashtag]'))return go('tag',c('[data-hashtag]').dataset.hashtag);
  if(c('[data-place]'))return go('place',c('[data-place]').dataset.place);
  if(c('[data-sugg]'))return go('people',{t:'Senin için öneriler',sugg:1,l:[]});
@@ -2598,11 +2629,16 @@ let usersReady=false;
 function afterAuth(){
  const u=S.au;if(!u.emailVerified){cur={v:'verify'};return draw()}
  stopAll();usersReady=false;cur={v:'load'};draw();
- unsub.push(S.api.watchUsers(list=>{S.users=Object.fromEntries(list.map(x=>[x.id,x]));S.me=S.users[u.uid]||null;
+ const lazy=!!S.api.watchUser;
+ const userSub=lazy?(cb,er)=>S.api.watchUser(u.uid,me=>{if(me)usersPut([me]);else delete USERS_RAW[u.uid];cb(me)},er):(cb,er)=>S.api.watchUsers(list=>{usersPut(list);cb(USERS_RAW[u.uid]||null)},er);
+ unsub.push(userSub(me=>{S.me=me||null;
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
+ /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
+ S.api.recentUsers?.(40).then(l=>{usersPut(l.filter(u=>!USERS_RAW[u.id]));drawSoon()}).catch(()=>{});
+ clearInterval(S.urT);S.urT=setInterval(()=>{if(document.visibilityState!=='visible'||!S.me||!S.api.getUsers)return;const ids=arr(S.me,'fol').filter(x=>UID_OK.test(x)).slice(0,300);if(ids.length)S.api.getUsers(ids).then(l=>{usersPut(l);drawSoon()}).catch(()=>{})},600000);
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));kareOfflinePersist();if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));

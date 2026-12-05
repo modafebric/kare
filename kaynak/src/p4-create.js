@@ -12,7 +12,7 @@ function menuSheet(items){const s=sheet('',`<div class="menu">${items.map((it,i)
 
 /* mention / hashtag autocomplete for a textarea/input */
 function bindAuto(inp,box){const run=()=>{const v=inp.value.slice(0,inp.selectionStart),m=v.match(/(^|\s)([@#])([\p{L}\p{N}._]{0,30})$/u);if(!m){box.innerHTML='';return}const [,,k,qq]=m,ql=qq.toLocaleLowerCase('tr');let items=[];
-  if(k==='@')items=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(ql)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,6).map(u=>({v:'@'+U(u).h,h:`${av(u,30,'no')}<div class="tx"><b>${esc(U(u).h)}</b><small>${esc(U(u).n||'')}</small></div>`}));
+  if(k==='@')items=userSearch(ql,()=>document.activeElement?.dispatchEvent(new Event('input',{bubbles:true}))).filter(u=>u!==ME()&&!hidden(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(ql)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,6).map(u=>({v:'@'+U(u).h,h:`${av(u,30,'no')}<div class="tx"><b>${esc(U(u).h)}</b><small>${esc(U(u).n||'')}</small></div>`}));
   else{const c={};allKnownPosts().forEach(p=>arr(p,'tags').forEach(t=>c[t]=(c[t]||0)+1));items=Object.keys(c).filter(t=>t.startsWith(ql)).sort((a,b)=>c[b]-c[a]).slice(0,6).map(t=>({v:'#'+t,h:`<span class="hic sm">${I.hash}</span><div class="tx"><b>#${esc(t)}</b><small>${c[t]} gönderi</small></div>`}))}
   box.innerHTML=items.length?`<div class="ac">${items.map(x=>`<button type="button" data-acv="${esc(x.v)}">${x.h}</button>`).join('')}</div>`:''};
  inp.addEventListener('input',run);inp.addEventListener('click',run);
@@ -35,7 +35,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
     own||po?{t:'Sil',ic:I.trash,cls:'red',f:async()=>{try{const reps=cm.re?[]:S.openC.list.filter(x=>x.re===cm.id&&(po||x.u===ME()));await S.api.delComment(pid,cm.id);for(const r of reps)await S.api.delComment(pid,r.id).catch(()=>{});toast('Yorum silindi')}catch(e){err(e)}}}:null,
     !own?{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('comment',pid+'/'+cm.id)}:null]);return}
   if(c('[data-go]')){close(s);const g=c('[data-go]');g.dataset.a===ME()?tab('me'):go('user',g.dataset.a);return}
-  if(c('[data-mention]')){close(s);const u=byHandle(c('[data-mention]').dataset.mention);if(u)u===ME()?tab('me'):go('user',u);return}
+  if(c('[data-mention]')){close(s);uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
   if(c('[data-hashtag]')){close(s);go('tag',c('[data-hashtag]').dataset.hashtag)}});
  s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);await addComment(pid,x,re)};
  setTimeout(()=>inp.focus(),350)}
@@ -51,7 +51,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  try{await S.api.addComment(pid,{x:x.slice(0,500),t:Date.now(),...(re?{re:re.id}:{})});if(p&&!S.openC)p.cc=(p.cc||0)+1;
  const th=thumbOf(p),sent=new Set([ME()]);if(re&&!sent.has(re.u)){sent.add(re.u);S.api.notify(re.u,{k:'reply',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
  if(p&&!sent.has(p.u)){sent.add(p.u);S.api.notify(p.u,{k:'comment',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
- mentions(x).map(byHandle).filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})});if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
+ Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
 
 /* ---------- music ---------- */
 function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
@@ -163,12 +163,12 @@ function tagPeople(E,ar,R){let i=E.items.findIndex(x=>!x.isV);if(i<0)return toas
   pickUser('Kimi etiketlemek istiyorsun?',u=>{if(E.tags.some(t=>t.u===u&&t.i===i))return;E.tags.push({u,x,y,i});paint()})});
  s.onclose=R}
 function pickUser(title,fn,exclude=[]){const s=sheet(title,`<div class="search" style="position:static;padding:0 0 8px"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="puq" type="search" placeholder="Ara" autocomplete="off"></label></div><div class="ul" id="pul" style="margin:0 -16px"></div>`);
- const paint=()=>{const q=s.querySelector('#puq').value.toLocaleLowerCase('tr');s.querySelector('#pul').innerHTML=Object.keys(S.users).filter(u=>u!==ME()&&!hidden(u)&&!exclude.includes(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,40).map(u=>`<button data-pu="${esc(u)}">${av(u,44,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>'};
+ const paint=()=>{const q=s.querySelector('#puq').value.toLocaleLowerCase('tr');s.querySelector('#pul').innerHTML=userSearch(q,()=>paint()).filter(u=>u!==ME()&&!hidden(u)&&!exclude.includes(u)&&(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>isFol(b)-isFol(a)).slice(0,40).map(u=>`<button data-pu="${esc(u)}">${av(u,44,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div></button>`).join('')||'<div class="empty">Kimse bulunamadı.</div>'};
  paint();s.querySelector('#puq').oninput=paint;setTimeout(()=>s.querySelector('#puq').focus(),300);
  s.addEventListener('click',e=>{const b=e.target.closest('[data-pu]');if(!b)return;close(s);fn(b.dataset.pu)})}
 function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.url):tf(m.url,'c_fill,ar_1:1,w_120,q_auto')):'';const sent=new Set([ME()]);
  tagged.filter(u=>!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'tag',p:pid,th}).catch(()=>{})});
- mentions(cap).map(byHandle).filter(u=>u&&!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:cap.slice(0,80),th}).catch(()=>{})})}
+ Promise.all(mentions(cap).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:cap.slice(0,80),th}).catch(()=>{})}))}
 
 /* ---------- reels ---------- */
 async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;

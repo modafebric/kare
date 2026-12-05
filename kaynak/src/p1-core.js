@@ -73,6 +73,30 @@ const I={
 };
 const H=36e5,DAY=24*H;
 const S={coCache:{},api:null,au:null,me:null,users:{},posts:[],older:[],olderDone:false,privPosts:{},privSubs:{},reels:[],saved:{},notifs:[],stories:[],chats:[],cf:[],seen:new Set(),viewed:new Set(),cache:{},hl:{},muted:true,single:{},feedMode:'fy',postsReady:false,tagPages:{},votes:{}};
+/* ---------- kullanıcı önbelleği (5000+ kullanıcı) ----------
+   Tüm kullanıcılar artık indirilmez. S.users bir önbellek: bilinmeyen biri istenince (U(id), S.users[id])
+   25 ms içinde toplanıp 30'arlı gruplar halinde sunucudan getirilir, gelince ekran yenilenir. */
+const USERS_RAW={},UQ=new Set(),UMISS=new Set(),UFLY=new Set(),FOLS={};let UQT=0;
+const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constructor','length','valueOf','toString','hasOwnProperty','__proto__']);
+S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
+function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
+function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k])}
+async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
+ try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
+ catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
+/* takipçiler artık sunucu sorgusuyla (fol array-contains), 2 dk önbellekli */
+function folsNeed(id,force){if(!S.api?.followersOf||!id)return;const f=FOLS[id];if(f&&(f.busy||(!force&&Date.now()-f.t<120000)))return;FOLS[id]={l:f?.l||[],t:f?.t||0,busy:1};
+ S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
+function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNeed(id);const c=new Set(FOLS[id]?.l||[]);if(S.me&&arr(S.me,'fol').includes(id))c.add(ME());return[...c]}
+/* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
+const USRCH={};let USRCH_T=0;
+function userSearch(q,onMore){const f=fold(String(q||'').replace(/^@/,'')).trim();const local=Object.keys(USERS_RAW).filter(u=>fold((USERS_RAW[u].h||'')+' '+(USERS_RAW[u].n||'')).includes(f));
+ const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||drawSoon)()}).catch(()=>{USRCH[key]=0})},220)}
+ return local}
+const HANDLE_Q={};
+function handleNeed(h){if(!h||HANDLE_Q[h]||!S.api?.uidByHandle)return;HANDLE_Q[h]=1;S.api.uidByHandle(h).then(id=>{if(id){userNeed(id)}}).catch(()=>{HANDLE_Q[h]=0})}
+async function uidOfHandle(h){const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(u)return u;if(!S.api?.uidByHandle)return null;try{const id=await S.api.uidByHandle(h);if(id&&!USERS_RAW[id])usersPut(await S.api.getUsers([id]));return id}catch(e){return null}}
 let cur={v:'load'},stack=[],ptab='grid';
 const unsub=[];
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},json:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}};
@@ -90,7 +114,7 @@ const arr=(o,k)=>Array.isArray(o?.[k])?o[k]:[];
 const approved=(u,by)=>!U(u).priv||arr(U(u),'ok').includes(by);
 const isFol=u=>!!S.me&&arr(S.me,'fol').includes(u)&&approved(u,ME());
 const pending=u=>!!S.me&&arr(S.me,'fol').includes(u)&&!approved(u,ME());
-const followers=id=>Object.keys(S.users).filter(u=>u!==id&&arr(S.users[u],'fol').includes(id)&&approved(id,u));
+const followers=id=>folCands(id).filter(u=>u!==id&&arr(USERS_RAW[u],'fol').includes(id)&&approved(id,u));
 const following=id=>arr(U(id),'fol').filter(u=>S.users[u]&&u!==id&&approved(u,id));
 const blocked=u=>arr(S.me,'blk').includes(u);
 const blockedMe=u=>arr(U(u),'blk').includes(ME());
@@ -99,7 +123,7 @@ const hidden=u=>u!==ME()&&(blocked(u)||blockedMe(u));
 const canSee=u=>u===ME()||approved(u,ME());
 const followsMe=u=>arr(U(u),'fol').includes(ME())&&approved(ME(),u);
 const mutuals=u=>followers(u).filter(x=>x!==ME()&&isFol(x));
-const requests=()=>S.me?.priv?Object.keys(S.users).filter(u=>u!==ME()&&arr(S.users[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
+const requests=()=>S.me?.priv?folCands(ME()).filter(u=>u!==ME()&&arr(USERS_RAW[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
 /* a declined/removed person who sends a new request after that shows up again */
 const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>n.k==='req'&&n.from===u&&n.t>t)};
 /* search matching: Turkish-aware, ignores case and accents (İ/ı/I/i, ş/s, ğ/g, ü/u, ö/o, ç/c) */
@@ -125,7 +149,7 @@ const TAG_RE=/#([\p{L}\p{N}_]{2,30})/gu,MEN_RE=/@([a-z0-9._]{3,24})/g;
 const mentions=x=>[...new Set((String(x||'').match(MEN_RE)||[]).map(m=>m.slice(1)))];
 const hashtags=x=>[...new Set([...String(x||'').matchAll(TAG_RE)].map(m=>m[1].toLocaleLowerCase('tr')))].slice(0,30);
 const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/#([\p{L}\p{N}_]{2,30})/gu,(m,h)=>`<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
-const byHandle=h=>Object.keys(S.users).find(u=>S.users[u].h===h);
+const byHandle=h=>{const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(!u)handleNeed(h);return u};
 
 /* media urls */
 const okUrl=u=>typeof u==='string'&&(/^https:\/\/res\.cloudinary\.com\//.test(u)||/^blob:/.test(u)||/^data:image\//.test(u));
