@@ -78,8 +78,9 @@ async function firebaseApi(slot=0){
   report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
   /* stories */
   /* hikâyeler: yalnızca takip ettiklerin + sen (eskiden herkesin herkese açık hikâyesi); 15'li gruplar */
-  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=15)chunks.push(ids.slice(i,i+15));
-   const qs=[...chunks.map(c=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','in',days))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=30)chunks.push(ids.slice(i,i+30));
+   /* her gün ayrı sorgu: tek 'in' + eşitlikler, bileşik indeks gerekmez */
+   const qs=[...chunks.flatMap(c=>(days||[]).map(d=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','==',d)))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
    const parts=qs.map(()=>[]),f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
    const us=qs.map((qq,i)=>on(qq,s=>{parts[i]=list(s);f()},e=>console.warn(e)));return()=>us.forEach(x=>x())},
   addStory:d=>addDoc(col(db,'stories'),{...d,u:uid()}),

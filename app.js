@@ -129,7 +129,7 @@ const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>
 /* search matching: Turkish-aware, ignores case and accents (İ/ı/I/i, ş/s, ğ/g, ü/u, ö/o, ç/c) */
 const fold=x=>String(x||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const hiddenWord=x=>{const hw=arr(S.me,'hw');if(!hw.length)return false;const t=String(x||'').toLocaleLowerCase('tr');return hw.some(w=>w&&t.includes(String(w).toLocaleLowerCase('tr')))};
-const online=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return false;return p.as!==false&&S.me?.as!==false&&p.ls&&Date.now()-p.ls<3*60000};
+const online=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return false;return p.as!==false&&S.me?.as!==false&&p.ls&&Date.now()-p.ls<6*60000};
 const lastSeen=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return'';if(p.as===false||S.me?.as===false||!p.ls)return'';return online(u)?'Şu an aktif':Date.now()-p.ls<DAY?ago(p.ls,1)+' aktifti':''};
 
 /* formatting */
@@ -293,8 +293,9 @@ async function firebaseApi(slot=0){
   report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
   /* stories */
   /* hikâyeler: yalnızca takip ettiklerin + sen (eskiden herkesin herkese açık hikâyesi); 15'li gruplar */
-  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=15)chunks.push(ids.slice(i,i+15));
-   const qs=[...chunks.map(c=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','in',days))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=30)chunks.push(ids.slice(i,i+30));
+   /* her gün ayrı sorgu: tek 'in' + eşitlikler, bileşik indeks gerekmez */
+   const qs=[...chunks.flatMap(c=>(days||[]).map(d=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','==',d)))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
    const parts=qs.map(()=>[]),f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
    const us=qs.map((qq,i)=>on(qq,s=>{parts[i]=list(s);f()},e=>console.warn(e)));return()=>us.forEach(x=>x())},
   addStory:d=>addDoc(col(db,'stories'),{...d,u:uid()}),
@@ -606,7 +607,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2670,7 +2671,7 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();
  unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();
- const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,90000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
+ const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,240000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
  const r=routeHash(),rh=!r&&/^#u-[a-z0-9._]{3,24}$/.test(decodeURIComponent(location.hash||''))?decodeURIComponent(location.hash).slice(3):'';if(r||rh)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();if(rh)uidOfHandle(rh).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)});
 }
 if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;

@@ -129,7 +129,7 @@ const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>
 /* search matching: Turkish-aware, ignores case and accents (İ/ı/I/i, ş/s, ğ/g, ü/u, ö/o, ç/c) */
 const fold=x=>String(x||'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const hiddenWord=x=>{const hw=arr(S.me,'hw');if(!hw.length)return false;const t=String(x||'').toLocaleLowerCase('tr');return hw.some(w=>w&&t.includes(String(w).toLocaleLowerCase('tr')))};
-const online=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return false;return p.as!==false&&S.me?.as!==false&&p.ls&&Date.now()-p.ls<3*60000};
+const online=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return false;return p.as!==false&&S.me?.as!==false&&p.ls&&Date.now()-p.ls<6*60000};
 const lastSeen=u=>{const p=U(u);if(arr(p,'rst').includes(ME()))return'';if(p.as===false||S.me?.as===false||!p.ls)return'';return online(u)?'Şu an aktif':Date.now()-p.ls<DAY?ago(p.ls,1)+' aktifti':''};
 
 /* formatting */
