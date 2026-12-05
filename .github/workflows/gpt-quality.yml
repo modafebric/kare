@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [gpt-multiclip-reels]
+    branches: [gpt-offline-search]
   workflow_dispatch:
 permissions:
   contents: read
