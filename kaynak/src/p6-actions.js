@@ -14,7 +14,7 @@ function carSync(c,show){const i=Math.round(c.scrollLeft/c.clientWidth),a=c.clos
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b){if(c.scrollLeft>0)carSync(c);return}c._b=1;c.addEventListener('scroll',()=>carSync(c,1),{passive:true})})}
 
 /* ---------- chat actions ---------- */
-async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg.k!=='sys')msg.vm=1;if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other))){if(ob0)outboxFail(ob0,{code:'permission-denied'});else toast('Bu kişiyle mesajlaşamazsın');return}}
+async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg.k!=='sys')msg.vm=1;if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other))){if(ob0)outboxFail(ob0,{code:'permission-denied'});else toast('Bu kişiyle mesajlaşamazsın');return}
  /* tekrar denemede (ob0) ilk zaman damgası korunur; yeni mesajlar ve iletilenler her zaman şimdiki zamanı alır */
  msg.t=ob0&&ob0.t>0?ob0.t:Date.now();
  if(ob0){ob0.t=msg.t;ob0.pending=1;ob0.failed=0}
