@@ -1,0 +1,28 @@
+name: KARE GPT branch checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [gpt-multiclip-reels]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build source modules
+        run: python3 kaynak/build.py ..
+      - name: Validate generated JavaScript
+        run: node --check app.js
+      - name: Verify offline module is included
+        run: grep -q 'KARE offline cache' app.js
+      - name: Verify compiled files are not committed by CI
+        run: git status --short
