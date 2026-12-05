@@ -135,7 +135,7 @@ addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.repla
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
-document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
+document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await Promise.all([S.api.refreshFeed?.().catch(()=>{}),new Promise(r=>setTimeout(r,700))]);el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
 /* new posts pill */
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
@@ -147,10 +147,13 @@ function afterAuth(){
  stopAll();usersReady=false;cur={v:'load'};draw();
  const lazy=!!S.api.watchUser;
  const userSub=lazy?(cb,er)=>S.api.watchUser(u.uid,me=>{if(me)usersPut([me]);else delete USERS_RAW[u.uid];cb(me)},er):(cb,er)=>S.api.watchUsers(list=>{usersPut(list);cb(USERS_RAW[u.uid]||null)},er);
- unsub.push(userSub(me=>{S.me=me||null;
+ unsub.push(userSub(me=>{S.me=me||null;if(S.me&&S.storyDays)watchStoriesFor();
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
+/* hikâye dinleyicisi takip listesi değişince yeniden kurulur */
+function watchStoriesFor(days){S.storyDays=days||S.storyDays;const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
+ S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
  S.api.recentUsers?.(40).then(l=>{usersPut(l.filter(u=>!USERS_RAW[u.id]));drawSoon()}).catch(()=>{});
@@ -160,7 +163,7 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
  unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
- unsub.push(S.api.watchStories([d0,d1],l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
+ S.storyKey='';watchStoriesFor([d0,d1]);
  unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();

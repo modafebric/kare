@@ -4,6 +4,10 @@
 let SNAP=0,drawQ=0;
 function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
 function snapBatch(api){for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+/* 5000+ kullanıcı: akış ve reels canlı dinlenmez (her beğeni/gönderi herkese okuma demekti).
+   Açılışta bir kez yüklenir; dakikada bir yalnızca yeni gönderiler sorulur; 5 dk'da bir ya da öne gelince tam yenilenir.
+   Beğeni/yorum/düzenlemeden sonra yalnızca o gönderi yeniden okunur (POLLS.patch). */
+const POLLS=new Set();
 let FB_MODS=null;const FB_APPS={};
 async function firebaseApi(slot=0){
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -11,6 +15,13 @@ async function firebaseApi(slot=0){
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
  const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
+ const pollPosts=(field,n,cb,er)=>{let items=[],dead=false,top=0,full=0;const P={};
+  const fullLoad=async()=>{try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',0),ob(field,'desc'),lim(n))));if(dead)return;items=l;top=l[0]?.[field]||top;full=Date.now();cb(items)}catch(e){er?er(e):console.warn(e)}};
+  const inc=async()=>{if(dead||document.visibilityState!=='visible')return;if(Date.now()-full>300000)return fullLoad();try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',top),ob(field,'desc'),lim(20))));if(!l.length||dead)return;const ids=new Set(l.map(x=>x.id));items=[...l,...items.filter(x=>!ids.has(x.id))].slice(0,n+40);top=l[0][field];cb(items)}catch(e){console.warn('KARE feed poll:',e)}};
+  P.full=fullLoad;P.inc=inc;P.patch=(id,d)=>{const i=items.findIndex(x=>x.id===id);if(i<0&&!d)return;if(!d){items.splice(i,1)}else if(i>=0){items[i]={id,...d}}else return;cb(items.slice())};
+  POLLS.add(P);fullLoad();const T=setInterval(inc,60000),vis=()=>{if(document.visibilityState==='visible')inc()};document.addEventListener('visibilitychange',vis);
+  return()=>{dead=true;clearInterval(T);document.removeEventListener('visibilitychange',vis);POLLS.delete(P)}};
+ const touchPost=async id=>{if(!id||!POLLS.size)return;try{const d=await getDoc(doc(db,'posts',id));POLLS.forEach(P=>P.patch(id,d.exists()?d.data():null))}catch(e){}};
  const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
  return snapBatch({
   /* auth */
@@ -26,6 +37,7 @@ async function firebaseApi(slot=0){
   /* users */
   watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
   /* 5000+ kullanıcı: tüm kullanıcılar indirilmez; yalnızca kendi belgen canlı, diğerleri ihtiyaç anında toplu */
+  refreshFeed:()=>Promise.all([...POLLS].map(P=>P.full())),
   watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>cb(d.exists()?{id:d.id,...d.data()}:null),er),
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
@@ -39,24 +51,24 @@ async function firebaseApi(slot=0){
   getCF:async()=>{const s=await getDoc(doc(db,'users',uid(),'priv','cf'));return s.exists()?(s.data().list||[]):[]},
   setCF:l=>setDoc(doc(db,'users',uid(),'priv','cf'),{list:l}),
   /* posts */
-  watchPosts:(cb,er)=>on(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),lim(40)),s=>cb(list(s)),er),
+  watchPosts:(cb,er)=>pollPosts('pt',40,cb,er),
   morePosts:async after=>list(await getDocs(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),startAfter(after),lim(30)))),
-  watchReels:(cb,er)=>on(q(col(db,'posts'),w('rt','>',0),ob('rt','desc'),lim(100)),s=>cb(list(s)),er),
+  watchReels:(cb,er)=>pollPosts('rt',60,cb,er),
   watchUserPosts:(u,cb,er)=>on(q(col(db,'posts'),w('u','==',u)),s=>cb(list(s)),er),
   userPosts:async u=>list(await getDocs(q(col(db,'posts'),w('u','==',u)))),
  coPosts:async u=>list(await getDocs(q(col(db,'posts'),w('co','==',u),w('coOk','==',true),w('pub','==',true)))),
   tagPosts:async t=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('tags','array-contains',t),lim(200)))),
   placePosts:async l=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('loc','==',l),lim(200)))),
   getPost:async id=>{const s=await getDoc(doc(db,'posts',id));return s.exists()?{id,...s.data()}:null},
-  createPost:d=>addDoc(col(db,'posts'),{...d,u:uid(),likes:[],cc:0}).then(r=>r.id),
-  updatePost:(id,p)=>updateDoc(doc(db,'posts',id),p),
+  createPost:d=>addDoc(col(db,'posts'),{...d,u:uid(),likes:[],cc:0}).then(r=>{setTimeout(()=>POLLS.forEach(P=>P.inc()),300);return r.id}),
+  updatePost:(id,p)=>updateDoc(doc(db,'posts',id),p).then(()=>{touchPost(id)}),
   batchPosts:items=>batchRun(items.map(([id,p])=>b=>b.update(doc(db,'posts',id),p))),
-  deletePost:id=>deleteDoc(doc(db,'posts',id)),
-  like:(id,y)=>updateDoc(doc(db,'posts',id),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
+  deletePost:id=>deleteDoc(doc(db,'posts',id)).then(()=>{POLLS.forEach(P=>P.patch(id,null))}),
+  like:(id,y)=>updateDoc(doc(db,'posts',id),{likes:y?arrayUnion(uid()):arrayRemove(uid())}).then(()=>{touchPost(id)}),
   /* comments */
-  watchComments:(pid,cb,er)=>on(q(col(db,'posts',pid,'comments'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  addComment:async(pid,c)=>{const r=doc(col(db,'posts',pid,'comments')),b=writeBatch(db);b.set(r,{...c,u:uid(),likes:[]});b.update(doc(db,'posts',pid),{cc:increment(1)});await b.commit();return r.id},
-  delComment:async(pid,cid)=>{const b=writeBatch(db);b.delete(doc(db,'posts',pid,'comments',cid));b.update(doc(db,'posts',pid),{cc:increment(-1)});await b.commit()},
+  watchComments:(pid,cb,er)=>on(q(col(db,'posts',pid,'comments'),ob('t','asc'),limL(200)),s=>cb(list(s)),er),
+  addComment:async(pid,c)=>{const r=doc(col(db,'posts',pid,'comments')),b=writeBatch(db);b.set(r,{...c,u:uid(),likes:[]});b.update(doc(db,'posts',pid),{cc:increment(1)});await b.commit();touchPost(pid);return r.id},
+  delComment:async(pid,cid)=>{const b=writeBatch(db);b.delete(doc(db,'posts',pid,'comments',cid));b.update(doc(db,'posts',pid),{cc:increment(-1)});await b.commit();touchPost(pid)},
   likeComment:(pid,cid,y)=>updateDoc(doc(db,'posts',pid,'comments',cid),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
   /* saved, notifs, reports */
   watchSaved:cb=>on(col(db,'users',uid(),'saved'),s=>cb(list(s))),
@@ -65,8 +77,10 @@ async function firebaseApi(slot=0){
   notify:(to,d)=>addDoc(col(db,'users',to,'notifs'),{...d,from:uid(),t:Date.now()}),
   report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
   /* stories */
-  watchStories:(days,cb)=>{const parts=[[],[],[]],f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
-   const qs=[q(col(db,'stories'),w('cf','==',false),w('day','in',days)),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+  /* hikâyeler: yalnızca takip ettiklerin + sen (eskiden herkesin herkese açık hikâyesi); 15'li gruplar */
+  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=15)chunks.push(ids.slice(i,i+15));
+   const qs=[...chunks.map(c=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','in',days))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+   const parts=qs.map(()=>[]),f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
    const us=qs.map((qq,i)=>on(qq,s=>{parts[i]=list(s);f()},e=>console.warn(e)));return()=>us.forEach(x=>x())},
   addStory:d=>addDoc(col(db,'stories'),{...d,u:uid()}),
   delStory:id=>deleteDoc(doc(db,'stories',id)),

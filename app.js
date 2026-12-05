@@ -219,6 +219,10 @@ function renderPhoto(im,ar,cs,adj,W){const H2=Math.round(W/ar),c=document.create
 let SNAP=0,drawQ=0;
 function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
 function snapBatch(api){for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+/* 5000+ kullanıcı: akış ve reels canlı dinlenmez (her beğeni/gönderi herkese okuma demekti).
+   Açılışta bir kez yüklenir; dakikada bir yalnızca yeni gönderiler sorulur; 5 dk'da bir ya da öne gelince tam yenilenir.
+   Beğeni/yorum/düzenlemeden sonra yalnızca o gönderi yeniden okunur (POLLS.patch). */
+const POLLS=new Set();
 let FB_MODS=null;const FB_APPS={};
 async function firebaseApi(slot=0){
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -226,6 +230,13 @@ async function firebaseApi(slot=0){
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
  const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
+ const pollPosts=(field,n,cb,er)=>{let items=[],dead=false,top=0,full=0;const P={};
+  const fullLoad=async()=>{try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',0),ob(field,'desc'),lim(n))));if(dead)return;items=l;top=l[0]?.[field]||top;full=Date.now();cb(items)}catch(e){er?er(e):console.warn(e)}};
+  const inc=async()=>{if(dead||document.visibilityState!=='visible')return;if(Date.now()-full>300000)return fullLoad();try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',top),ob(field,'desc'),lim(20))));if(!l.length||dead)return;const ids=new Set(l.map(x=>x.id));items=[...l,...items.filter(x=>!ids.has(x.id))].slice(0,n+40);top=l[0][field];cb(items)}catch(e){console.warn('KARE feed poll:',e)}};
+  P.full=fullLoad;P.inc=inc;P.patch=(id,d)=>{const i=items.findIndex(x=>x.id===id);if(i<0&&!d)return;if(!d){items.splice(i,1)}else if(i>=0){items[i]={id,...d}}else return;cb(items.slice())};
+  POLLS.add(P);fullLoad();const T=setInterval(inc,60000),vis=()=>{if(document.visibilityState==='visible')inc()};document.addEventListener('visibilitychange',vis);
+  return()=>{dead=true;clearInterval(T);document.removeEventListener('visibilitychange',vis);POLLS.delete(P)}};
+ const touchPost=async id=>{if(!id||!POLLS.size)return;try{const d=await getDoc(doc(db,'posts',id));POLLS.forEach(P=>P.patch(id,d.exists()?d.data():null))}catch(e){}};
  const batchRun=async(ops)=>{for(let i=0;i<ops.length;i+=400){const b=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}};
  return snapBatch({
   /* auth */
@@ -241,6 +252,7 @@ async function firebaseApi(slot=0){
   /* users */
   watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
   /* 5000+ kullanıcı: tüm kullanıcılar indirilmez; yalnızca kendi belgen canlı, diğerleri ihtiyaç anında toplu */
+  refreshFeed:()=>Promise.all([...POLLS].map(P=>P.full())),
   watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>cb(d.exists()?{id:d.id,...d.data()}:null),er),
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
@@ -254,24 +266,24 @@ async function firebaseApi(slot=0){
   getCF:async()=>{const s=await getDoc(doc(db,'users',uid(),'priv','cf'));return s.exists()?(s.data().list||[]):[]},
   setCF:l=>setDoc(doc(db,'users',uid(),'priv','cf'),{list:l}),
   /* posts */
-  watchPosts:(cb,er)=>on(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),lim(40)),s=>cb(list(s)),er),
+  watchPosts:(cb,er)=>pollPosts('pt',40,cb,er),
   morePosts:async after=>list(await getDocs(q(col(db,'posts'),w('pt','>',0),ob('pt','desc'),startAfter(after),lim(30)))),
-  watchReels:(cb,er)=>on(q(col(db,'posts'),w('rt','>',0),ob('rt','desc'),lim(100)),s=>cb(list(s)),er),
+  watchReels:(cb,er)=>pollPosts('rt',60,cb,er),
   watchUserPosts:(u,cb,er)=>on(q(col(db,'posts'),w('u','==',u)),s=>cb(list(s)),er),
   userPosts:async u=>list(await getDocs(q(col(db,'posts'),w('u','==',u)))),
  coPosts:async u=>list(await getDocs(q(col(db,'posts'),w('co','==',u),w('coOk','==',true),w('pub','==',true)))),
   tagPosts:async t=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('tags','array-contains',t),lim(200)))),
   placePosts:async l=>list(await getDocs(q(col(db,'posts'),w('pub','==',true),w('loc','==',l),lim(200)))),
   getPost:async id=>{const s=await getDoc(doc(db,'posts',id));return s.exists()?{id,...s.data()}:null},
-  createPost:d=>addDoc(col(db,'posts'),{...d,u:uid(),likes:[],cc:0}).then(r=>r.id),
-  updatePost:(id,p)=>updateDoc(doc(db,'posts',id),p),
+  createPost:d=>addDoc(col(db,'posts'),{...d,u:uid(),likes:[],cc:0}).then(r=>{setTimeout(()=>POLLS.forEach(P=>P.inc()),300);return r.id}),
+  updatePost:(id,p)=>updateDoc(doc(db,'posts',id),p).then(()=>{touchPost(id)}),
   batchPosts:items=>batchRun(items.map(([id,p])=>b=>b.update(doc(db,'posts',id),p))),
-  deletePost:id=>deleteDoc(doc(db,'posts',id)),
-  like:(id,y)=>updateDoc(doc(db,'posts',id),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
+  deletePost:id=>deleteDoc(doc(db,'posts',id)).then(()=>{POLLS.forEach(P=>P.patch(id,null))}),
+  like:(id,y)=>updateDoc(doc(db,'posts',id),{likes:y?arrayUnion(uid()):arrayRemove(uid())}).then(()=>{touchPost(id)}),
   /* comments */
-  watchComments:(pid,cb,er)=>on(q(col(db,'posts',pid,'comments'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  addComment:async(pid,c)=>{const r=doc(col(db,'posts',pid,'comments')),b=writeBatch(db);b.set(r,{...c,u:uid(),likes:[]});b.update(doc(db,'posts',pid),{cc:increment(1)});await b.commit();return r.id},
-  delComment:async(pid,cid)=>{const b=writeBatch(db);b.delete(doc(db,'posts',pid,'comments',cid));b.update(doc(db,'posts',pid),{cc:increment(-1)});await b.commit()},
+  watchComments:(pid,cb,er)=>on(q(col(db,'posts',pid,'comments'),ob('t','asc'),limL(200)),s=>cb(list(s)),er),
+  addComment:async(pid,c)=>{const r=doc(col(db,'posts',pid,'comments')),b=writeBatch(db);b.set(r,{...c,u:uid(),likes:[]});b.update(doc(db,'posts',pid),{cc:increment(1)});await b.commit();touchPost(pid);return r.id},
+  delComment:async(pid,cid)=>{const b=writeBatch(db);b.delete(doc(db,'posts',pid,'comments',cid));b.update(doc(db,'posts',pid),{cc:increment(-1)});await b.commit();touchPost(pid)},
   likeComment:(pid,cid,y)=>updateDoc(doc(db,'posts',pid,'comments',cid),{likes:y?arrayUnion(uid()):arrayRemove(uid())}),
   /* saved, notifs, reports */
   watchSaved:cb=>on(col(db,'users',uid(),'saved'),s=>cb(list(s))),
@@ -280,8 +292,10 @@ async function firebaseApi(slot=0){
   notify:(to,d)=>addDoc(col(db,'users',to,'notifs'),{...d,from:uid(),t:Date.now()}),
   report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
   /* stories */
-  watchStories:(days,cb)=>{const parts=[[],[],[]],f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
-   const qs=[q(col(db,'stories'),w('cf','==',false),w('day','in',days)),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+  /* hikâyeler: yalnızca takip ettiklerin + sen (eskiden herkesin herkese açık hikâyesi); 15'li gruplar */
+  watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=15)chunks.push(ids.slice(i,i+15));
+   const qs=[...chunks.map(c=>q(col(db,'stories'),w('cf','==',false),w('u','in',c),w('day','in',days))),q(col(db,'stories'),w('aud','array-contains',uid())),q(col(db,'stories'),w('u','==',uid()))];
+   const parts=qs.map(()=>[]),f=()=>{const m=new Map();parts.flat().forEach(s=>m.set(s.id,s));cb([...m.values()])};
    const us=qs.map((qq,i)=>on(qq,s=>{parts[i]=list(s);f()},e=>console.warn(e)));return()=>us.forEach(x=>x())},
   addStory:d=>addDoc(col(db,'stories'),{...d,u:uid()}),
   delStory:id=>deleteDoc(doc(db,'stories',id)),
@@ -592,7 +606,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2619,7 +2633,7 @@ addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.repla
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
-document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
+document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await Promise.all([S.api.refreshFeed?.().catch(()=>{}),new Promise(r=>setTimeout(r,700))]);el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
 /* new posts pill */
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
@@ -2631,10 +2645,13 @@ function afterAuth(){
  stopAll();usersReady=false;cur={v:'load'};draw();
  const lazy=!!S.api.watchUser;
  const userSub=lazy?(cb,er)=>S.api.watchUser(u.uid,me=>{if(me)usersPut([me]);else delete USERS_RAW[u.uid];cb(me)},er):(cb,er)=>S.api.watchUsers(list=>{usersPut(list);cb(USERS_RAW[u.uid]||null)},er);
- unsub.push(userSub(me=>{S.me=me||null;
+ unsub.push(userSub(me=>{S.me=me||null;if(S.me&&S.storyDays)watchStoriesFor();
   if(!usersReady){usersReady=true;if(!S.me){cur={v:'profile'};return draw()}startData()}
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
+/* hikâye dinleyicisi takip listesi değişince yeniden kurulur */
+function watchStoriesFor(days){S.storyDays=days||S.storyDays;const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
+ S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
  S.api.recentUsers?.(40).then(l=>{usersPut(l.filter(u=>!USERS_RAW[u.id]));drawSoon()}).catch(()=>{});
@@ -2644,7 +2661,7 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
  unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
- unsub.push(S.api.watchStories([d0,d1],l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
+ S.storyKey='';watchStoriesFor([d0,d1]);
  unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();
