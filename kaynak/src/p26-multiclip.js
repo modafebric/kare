@@ -47,6 +47,7 @@ function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div id="mc-list"></div>
  <div class="mc-tools"><button class="btn" type="button" data-mc-add>＋ Klip ekle</button><button class="btn" type="button" data-mc-music>♫ Müzik ekle</button></div>
  <label class="mc-label">Videonun üzerine yazı <textarea id="mc-text" rows="2" maxlength="140" placeholder="Kısa bir başlık ekle…"></textarea></label>
+ <label class="mc-label">Açıklama <textarea id="ncap" rows="2" maxlength="2200" placeholder="Reels açıklaması yaz… #etiket ve @kişi"></textarea><div id="nac"></div></label>
  <label class="mc-label">Klip geçişi <select id="mc-transition"><option value="cut">Kesme</option><option value="fade">Kararma / açılma</option></select></label>
  <div class="mc-total" id="mc-total"></div>
  <div class="prog"><i id="mc-progress"></i></div><p class="hint" id="mc-status">Kliplerini sırala, kırp ve videonu oluştur.</p>
@@ -73,7 +74,7 @@ async function newReel(pre,mu0){
    ${c.isV?`<div class="mc-range"><label>Başlangıç <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.s.toFixed(1)}" data-mc-start="${i}"></label><label>Bitiş <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.e.toFixed(1)}" data-mc-end="${i}"></label></div>`:'<small>Fotoğraf süresi: 3 sn</small>'}
   </div><div class="mc-row-actions"><button type="button" data-mc-up="${i}" aria-label="Yukarı">↑</button><button type="button" data-mc-down="${i}" aria-label="Aşağı">↓</button><button type="button" data-mc-remove="${i}" aria-label="Kaldır">×</button></div></div>`).join('');
   count.textContent=clips.length+' klip';const t=mcTotal(clips);totalEl.textContent='Toplam süre: '+t.toFixed(1)+' / '+MC_MAX_TOTAL+' saniye';totalEl.classList.toggle('bad',t>MC_MAX_TOTAL);preview()};
- paint();bindAuto(s.querySelector('#mc-text'),s.querySelector('#nac')||document.createElement('div'));
+ paint();bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));
  s.addEventListener('click',async e=>{
   const b=e.target.closest('[data-mc-select]');if(b){active=+b.dataset.mcSelect;paint();return}
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
