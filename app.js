@@ -430,12 +430,12 @@ function vPlace(){const t=cur.a,pg=S.tagPages['l:'+t];if(!pg){S.tagPages['l:'+t]
 
 /* ---------- reels ---------- */
 function vReels(){
- const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)).sort((a,b)=>{const aff=affinity();return score(b,aff)-score(a,aff)});
- if(!rs.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px"><div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">Henüz Reels yok</b><span style="color:#aaa">İlk videoyu sen paylaş.</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
+ const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).sort((a,b)=>{const aff=affinity();return score(b,aff)-score(a,aff)});
+ if(!rs.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
  return `<div class="reels" id="reels">${rs.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
   return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'q_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline loop muted preload="metadata"></video>
   <div class="mute-ind"><span>${I.mute}</span></div><div class="pop"><svg viewBox="0 0 24 24">${HP}</svg></div><div class="rprog"><i></i></div>
-  <div class="rtop">Reels<span class="sp"></span><button class="ib" data-act="newreel" aria-label="Reels paylaş">${I.cam}</button></div>
+  ${reelTop()}
   <div class="rside"><button class="ib ${L?'liked':''}" data-like aria-label="Beğen">${I.heart}</button><span>${p.hl&&p.u!==ME()?'':nf(arr(p,'likes').length)}</span>${p.nc?'':`<button class="ib" data-cm aria-label="Yorumlar">${I.cm}</button><span>${nf(p.cc||0)}</span>`}${p.u!==ME()&&!U(p.u).priv?`<button class="ib rpb ${reposted(p.id)?'on':''}" data-act="repost" aria-label="Yeniden paylaş">${I.repost}</button>`:''}<button class="ib" data-act="sharepost" aria-label="Gönder">${I.send}</button><button class="ib ${S.saved[p.id]?'saved':''}" data-save aria-label="Kaydet">${I.save}</button><button class="ib" data-act="pmenu" aria-label="Seçenekler">${I.dots}</button><span class="rdisc">${av(p.u,30,'no')}</span></div>
   <div class="rbot"><div class="u"><button data-go="user" data-a="${esc(p.u)}" style="display:flex;align-items:center;gap:8px;color:#fff">${av(p.u,32,'no')}<b>${esc(handle(p.u))}</b></button>${p.u!==ME()&&!isFol(p.u)&&!pending(p.u)?`<button class="btn" data-follow="${esc(p.u)}">Takip et</button>`:''}</div>${p.cap?`<p class="rcap" data-act="rcap">${rich(p.cap)}</p>`:''}<small class="mtag" data-audio="${esc(p.id)}">${I.note.replace('class="i"','class="i" style="width:13px;height:13px"')} <span class="marq" data-audio="${esc(p.id)}"><span>${p.mu?esc(p.mu.n)+(p.mu.ar?' · '+esc(p.mu.ar):''):esc(handle(p.u))+' · Orijinal ses'}</span></span></small></div></section>`}).join('')}</div>`}
 
@@ -510,7 +510,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 7.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1013,7 +1013,7 @@ function observeMedia(){document.querySelectorAll('.post').forEach(a=>pio.observ
 let rio=null;
 function bindReels(){const box=$('#reels');if(!box)return;rio&&rio.disconnect();
  rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(e.isIntersecting){v.muted=S.muted||!!p?.mu;v.currentTime=0;v.play().catch(()=>{});if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}else v.pause()}),{root:box,threshold:.7});
- box.querySelectorAll('.reel').forEach(r=>{rio.observe(r);const v=r.querySelector('video'),bar=r.querySelector('.rprog i');v.addEventListener('timeupdate',()=>{if(v.duration)bar.style.width=(v.currentTime/v.duration*100)+'%'})})}
+ box.querySelectorAll('.reel').forEach(r=>{rio.observe(r);const v=r.querySelector('video'),bar=r.querySelector('.rprog i');v.addEventListener('timeupdate',()=>{if(v.duration&&!r.classList.contains('seeking'))bar.style.width=(v.currentTime/v.duration*100)+'%'})});reelsExtra(box)}
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b)return;c._b=1;c.addEventListener('scroll',()=>{const i=Math.round(c.scrollLeft/c.clientWidth),a=c.closest('.post');if(!a)return;a.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',i===j));const n=a.querySelector('.cnt');if(n){n.textContent=(i+1)+'/'+c.children.length;n.classList.add('show');clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),1500)}},{passive:true})})}
 
 /* ---------- chat actions ---------- */
@@ -1036,7 +1036,7 @@ async function sendMedia(files,cid=cur.a,vo=0){for(const f of files.slice(0,10))
   try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{})},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
  const s=sheet('',`<div class="rxbar">${['❤️','😂','😮','😢','😡','👍'].map(e=>`<button data-rx="${e}" class="${m.re?.[ME()]===e?'on':''}">${e}</button>`).join('')}<button data-rxp class="rxp" aria-label="Diğer emojiler">${I.plus}</button></div><div class="menu">
-  <button data-mm="rp">${I.reply} Yanıtla</button>${['t','img','video','post','voice'].includes(m.k)&&!m.vo&&(m.x||m.url||m.p)?`<button data-mm="fw">${I.fwd} İlet</button>`:''}${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});
+  <button data-mm="rp">${I.reply} Yanıtla</button>${['t','img','video','post','voice'].includes(m.k)&&!m.vo&&(m.x||m.url||m.p)?`<button data-mm="fw">${I.fwd} İlet</button>`:''}${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});focusify(s,mid);
  s.addEventListener('click',e=>{if(e.target.closest('[data-rxp]')){close(s);return emojiPicker('Tepki ver',em=>S.api.react(cur.a,mid,em).catch(err))}const r=e.target.closest('[data-rx]');if(r){close(s);S.api.react(cur.a,mid,m.re?.[ME()]===r.dataset.rx?null:r.dataset.rx).catch(err);return}
   const k=e.target.closest('[data-mm]')?.dataset.mm;if(!k)return;close(s);
   if(k==='rp'){replyTo=m;$('#cbar').innerHTML=barHTML();$('#cin')?.focus()}
@@ -1522,7 +1522,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if
 /* reels: hold the right side for 2x speed (left/middle still pauses) */
 document.addEventListener('pointerdown',e=>{const r=e.target.closest('.reel');if(!r||e.target.closest('button,a,.rside,.rbot'))return;const rc=r.getBoundingClientRect();if(e.clientX<rc.left+rc.width*.68)return;
  const v=r.querySelector('video');if(!v)return;const t=setTimeout(()=>{rhold='fast';v.play().catch(()=>{});v.playbackRate=2;r.classList.add('fast');haptic()},280);
- const end=()=>{clearTimeout(t);document.removeEventListener('pointerup',end,true);document.removeEventListener('pointercancel',end,true);if(r.classList.contains('fast')){v.playbackRate=1;r.classList.remove('fast');S.fastEnd=Date.now()}};
+ const end=()=>{clearTimeout(t);document.removeEventListener('pointerup',end,true);document.removeEventListener('pointercancel',end,true);if(r.classList.contains('fast')){v.playbackRate=S.rrate||1;r.classList.remove('fast');S.fastEnd=Date.now()}};
  document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);e.stopImmediatePropagation()},true);
 
 /* vanish mode: messages disappear once seen and the chat is closed */
@@ -1822,6 +1822,44 @@ function softChat(){if(cur.v==='chat'&&typeof renderChat==='function')renderChat
  const end=()=>{if(!st)return;const s=st;st=null;if(s.lock!==1)return;const w=s.w;w.style.transition='transform .28s cubic-bezier(.32,.72,0,1)';w.style.transform='';setTimeout(()=>{w.style.transition='';w.classList.remove('swr');w.querySelector('.swri')?.remove()},300);
   if(s.dx>60){const [from,t]=(w.dataset.k||'').split(/_(?=\d+$)/),m=chatMsgs.find(x=>x.from===from&&String(x.t)===t);if(m&&m.k!=='sys'&&m.k!=='call'){replyTo=m;const b=$('#cbar');if(b)b.innerHTML=barHTML();$('#cin')?.focus()}}};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
+
+/* ---------- TikTok tarzı reels eklentileri ---------- */
+S.reelMode=S.reelMode||'fy';S.rrate=1;S.rauto=false;
+try{S.rauto=localStorage.getItem('kare-rauto')==='1'}catch(_){}
+const RATES=[1,1.5,2,.5];
+function reelsExtra(box){
+ box.querySelectorAll('.reel').forEach(r=>{const v=r.querySelector('video');if(!v||v._x)return;v._x=1;v.loop=!S.rauto;v.playbackRate=S.rrate;
+  v.addEventListener('play',()=>{if(r.classList.contains('fast'))return;v.playbackRate=S.rrate});
+  v.addEventListener('ended',()=>{if(!S.rauto)return;const nx=r.nextElementSibling;if(nx)box.scrollTo({top:nx.offsetTop,behavior:'smooth'});else{v.currentTime=0;v.play().catch(()=>{})}});
+  const sk=document.createElement('div');sk.className='rseek';sk.innerHTML='<span class="rtime"></span>';r.appendChild(sk);
+  const bar=r.querySelector('.rprog'),lab=sk.querySelector('.rtime'),fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+  let on=false,was=false;const at=x=>{const b=sk.getBoundingClientRect(),k=Math.min(1,Math.max(0,(x-b.left)/b.width));if(v.duration){v.currentTime=k*v.duration;bar.querySelector('i').style.width=k*100+'%';lab.textContent=`${fmt(k*v.duration)} / ${fmt(v.duration)}`}};
+  sk.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();on=true;was=!v.paused;v.pause();r.classList.add('seeking');try{sk.setPointerCapture(e.pointerId)}catch(_){}at(e.clientX);haptic()});
+  sk.addEventListener('pointermove',e=>{if(on)at(e.clientX)});
+  const up=e=>{if(!on)return;on=false;r.classList.remove('seeking');if(was)v.play().catch(()=>{})};sk.addEventListener('pointerup',up);sk.addEventListener('pointercancel',up);
+  sk.addEventListener('click',e=>e.stopPropagation())})}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-rmode],[data-rspeed],[data-rauto]');if(!t)return;e.stopPropagation();haptic();
+ if(t.dataset.rmode){if(S.reelMode===t.dataset.rmode)return;S.reelMode=t.dataset.rmode;return draw()}
+ if('rspeed' in t.dataset){S.rrate=RATES[(RATES.indexOf(S.rrate)+1)%RATES.length];document.querySelectorAll('.reel video').forEach(v=>v.playbackRate=S.rrate);document.querySelectorAll('[data-rspeed]').forEach(b=>b.textContent=S.rrate+'x');return toast(`Oynatma hızı ${S.rrate}x`)}
+ if('rauto' in t.dataset){S.rauto=!S.rauto;try{localStorage.setItem('kare-rauto',S.rauto?'1':'0')}catch(_){}document.querySelectorAll('.reel video').forEach(v=>v.loop=!S.rauto);document.querySelectorAll('[data-rauto]').forEach(b=>b.classList.toggle('on',S.rauto));return toast(S.rauto?'Otomatik kaydırma açık':'Otomatik kaydırma kapalı')}},true);
+function reelTop(){return `<div class="rtop"><div class="rtabs"><button data-rmode="fl" class="${S.reelMode==='fl'?'on':''}">Takip</button><button data-rmode="fy" class="${S.reelMode!=='fl'?'on':''}">Senin için</button></div><span class="sp"></span><button class="rchip" data-rspeed aria-label="Oynatma hızı">${S.rrate}x</button><button class="rchip ${S.rauto?'on':''}" data-rauto aria-label="Otomatik kaydır">${I.down?I.down.replace('class="i"','class="i" style="width:16px;height:16px"'):'↓'}</button><button class="ib" data-act="newreel" aria-label="Reels paylaş">${I.cam}</button></div>`}
+
+/* ---------- dokunulan yerde kalp patlaması ---------- */
+(()=>{let lt=0,lx=0,ly=0,le=null;
+ document.addEventListener('pointerup',e=>{const el=e.target.closest('.reel,.post .media');if(!el||e.target.closest('button,.rseek,a,input'))return;const n=Date.now();
+  if(n-lt<300&&le===el&&Math.hypot(e.clientX-lx,e.clientY-ly)<40){lt=0;burst(el,e.clientX,e.clientY)}else{lt=n;lx=e.clientX;ly=e.clientY;le=el}},true);
+ function burst(el,x,y){const b=el.getBoundingClientRect();el.querySelector('.pop')?.classList.add('hide');setTimeout(()=>el.querySelector('.pop')?.classList.remove('hide'),900);
+  for(let i=0;i<(el.classList.contains('reel')?3:1);i++){const h=document.createElement('div');h.className='hburst';const rot=(Math.random()*40-20).toFixed(0),s=i?.6+Math.random()*.3:1;
+   h.style.cssText=`left:${x}px;top:${y}px;--r:${rot}deg;--s:${s};--dx:${(Math.random()*80-40).toFixed(0)}px;animation-delay:${i*70}ms`;h.innerHTML=`<svg viewBox="0 0 24 24">${HP}</svg>`;document.body.appendChild(h);setTimeout(()=>h.remove(),1100)}}})();
+
+/* ---------- mesaja uzun basınca odak görünümü ---------- */
+function focusify(s,mid){const b=document.querySelector(`#main [data-mid="${CSS.escape(mid)}"]`),w=b?.closest('.msgw');if(!w)return;
+ const r=w.getBoundingClientRect(),me=w.classList.contains('me'),card=s.querySelector('.card'),body=s.querySelector('.cbody'),rx=body.querySelector('.rxbar'),mn=body.querySelector('.menu');if(!rx||!mn)return;
+ s.classList.add('mfocus');if(me)s.classList.add('mfme');const cl=w.cloneNode(true);cl.classList.add('mfclone');cl.style.width=r.width+'px';cl.style[me?'marginRight':'marginLeft']=(me?innerWidth-r.right:r.left)-10+'px';
+ body.insertBefore(cl,mn);rx.style[me?'marginRight':'marginLeft']='0';w.style.visibility='hidden';
+ const h0=rx.offsetHeight+8;let top=r.top-h0;card.style.top=top+'px';
+ requestAnimationFrame(()=>{const H=card.offsetHeight,maxT=innerHeight-H-16-(window.visualViewport?innerHeight-visualViewport.height:0);if(top>maxT)top=maxT;if(top<40)top=40;card.style.top=top+'px'});
+ const prev=s.onclose;s.onclose=()=>{setTimeout(()=>w.style.visibility='',200);prev&&prev()}}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false;
