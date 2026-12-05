@@ -1,0 +1,41 @@
+name: KARE build and syntax check
+
+on:
+  push:
+    branches:
+      - gpt-messaging-reliability
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: gpt-messaging-reliability
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build generated application files
+        run: python3 kaynak/build.py .
+      - name: Check JavaScript syntax
+        run: node --check app.js
+      - name: Commit generated files on this branch only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.js app.css index.html sw.js
+          if ! git diff --cached --quiet; then
+            git commit -m "Build KARE generated assets"
+            git push origin HEAD:gpt-messaging-reliability
+          fi
