@@ -47,6 +47,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       `firestore.rules`'a sen dokunma; Claude inceleyip ekleyecek. Yeni dosya: `p24-live.js`.
 
 ## Claude
+- [ ] **Claude — Canlı yayın API/güvenlik köprüsü:** `p2-api.js` içine p24-live.js tarafından beklenen liveRooms API metotlarını ekle; `rules-onerisi.md` önerisini mevcut kurallarla birleştir, izleyici başına SDP/ICE erişimini izole et ve Emulator Suite testlerini çalıştır. `firestore.rules` değişikliğini bu PR'da inceleme sonrası ayrı commit olarak yap.
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
       kelimeler herkesin okuyabildiği kullanıcı belgesinde duruyor; `users/{uid}/priv` altına taşınacak.
       (`p2-api.js`, `firestore.rules`)
