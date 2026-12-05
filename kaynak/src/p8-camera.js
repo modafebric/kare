@@ -144,7 +144,7 @@ async function openCamera(mode,opts={}){
  const pickMime=()=>['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>window.MediaRecorder?.isTypeSupported?.(x))||'';
  const canRec=()=>!!(window.MediaRecorder&&cv.captureStream);
  const getMic=async()=>{if(C.astream||C.noMic)return;try{C.astream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){C.noMic=true;toast('Mikrofon izni yok, video sessiz kaydedilecek')}};
- const recStart=async()=>{if(C.rec||C.busy)return;if(!canRec()){toast('Bu cihaz kamerayla video kaydını desteklemiyor, galeriden seçebilirsin');return}C.busy=true;await getMic();C.busy=false;if(C.dead){C.astream?.getTracks().forEach(t=>t.stop());C.astream=null;return}if(C.rec)return;if(C.wantStop){C.wantStop=false;return}
+ const recStart=async()=>{if(C.rec||C.busy)return;if(C.arLoading)return toast('Yüz filtresi hazırlanıyor…');if(!canRec()){toast('Bu cihaz kamerayla video kaydını desteklemiyor, galeriden seçebilirsin');return}C.busy=true;await getMic();C.busy=false;if(C.dead){C.astream?.getTracks().forEach(t=>t.stop());C.astream=null;return}if(C.rec)return;if(C.wantStop){C.wantStop=false;return}
   let recCanvas=null;const vs=C.arFx?(recCanvas=document.createElement('canvas'),recCanvas.width=cv.width,recCanvas.height=cv.height,recCanvas.captureStream(30)):cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...(C.astream?C.astream.getAudioTracks():[])]),mt=pickMime();let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:5e6}:{})}catch(e){try{r=new MediaRecorder(ms)}catch(e2){return toast('Video kaydı başlatılamadı')}}
   const chunks=[];r.ondataavailable=e=>e.data.size&&chunks.push(e.data);C.rec={r,chunks,t0:performance.now(),mt:r.mimeType||mt,recCanvas};r.start(250);if(recCanvas){const rx=recCanvas.getContext('2d');const composite=()=>{if(!C.rec)return;rx.clearRect(0,0,recCanvas.width,recCanvas.height);rx.drawImage(cv,0,0,recCanvas.width,recCanvas.height);rx.drawImage(arCanvas,0,0,recCanvas.width,recCanvas.height);rx.drawImage(lay,0,0,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite)};composite()}if(C.flash)torch(true);
   if(C.mode==='reel'&&C.mu){C.mua=new Audio(C.mu.remote||URL.createObjectURL(C.mu.file));try{C.mua.currentTime=C.mu.start||0}catch(e){};C.mua.play().catch(()=>{})}
@@ -161,7 +161,7 @@ async function openCamera(mode,opts={}){
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};
  const countdown=n=>new Promise(res=>{const el=$c('#ccount');w.classList.add('cnt');C.cd={cancel:()=>{clearTimeout(C.cd?.t);C.cd=null;el.textContent='';w.classList.remove('cnt');res(false)}};const step=()=>{if(C.dead||!C.cd)return;if(n===0){C.cd=null;el.textContent='';w.classList.remove('cnt');return res(true)}el.innerHTML=`<span>${n}</span>`;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');haptic();n--;C.cd.t=setTimeout(step,1000)};step()});
  const shoot=async()=>{try{await shoot0()}catch(e){console.warn(e);busy(false);toast('Çekim yapılamadı, tekrar dene')}};
- const shoot0=async()=>{if(C.cd)return C.cd.cancel();if(C.busy)return;if(C.rec)return recStop();if(vid.readyState<2)return toast('Kamera hazırlanıyor…');
+ const shoot0=async()=>{if(C.cd)return C.cd.cancel();if(C.busy)return;if(C.arLoading)return toast('Yüz filtresi hazırlanıyor…');if(C.rec)return recStop();if(vid.readyState<2)return toast('Kamera hazırlanıyor…');
   if(C.timer){const ok=await countdown(C.timer);if(!ok||C.dead)return}
   if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
 
@@ -184,7 +184,7 @@ async function openCamera(mode,opts={}){
   if(m&&m!==C.mode)return setMode(m);
   if(fx){fxBox.scrollTo({left:+fx.dataset.fx*ITEM,behavior:'smooth'});return}
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
-  if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;if(key)toast('Yüz takibi hazırlanıyor…');await AR.set(key);side()});
+  if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');side();try{await AR.set(key)}finally{C.arLoading=false;side()}});
    if(t==='create'){const cols=CREATE_BG[Math.floor(Math.random()*CREATE_BG.length)];shut();return addStory({bg:`linear-gradient(160deg,${cols.join(',')})`,cols,text:true,back:()=>openCamera('story')})}
   if(t==='boom'){C.tool=C.tool==='boom'?'':'boom';C.lay=null;C.hands=false;drawLay();return side()}
   if(t==='layout'){if(C.tool==='layout'){C.tool='';C.lay=null}else{C.tool='layout';C.lay={g:'4',cells:[]};C.hands=false}drawLay();return side()}
