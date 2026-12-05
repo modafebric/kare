@@ -13,6 +13,7 @@ function mcLoadClip(f){return new Promise(async(resolve,reject)=>{const url=URL.
  }else{const im=new Image();im.onload=()=>{c.asset=im;resolve(c)};im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Fotoğraf açılamadı: '+f.name))};im.src=url}
  })}
 function mcTotal(clips){return clips.reduce((n,c)=>n+Math.max(0,c.e-c.s),0)}
+function mcSeek(video,time,timeout=1500){return new Promise(resolve=>{if(Math.abs((video.currentTime||0)-time)<.04)return resolve();let timer;const done=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);resolve()};video.addEventListener('seeked',done,{once:true});timer=setTimeout(done,timeout);try{video.currentTime=time}catch(_){done()}})}
 function mcFit(ctx,src,W,H){const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height;if(!sw||!sh)return;const k=Math.max(W/sw,H/sh),w=sw*k,h=sh*k;ctx.drawImage(src,(W-w)/2,(H-h)/2,w,h)}
 function mcMime(){const a=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];return a.find(x=>window.MediaRecorder?.isTypeSupported?.(x))||''}
 function mcDrawText(ctx,text,W,H){const lines=String(text||'').trim().split('\n').slice(0,3);if(!lines.length||!lines[0])return;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 42px -apple-system,BlinkMacSystemFont,Arial';const lineH=52,y=H*.78-(lines.length-1)*lineH/2;lines.forEach((line,i)=>{const t=line.slice(0,70);ctx.lineWidth=7;ctx.strokeStyle='rgba(0,0,0,.68)';ctx.strokeText(t,W/2,y+i*lineH, W-60);ctx.fillStyle='#fff';ctx.fillText(t,W/2,y+i*lineH,W-60)});ctx.restore()}
@@ -27,8 +28,8 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
  const waitFrame=()=>new Promise(resolve=>{raf=requestAnimationFrame(resolve)});
  try{rec.start(500);
   for(let i=0;i<clips.length;i++){
-   if(isCancelled())break;const c=clips[i],duration=c.e-c.s,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();try{next.asset.currentTime=next.s}catch(_){}await new Promise(resolve=>{let settled=false;const fin=()=>{if(settled)return;settled=true;next.asset.removeEventListener('seeked',fin);resolve()};next.asset.addEventListener('seeked',fin,{once:true});setTimeout(fin,1200)})}
-   if(c.isV){const v=asset;v.pause();try{v.currentTime=c.s}catch(_){}await new Promise(resolve=>{let settled=false;const fin=()=>{if(settled)return;settled=true;v.removeEventListener('seeked',fin);resolve()};v.addEventListener('seeked',fin,{once:true});setTimeout(fin,1800)});
+   if(isCancelled())break;const c=clips[i],duration=c.e-c.s,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
+   if(c.isV){const v=asset;v.pause();await mcSeek(v,c.s,1800);
     if(isCancelled())break;await v.play().catch(()=>{});
     const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
      const t=Math.max(0,Math.min(duration,v.currentTime-c.s));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
