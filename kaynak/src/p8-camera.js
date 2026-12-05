@@ -83,7 +83,7 @@ async function openCamera(mode,opts={}){
  const vw=()=>vid.videoWidth,vh=()=>vid.videoHeight;
  const render=()=>{if(vid.readyState<2)return;const o={e:C.fx,t:(performance.now()-C.t0)/1000,z:C.z,m:C.face==='user'};
   if(G)G.draw(vid,vw(),vh(),o);else{const W=cv.width,H=cv.height,va=vw()/vh(),ca=W/H;let sw,sh;if(va>ca){sh=vh();sw=sh*ca}else{sw=vw();sh=sw/ca}sw/=C.z;sh/=C.z;g2.save();if(o.m){g2.translate(W,0);g2.scale(-1,1)}g2.drawImage(vid,(vw()-sw)/2,(vh()-sh)/2,sw,sh,0,0,W,H);g2.restore()}
-  if(C.arFx)AR.draw(cv,C.face==='user');else arCanvas.getContext('2d').clearRect(0,0,arCanvas.width,arCanvas.height)};
+  if(C.arFx)AR.draw(cv,C.face==='user',C.z);else arCanvas.getContext('2d').clearRect(0,0,arCanvas.width,arCanvas.height)};
  const loop=()=>{if(C.dead)return;render();C.raf=requestAnimationFrame(loop)};
  const snap=(W,H)=>{const ow=cv.width,oh=cv.height;cv.width=W;cv.height=H;if(g2)g2=cv.getContext('2d');render();const o=document.createElement('canvas');o.width=W;o.height=H;const ox=o.getContext('2d');ox.drawImage(cv,0,0);if(C.arFx)ox.drawImage(arCanvas,0,0,W,H);ox.drawImage(lay,0,0,W,H);cv.width=ow;cv.height=oh;if(g2)g2=cv.getContext('2d');render();return o};
  const toBlob=(c,t='image/jpeg',q=.92)=>new Promise(r=>{try{c.toBlob(b=>{if(b&&b.size>1000)return r(b);fetch(c.toDataURL(t,q)).then(x=>x.blob()).then(r,()=>r(null))},t,q)}catch(e){r(null)}});
