@@ -30,14 +30,14 @@ let rec=null,recT=null,recBusy=false;
 async function startRec(hold){if(rec||recBusy)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
  let st=null;const cid=cur.a;recBusy=true;S.recLock=0;
  try{st=await navigator.mediaDevices.getUserMedia({audio:true});recBusy=false;if(S.recLock===2||cur.v!=='chat'||cur.a!==cid||!$('#cbar')){S.recLock=0;st.getTracks().forEach(t=>t.stop());return}const mt=MediaRecorder.isTypeSupported?.('audio/mp4')?'audio/mp4':MediaRecorder.isTypeSupported?.('audio/webm')?'audio/webm':'';const mr=new MediaRecorder(st,mt?{mimeType:mt}:undefined),ch=[];
-  mr.ondataavailable=e=>e.data.size&&ch.push(e.data);rec={mr,st,ch,t0:Date.now(),mt:mr.mimeType||mt||'audio/mp4',cid};mr.start();$('#cbar').innerHTML=barHTML();if(S.recLock===1){S.recLock=0;recLockUI()}
+  mr.ondataavailable=e=>e.data.size&&ch.push(e.data);rec={mr,st,ch,t0:Date.now(),mt:mr.mimeType||mt||'audio/mp4',cid};mr.onerror=()=>{st.getTracks().forEach(t=>t.stop());if(rec?.mr===mr)rec=null;clearInterval(recT);toast('Ses kaydı sırasında hata oluştu')};mr.start();$('#cbar').innerHTML=barHTML();if(S.recLock===1){S.recLock=0;recLockUI()}
   recT=setInterval(()=>{const el=$('#rect');if(el&&rec)el.textContent=fmtT((Date.now()-rec.t0)/1000);if(rec&&Date.now()-rec.t0>180000)stopRec(true)},250)}catch(e){recBusy=false;st&&st.getTracks().forEach(t=>t.stop());toast('Mikrofon izni gerekiyor')}}
 /* mic was tapped (not held): keep recording until Gönder / trash */
 function recLockUI(){if(!rec)return;rec.locked=true;const h=$('#recslide .slh');if(h)h.textContent='Kaydediliyor · bitince Gönder’e dokun'}
 function stopRec(send){if(!rec)return;const r=rec;rec=null;clearInterval(recT);const cid=r.cid||cur.a;
  r.mr.onstop=async()=>{r.st.getTracks().forEach(t=>t.stop());if(!send)return;const dur=(Date.now()-r.t0)/1000;if(dur<1)return toast('Çok kısa');
   const blob=new Blob(r.ch,{type:r.mt});if(blob.size<500)return toast('Ses kaydedilemedi, mikrofon iznini kontrol et');const f=new File([blob],'ses.'+(r.mt.includes('webm')?'webm':'m4a'),{type:r.mt.split(';')[0]});sendVoice(f,Math.round(dur),cid)};
- r.mr.stop();const b=$('#cbar');if(b)b.innerHTML=barHTML()}
+ try{r.mr.stop()}catch(e){r.st.getTracks().forEach(t=>t.stop());toast('Ses kaydı durdurulamadı')}const b=$('#cbar');if(b)b.innerHTML=barHTML()}
 function playVoice(url){if(vAu.dataset.src===url&&!vAu.paused){vAu.pause();return renderChat()}vAu.src=url;vAu.dataset.src=url;vAu.play().catch(()=>toast('Ses çalınamadı'));vAu.onended=vAu.onpause=()=>renderChat();renderChat()}
 async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
   const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{})});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.02;ob.pending=1;ob.failed=0;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
