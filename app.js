@@ -232,7 +232,7 @@ async function firebaseApi(slot=0){
  const list=s=>s.docs.map(d=>({id:d.id,...d.data()})),uid=()=>auth.currentUser.uid;
  const pollPosts=(field,n,cb,er)=>{let items=[],dead=false,top=0,full=0;const P={};
   const fullLoad=async()=>{try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',0),ob(field,'desc'),lim(n))));if(dead)return;items=l;top=l[0]?.[field]||top;full=Date.now();cb(items)}catch(e){er?er(e):console.warn(e)}};
-  const inc=async()=>{if(dead||document.visibilityState!=='visible')return;if(Date.now()-full>300000)return fullLoad();try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',top),ob(field,'desc'),lim(20))));if(!l.length||dead)return;const ids=new Set(l.map(x=>x.id));items=[...l,...items.filter(x=>!ids.has(x.id))].slice(0,n+40);top=l[0][field];cb(items)}catch(e){console.warn('KARE feed poll:',e)}};
+  const inc=async()=>{if(dead||document.visibilityState!=='visible')return;if(Date.now()-full>900000)return fullLoad();try{const l=list(await getDocs(q(col(db,'posts'),w(field,'>',top),ob(field,'desc'),lim(20))));if(!l.length||dead)return;const ids=new Set(l.map(x=>x.id));items=[...l,...items.filter(x=>!ids.has(x.id))].slice(0,n+40);top=l[0][field];cb(items)}catch(e){console.warn('KARE feed poll:',e)}};
   P.full=fullLoad;P.inc=inc;P.patch=(id,d)=>{const i=items.findIndex(x=>x.id===id);if(i<0&&!d)return;if(!d){items.splice(i,1)}else if(i>=0){items[i]={id,...d}}else return;cb(items.slice())};
   POLLS.add(P);fullLoad();const T=setInterval(inc,60000),vis=()=>{if(document.visibilityState==='visible')inc()};document.addEventListener('visibilitychange',vis);
   return()=>{dead=true;clearInterval(T);document.removeEventListener('visibilitychange',vis);POLLS.delete(P)}};
