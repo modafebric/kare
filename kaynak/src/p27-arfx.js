@@ -44,10 +44,9 @@ function arFxCreate(video,canvas){
    ctx.strokeStyle='#d9f4ff';ctx.lineWidth=Math.max(2,dist*.025);ctx.beginPath();ctx.moveTo(a.x+Math.cos(angle)*lensW*.48,a.y+Math.sin(angle)*lensW*.48);ctx.lineTo(b.x-Math.cos(angle)*lensW*.48,b.y-Math.sin(angle)*lensW*.48);ctx.stroke();
    ctx.beginPath();ctx.moveTo(a.x-lensW*.45*Math.cos(angle),a.y-lensW*.45*Math.sin(angle));ctx.lineTo(eyeL.x-dist*.48*Math.cos(angle),eyeL.y-dist*.48*Math.sin(angle));ctx.moveTo(b.x+lensW*.45*Math.cos(angle),b.y+lensW*.45*Math.sin(angle));ctx.lineTo(eyeR.x+dist*.48*Math.cos(angle),eyeR.y+dist*.48*Math.sin(angle));ctx.stroke()
   }else if(selected==='dog'){
-   const size=Math.max(28,dist*.31);ctx.font=`${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.save();ctx.translate(top.x-dist*.48,top.y-dist*.18);ctx.rotate(-.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
-   ctx.save();ctx.translate(top.x+dist*.48,top.y-dist*.18);ctx.rotate(.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
-   ctx.font=`${Math.round(size*.52)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.fillText('🐽',nose.x,nose.y+size*.24)
+   const size=Math.max(28,dist*.31),ear=(x,y,r)=>{ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.fillStyle='#8a5638';ctx.strokeStyle='#f6d6b5';ctx.lineWidth=Math.max(1.5,dist*.018);ctx.beginPath();ctx.ellipse(0,0,size*.23,size*.48,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#e8a4a0';ctx.beginPath();ctx.ellipse(0,size*.05,size*.11,size*.32,0,0,Math.PI*2);ctx.fill();ctx.restore()};
+   ear(top.x-dist*.55,top.y+size*.05,angle-.42);ear(top.x+dist*.55,top.y+size*.05,angle+.42);
+   ctx.fillStyle='#30232a';ctx.beginPath();ctx.ellipse(nose.x,nose.y+size*.12,size*.17,size*.12,angle,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(nose.x-size*.045,nose.y+size*.08,size*.025,0,Math.PI*2);ctx.fill()
   }else if(selected==='hearts'){
    const size=Math.max(26,dist*.28);ctx.font=`${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💖',a.x,a.y);ctx.fillText('💖',b.x,b.y)
   }else if(selected==='beauty'){
