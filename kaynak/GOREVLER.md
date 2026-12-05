@@ -15,6 +15,20 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
 - [ ] **"Yeni gönderiler" düğmesi:** "Senin için" akışı puana göre sıralandığı için düğmeye basınca
       yeni gönderi en üstte görünmeyebiliyor. Düğmeye basınca yeni gönderiler en üste alınsın.
       (`p3-views.js` akış kısmı)
+- [ ] **ZOR — Reels videosu kırpma:** reels/video düzenleyicisine (`p4-create.js`) Instagram'daki gibi
+      kırpma çubuğu ekle: videonun karelerinden küçük resim şeridi, başlangıç/bitiş tutamaçları, önizleme
+      seçilen aralıkta dönsün. Videoyu telefonda yeniden kodlama; Cloudinary adres dönüşümü kullan
+      (`so_<başlangıç>,eo_<bitiş>` — ör. `/video/upload/so_2.5,eo_9/...`). Gönderiye `trim:{s,e}` alanı ekle,
+      oynatırken bu dönüşümlü adresi kullan. En fazla 90 sn.
+- [ ] **ZOR — Çevrimdışı mod:** internet yokken uygulama boş ekran göstermesin. Son yüklenen akış,
+      sohbet listesi ve açılan sohbetlerin son 50 mesajı IndexedDB'de saklansın (zaten `DB` yardımcısı var,
+      `p12-more.js`), açılışta önce bunlar gösterilsin, bağlantı gelince canlı veriyle değişsin.
+      Üstte ince "Çevrimdışısın" şeridi çıksın. Çevrimdışıyken gönderilen mesajlar mevcut giden kutusu
+      (`p11-dm.js` outbox) ile bağlantı gelince gitsin.
+- [ ] **ZOR — Tüm sohbetlerde arama:** Mesajlar ekranının üstündeki arama kutusu sadece kişi adı değil,
+      tüm sohbetlerdeki mesaj metinlerinde de arasın (Türkçe karakter duyarsız, `fold()` fonksiyonu var).
+      Sonuca dokununca ilgili sohbet açılıp mesaja kaydırılsın ve mesaj kısa süre vurgulansın
+      (sohbet içi arama zaten var: `p18-more.js` `chatSearch`).
 
 ## Claude
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
