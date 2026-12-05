@@ -545,7 +545,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1063,9 +1063,16 @@ function carSync(c,show){const i=Math.round(c.scrollLeft/c.clientWidth),a=c.clos
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b){if(c.scrollLeft>0)carSync(c);return}c._b=1;c.addEventListener('scroll',()=>carSync(c,1),{passive:true})})}
 
 /* ---------- chat actions ---------- */
-async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg.k!=='sys')msg.vm=1;if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other)))return toast('Bu kişiyle mesajlaşamazsın');msg.t=Date.now();
+async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg.k!=='sys')msg.vm=1;if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other)))return toast('Bu kişiyle mesajlaşamazsın');
+ /* tekrar denemede (ob0) ilk zaman damgası korunur; yeni mesajlar ve iletilenler her zaman şimdiki zamanı alır */
+ msg.t=ob0&&ob0.t>0?ob0.t:Date.now();
+ if(ob0){ob0.t=msg.t;ob0.pending=1;ob0.failed=0}
  if(replyTo&&cur.v==='chat'&&cur.a===cid){msg.rp={id:replyTo.id,x:rpText(replyTo).slice(0,80),from:replyTo.from};replyTo=null;paintReply()}
- const ob=ob0||outboxAdd(cid,msg);if(ob0){ob0.t=msg.t;ob0.pending=1}try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
+ const ob=ob0||outboxAdd(cid,msg);
+ /* If a previous attempt reached Firestore but its acknowledgement was lost, don't send the same visible message twice. */
+ const already=!!ob0&&chatMsgs.some(m=>m.from===ME()&&m.t===msg.t&&m.k===msg.k&&(msg.k==='t'||msg.k==='sys'?m.x===msg.x:m.url===msg.url));
+ if(already){outboxDone(ob);return}
+ try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
 const sendDM=(u,msg)=>sendTo(cidOf(u),msg);
 let rec=null,recT=null,recBusy=false;
 async function startRec(hold){if(rec||recBusy)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
@@ -1080,9 +1087,9 @@ function stopRec(send){if(!rec)return;const r=rec;rec=null;clearInterval(recT);c
   const blob=new Blob(r.ch,{type:r.mt});if(blob.size<500)return toast('Ses kaydedilemedi, mikrofon iznini kontrol et');const f=new File([blob],'ses.'+(r.mt.includes('webm')?'webm':'m4a'),{type:r.mt.split(';')[0]});sendVoice(f,Math.round(dur),cid)};
  r.mr.stop();const b=$('#cbar');if(b)b.innerHTML=barHTML()}
 function playVoice(url){if(vAu.dataset.src===url&&!vAu.paused){vAu.pause();return renderChat()}vAu.src=url;vAu.dataset.src=url;vAu.play().catch(()=>toast('Ses çalınamadı'));vAu.onended=vAu.onpause=()=>renderChat();renderChat()}
-async function sendMedia(files,cid=cur.a,vo=0){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
-  const ob=outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{})});ob.local=1;ob.file=f;ob.prog=.02;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
-  try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{})},ob)}catch(e){outboxFail(ob,e)}}}
+async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
+  const ob=retry||outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{})});ob.url=loc;ob.local=1;ob.file=f;ob.prog=.02;ob.pending=1;ob.failed=0;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
+  try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{}),...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
  const s=sheet('',`<div class="rxbar">${['❤️','😂','😮','😢','😡','👍'].map(e=>`<button data-rx="${e}" class="${m.re?.[ME()]===e?'on':''}">${e}</button>`).join('')}<button data-rxp class="rxp" aria-label="Diğer emojiler">${I.plus}</button></div><div class="menu">
   <button data-mm="rp">${I.reply} Yanıtla</button>${['t','img','video','post','voice'].includes(m.k)&&!m.vo&&(m.x||m.url||m.p)?`<button data-mm="fw">${I.fwd} İlet</button>`:''}${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});focusify(s,mid);
@@ -1195,8 +1202,8 @@ function postMenu(p){const own=p.u===ME();
  if(own)return menuSheet([{t:p.top?'Profilden sabitlemeyi kaldır':'Profiline sabitle',ic:I.pin,f:()=>pinTop(p)},{t:'Düzenle',ic:I.edit,f:()=>editPost(p)},{t:p.arc?'Profilde göster':'Arşivle',ic:I.arch,f:()=>archivePost(p,!p.arc)},{t:p.hl?'Beğeni sayısını göster':'Beğeni sayısını gizle',ic:I.heart,f:()=>flagPost(p,'hl')},{t:p.nc?'Yorumları aç':'Yorumları kapat',ic:I.cm,f:()=>flagPost(p,'nc')},{t:'Hikâyene ekle',ic:I.plus,f:()=>shareToStory(p)},{t:'Bağlantıyı kopyala',ic:I.link,f:()=>copyLink('#p-'+p.id)},{t:'Sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Gönderi silinsin mi?','Bu işlem geri alınamaz. İstersen sadece arşivleyebilirsin.','Sil',async()=>{try{await S.api.deletePost(p.id);if(cur.v==='post')back();toast('Gönderi silindi')}catch(er){err(er)}})}]);
  menuSheet([{t:S.saved[p.id]?'Kayıtlardan çıkar':'Kaydet',ic:I.save,f:()=>toggleSave(p)},S.saved[p.id]?{t:'Koleksiyona kaydet',ic:I.grid,f:()=>colSheet(p.id)}:null,!U(p.u).priv?{t:reposted(p.id)?'Yeniden paylaşımı kaldır':'Yeniden paylaş',ic:I.repost,f:()=>toggleRepost(p)}:null,{t:'Bağlantıyı kopyala',ic:I.link,f:()=>copyLink('#p-'+p.id)},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(p.u)},isFol(p.u)||pending(p.u)?{t:'Takibi bırak',ic:I.x,f:()=>toggleFollow(p.u)}:{t:'Takip et',ic:I.users,f:()=>toggleFollow(p.u)},{t:muted(p.u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(p.u)},{t:'İlgilenmiyorum',ic:I.eyeoff,f:()=>{S.hide=S.hide||new Set();S.hide.add(p.id);S.posts=S.posts.filter(x=>x.id!==p.id);S.older=S.older.filter(x=>x.id!==p.id);draw(true);toast('Bu gönderi gizlendi')}},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('post',p.id)}])}
 
-async function sendVoice(f,dur,cid=cur.a){const loc=URL.createObjectURL(f);const ob=outboxAdd(cid,{k:'voice',url:loc,dur,x:'',t:Date.now()});ob.local=1;ob.file=f;ob.prog=.05;
- try{const u=await upload(f,p=>{ob.prog=p;});let url=u.url;if(url.includes('/upload/'))url=url.replace(/\.[a-z0-9]+$/i,'.mp3');await sendTo(cid,{k:'voice',url,dur,x:''},ob)}catch(e){outboxFail(ob,e)}}
+async function sendVoice(f,dur,cid=cur.a,retry=null){const loc=URL.createObjectURL(f);const ob=retry||outboxAdd(cid,{k:'voice',url:loc,dur,x:'',t:Date.now()});ob.url=loc;ob.local=1;ob.file=f;ob.prog=.05;ob.pending=1;ob.failed=0;
+ try{const u=await upload(f,p=>{ob.prog=p;});let url=u.url;if(url.includes('/upload/'))url=url.replace(/\.[a-z0-9]+$/i,'.mp3');await sendTo(cid,{k:'voice',url,dur,x:'',...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}
 
 /* ---------- camera (Instagram-style, live WebGL effects) ---------- */
 const FX=['Normal','Paris','Los Angeles','Oslo','Siyah Beyaz','Vintage','Glitch','VHS','Rüya','Neon','Çizgi Roman','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü','Duotone','Işık Sızıntısı'];
@@ -1547,7 +1554,7 @@ function pendingFor(cid){return S.outbox.filter(p=>p.cid===cid&&!chatMsgs.some(m
 function outboxAdd(cid,msg){const o={...msg,id:'tmp'+msg.t+Math.random().toString(36).slice(2,6),cid,from:ME(),pending:1};S.outbox.push(o);if(cur.v==='chat'&&cur.a===cid){renderChat();scrollTo(0,document.body.scrollHeight)}return o}
 function outboxFail(o,e){o.pending=0;o.failed=1;o.prog=0;if(cur.v==='chat'&&cur.a===o.cid)renderChat();const c=String(e?.code||e?.message||'');toast(c.includes('permission')?'Mesaj gönderilemedi: bu kişiye mesaj gönderme iznin yok':c.includes('unavailable')||c.includes('network')?'Mesaj gönderilemedi: internet bağlantını kontrol et':'Mesaj gönderilemedi, tekrar denemek için mesaja dokun')}
 function outboxDone(o){o.pending=0;setTimeout(()=>{S.outbox=S.outbox.filter(x=>x!==o)},15000)}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o)return;S.outbox=S.outbox.filter(x=>x!==o);const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(file&&o.k==='voice')return sendVoice(file,o.dur,cid);if(file)return sendMedia([file],cid,o.vo||0);sendTo(cid,msg)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');if(!r)return;const o=S.outbox.find(x=>x.id===r.dataset.retry);if(!o||o.pending)return;/* kayıt giden kutusunda kalır: tekrar denerken balon kaybolmaz */o.failed=0;o.pending=1;const {id,cid,from,pending,failed,local,file,prog,...msg}=o;haptic();if(cur.v==='chat'&&cur.a===cid)renderChat();if(file&&o.k==='voice')return sendVoice(file,o.dur,cid,o);if(file)return sendMedia([file],cid,o.vo||0,o);sendTo(cid,msg,o)});
 
 /* in-app message banner (like iOS notifications while the app is open) */
 function msgBanner(l){const first=!S.chatInit;S.chatInit=1;const prev=S.chatLast||{},nx={};
