@@ -1,0 +1,24 @@
+name: GPT ile konus
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  issues: write
+  models: read
+concurrency:
+  group: gpt-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  reply:
+    if: contains(github.event.comment.body, '@gpt') && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GPT'ye sor ve cevabı yaz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          MODEL: openai/gpt-4.1
+        run: python3 .github/scripts/gpt_reply.py
