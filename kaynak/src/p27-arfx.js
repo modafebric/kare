@@ -25,17 +25,18 @@ function arFxCreate(video,canvas){
   loading=arFxLoad().then(x=>{if(dead)return null;landmarker=x;return x}).finally(()=>{loading=null});
   return loading
  };
- const map=(p,W,H,mirror)=>{
-  const vw=video.videoWidth||1,vh=video.videoHeight||1,va=vw/vh,ca=W/H;let scale,cx=0,cy=0;
-  if(va>ca){scale=H/vh;cx=(vw-W/scale)/2}else{scale=W/vw;cy=(vh-H/scale)/2}
-  let x=(p.x*vw-cx)*scale,y=(p.y*vh-cy)*scale;if(mirror)x=W-x;return{x,y}
+ const map=(p,W,H,mirror,zoom=1)=>{
+  const vw=video.videoWidth||1,vh=video.videoHeight||1,va=vw/vh,ca=W/H;let cw,ch;
+  if(va>ca){ch=vh;cw=vh*ca}else{cw=vw;ch=vw/ca}
+  const z=Math.max(1,Math.min(4,Number(zoom)||1));cw/=z;ch/=z;
+  let x=(p.x*vw-(vw-cw)/2)*(W/cw),y=(p.y*vh-(vh-ch)/2)*(H/ch);if(mirror)x=W-x;return{x,y}
  };
- const draw=(base,mirror)=>{
+ const draw=(base,mirror,zoom=1)=>{
   const {w:W,h:H}=clear();if(!selected||!landmarker||video.readyState<2||!video.videoWidth)return;
   const now=performance.now();
   if(now-lastDetect>=33&&now>lastDetect&&video.currentTime!==lastVideoTime){lastDetect=now;lastVideoTime=video.currentTime;try{const res=landmarker.detectForVideo(video,now),raw=res.faceLandmarks?.[0]||null;if(!raw){points=null;smoothed=null}else{if(!smoothed||smoothed.length!==raw.length)smoothed=raw.map(q=>({x:q.x,y:q.y,z:q.z||0}));else raw.forEach((q,i)=>{const v=smoothed[i];v.x=v.x*.62+q.x*.38;v.y=v.y*.62+q.y*.38;v.z=(v.z||0)*.62+(q.z||0)*.38});points=smoothed}}catch(e){console.warn('KARE face tracking:',e);points=null;smoothed=null}}
   if(!points)return;
-  const p=i=>map(points[i],W,H,mirror),outerL=p(33),outerR=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),innerL=p(133),innerR=p(362),a={x:(outerL.x+innerL.x)/2,y:(outerL.y+innerL.y)/2},b={x:(outerR.x+innerR.x)/2,y:(outerR.y+innerR.y)/2},eyeL=innerL,eyeR=innerR;
+  const p=i=>map(points[i],W,H,mirror,zoom),outerL=p(33),outerR=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),innerL=p(133),innerR=p(362),a={x:(outerL.x+innerL.x)/2,y:(outerL.y+innerL.y)/2},b={x:(outerR.x+innerR.x)/2,y:(outerR.y+innerR.y)/2},eyeL=innerL,eyeR=innerR;
   const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   if(selected==='glasses'){
