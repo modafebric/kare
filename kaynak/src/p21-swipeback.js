@@ -43,9 +43,9 @@
    g.main.classList.add('kare-swipe-drag');
    document.body.classList.add('kare-swiping');
   }
-  if(dx<0){g=null;return}
+  if(dx<0){const q=g;g=null;clearDrag(q.main,true);return}
   e.preventDefault();
-  g.dx=dx;
+  g.prevDX=g.dx;g.lastT=performance.now();g.dx=dx;
   g.main.style.transition='none';
   g.main.style.transform='translate3d('+dx+'px,0,0)';
   g.main.style.boxShadow='-'+Math.min(22,8+dx*.035)+'px 0 34px rgba(0,0,0,.2)';
@@ -56,7 +56,7 @@
   const q=g;g=null;
   if(!q.active)return;
   const width=q.main.getBoundingClientRect().width||innerWidth;
-  const velocity=(e.clientX-q.lastX)/Math.max(1,performance.now()-q.lastT);
+  const velocity=(q.dx-(q.prevDX||0))/Math.max(1,performance.now()-q.lastT);
   const commit=!cancelled&&(q.dx>Math.max(MIN,width*.28)||(q.dx>42&&velocity>.45));
   if(commit){
    q.main.classList.remove('kare-swipe-drag');
