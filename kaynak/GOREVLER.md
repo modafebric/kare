@@ -12,7 +12,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       kenarından sağa kaydırınca `back()` çalışsın, Instagram'daki gibi parmağı takip eden bir
       animasyonla. Ana sayfadaki kenardan kaydırınca kamerayı açma davranışı bozulmasın.
       (yeni dosya önerisi: `p21-swipeback.js`; `build.py` içindeki `names` listesine p7'den önce ekle)
-- [ ] **"Yeni gönderiler" düğmesi:** "Senin için" akışı puana göre sıralandığı için düğmeye basınca
+- [x] Claude + Gemini — **"Yeni gönderiler" düğmesi:** "Senin için" akışı puana göre sıralandığı için düğmeye basınca
       yeni gönderi en üstte görünmeyebiliyor. Düğmeye basınca yeni gönderiler en üste alınsın.
       (`p3-views.js` akış kısmı)
 - [ ] **ZOR — Reels videosu kırpma:** reels/video düzenleyicisine (`p4-create.js`) Instagram'daki gibi

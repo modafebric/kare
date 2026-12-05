@@ -135,7 +135,7 @@ addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.repla
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
-document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
+document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
 /* new posts pill */
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
@@ -151,7 +151,7 @@ function afterAuth(){
 }
 function startData(){rememberAcct();watchCalls();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
- unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
+ unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
  unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));

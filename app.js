@@ -367,7 +367,8 @@ function score(p,aff){const age=(Date.now()-p.t)/H,eng=Math.log1p(arr(p,'likes')
 function feedPosts0(){const all=allKnownPosts().filter(p=>p.kind!=='reel'||p.u===ME()||isFol(p.u)).filter(visiblePost).filter(p=>!muted(p.u)||p.u===ME());
  if(S.feedMode==='fl')return all.filter(p=>p.u===ME()||isFol(p.u)).sort((a,b)=>b.t-a.t);
  if(S.feedMode==='fav'){const f=favs();return all.filter(p=>f.includes(p.u)).sort((a,b)=>b.t-a.t)}
- const aff=affinity();return all.sort((a,b)=>score(b,aff)-score(a,aff))}
+ /* Gemini ile planlandı: yeni gelen gönderiler (S.fresh) kendi aralarında en yeniden eskiye, hepsinin önünde; geri kalanı puana göre */
+ const aff=affinity(),fr=S.fresh||new Set(),sc=new Map(all.map(p=>[p.id,score(p,aff)]));return all.sort((a,b)=>{const fa=fr.has(a.id),fb=fr.has(b.id);if(fa&&fb)return b.t-a.t;if(fa!==fb)return fb-fa;return sc.get(b.id)-sc.get(a.id)})}
 function syncPrivSubs(){
  const want=new Set([ME(),...arr(S.me,'fol').filter(u=>S.users[u]?.priv&&approved(u,ME()))]);
  for(const u of Object.keys(S.privSubs))if(!want.has(u)){S.privSubs[u]();delete S.privSubs[u];delete S.privPosts[u]}
@@ -543,7 +544,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1557,7 +1558,7 @@ function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=cha
  b.addEventListener('click',()=>{clearTimeout(T);hide();if(S.me)go('chat',c.id)});
  b.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});b.addEventListener('touchmove',e=>{if(y0===null)return;const d=Math.min(0,e.touches[0].clientY-y0);b.style.transform=`translate(-50%,${d}px)`},{passive:true});
  b.addEventListener('touchend',e=>{if(y0===null)return;const d=e.changedTouches[0].clientY-y0;y0=null;if(d<-30){clearTimeout(T);hide()}else b.style.transform=''})}
-function resetSession(){S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
+function resetSession(){S.coCache={};S.chats=[];S.notifs=[];S.saved={};S.cache={};S.single={};S.hl={};S.stories=[];S.posts=[];S.older=[];S.olderDone=false;S.postsReady=false;S.outbox=[];S.chatInit=0;S.chatLast={};S.newPill=false;S.fresh=new Set();S.cf=[];S.reels=[];S.votes={};S.hide=new Set();S._aff=null;S.tagPages={};chatMsgs=[];document.querySelector('.mbanner')?.remove()}
 
 /* tiny DOM morph: updates only what changed so images, videos and inputs don't flash */
 function morph(from,html){const t=document.createElement('template');t.innerHTML=html;morphKids(from,t.content)}
@@ -2161,7 +2162,7 @@ addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.repla
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
-document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
+document.addEventListener('touchend',async()=>{if(!ptr)return;const d=ptr.d;ptr=null;const el=$('#ptr');if(d>120&&el){el.classList.add('spin');S.older=[];S.olderDone=false;S._aff=null;S.newPill=false;S.fresh=new Set();await new Promise(r=>setTimeout(r,700));el.classList.remove('spin','ready');el.style.height='0';draw(true)}else if(el)el.style.height='0'});
 /* new posts pill */
 addEventListener('scroll',()=>{if(scrollY<200&&S.newPill){S.newPill=false;const p=$('.newpill');p&&p.remove()}},{passive:true});
 
@@ -2177,7 +2178,7 @@ function afterAuth(){
 }
 function startData(){rememberAcct();watchCalls();
  const d0=dayKey(Date.now()),d1=dayKey(Date.now()-DAY);migrateAccountSettings();S.feedMode=ls.get(accountSettingKey('kare-feed'))||'fy';
- unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady&&l.some(p=>p.t>top&&p.u!==ME())&&scrollY>500&&cur.v==='home')S.newPill=true;S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
+ unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
  unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
