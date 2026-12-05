@@ -103,6 +103,45 @@ service cloud.firestore {
       allow delete: if signed() && resource.data.u == me();
     }
 
+    match /liveRooms/{rid} {
+      function room() { return get(/databases/$(database)/documents/liveRooms/$(rid)).data; }
+      function host() { return room().owner == me(); }
+      function openTo() { return host() || (room().state == 'live' && canSee(room().owner) && !blockedBy(room().owner)); }
+      function joined() { return exists(/databases/$(database)/documents/liveRooms/$(rid)/viewers/$(me())); }
+      allow get: if signed() && (resource.data.owner == me() || (canSee(resource.data.owner) && !blockedBy(resource.data.owner)));
+      allow list: if signed() && resource.data.state == 'live' && resource.data.visibility == 'public';
+      allow create: if signed() && request.resource.data.owner == me() && request.resource.data.state == 'live'
+        && request.resource.data.visibility == 'public' && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.keys().hasOnly(['owner', 'title', 'state', 'visibility', 'createdAt']);
+      allow update: if signed() && resource.data.owner == me() && resource.data.state == 'live'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'endedAt', 'title'])
+        && request.resource.data.state in ['live', 'ended'];
+      match /viewers/{uid} {
+        allow read: if signed() && (uid == me() || host());
+        allow create: if signed() && uid == me() && request.resource.data.uid == me() && request.resource.data.state == 'joined' && openTo();
+        allow update: if signed() && uid == me() && request.resource.data.uid == me() && request.resource.data.state in ['joined', 'left']
+          && (request.resource.data.state == 'left' || openTo());
+        match /{side}/{cid} {
+          allow read, create: if signed() && side in ['hostIce', 'viewerIce'] && (uid == me() || host()) && openTo();
+        }
+      }
+      match /signals/{uid} {
+        allow read: if signed() && (uid == me() || host());
+        allow create, update: if signed() && openTo() && ((host() && request.resource.data.keys().hasOnly(['offer', 'answer'])) || (uid == me() && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['answer'])));
+      }
+      match /comments/{cid} {
+        allow read: if signed() && openTo();
+        allow create: if signed() && room().state == 'live' && (host() || (joined() && openTo()))
+          && request.resource.data.from == me() && request.resource.data.x is string
+          && request.resource.data.x.size() > 0 && request.resource.data.x.size() <= 240
+          && request.resource.data.keys().hasOnly(['x', 'from', 't']);
+      }
+      match /hearts/{uid} {
+        allow read: if signed() && (uid == me() || host());
+        allow create, update: if signed() && uid == me() && room().state == 'live' && joined() && request.resource.data.keys().hasOnly(['t'])
+          && request.resource.data.t is int && (resource == null || request.resource.data.t > resource.data.t + 800);
+      }
+    }
     match /calls/{id} {
       function party() { return resource.data.from == me() || resource.data.to == me(); }
       allow read: if signed() && party();
