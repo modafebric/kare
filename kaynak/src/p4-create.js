@@ -171,7 +171,9 @@ function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.ur
  mentions(cap).map(byHandle).filter(u=>u&&!sent.has(u)&&!hidden(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:cap.slice(0,80),th}).catch(()=>{})})}
 
 /* ---------- reels ---------- */
-async function newReel(pre,mu0){const [file]=pre?[pre]:await pick(false,'video/*');if(!file)return;if(file.size>95e6)return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
+async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;
+ /* tek video: kırpmalı klasik düzenleyici; birden çok klip ya da fotoğraf: çok klipli düzenleyici (p26) */
+ if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(file.size>95e6)return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
  const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>

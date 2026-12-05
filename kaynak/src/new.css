@@ -479,3 +479,9 @@ button.blink{background:none;padding:0;text-align:left}.blink .i{flex:none}.lkro
 .mc-drag{flex:0 0 18px;width:18px;padding:0;border:0;background:transparent;color:var(--mute);font-size:13px;letter-spacing:-3px;touch-action:none;cursor:grab}
 .mc-row{touch-action:pan-y}
 .mc-row-actions button:active,.mc-drag:active{opacity:.6}
+/* Face-tracked AR filter picker */
+.arfx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:4px 0 12px}
+.arfx-grid button{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--ink);text-align:left}
+.arfx-grid button.on{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--card))}
+.arfx-grid button span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--soft);font-size:24px}
+.arfx-grid button b{font-size:13px}

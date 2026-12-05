@@ -17,9 +17,13 @@ function mcSeek(video,time,timeout=1500){return new Promise(resolve=>{if(Math.ab
 function mcFit(ctx,src,W,H){const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height;if(!sw||!sh)return;const k=Math.max(W/sw,H/sh),w=sw*k,h=sh*k;ctx.drawImage(src,(W-w)/2,(H-h)/2,w,h)}
 function mcMime(){const a=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];return a.find(x=>window.MediaRecorder?.isTypeSupported?.(x))||''}
 function mcDrawText(ctx,text,W,H){const lines=String(text||'').trim().split('\n').slice(0,3);if(!lines.length||!lines[0])return;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 42px -apple-system,BlinkMacSystemFont,Arial';const lineH=52,y=H*.78-(lines.length-1)*lineH/2;lines.forEach((line,i)=>{const t=line.slice(0,70);ctx.lineWidth=7;ctx.strokeStyle='rgba(0,0,0,.68)';ctx.strokeText(t,W/2,y+i*lineH, W-60);ctx.fillStyle='#fff';ctx.fillText(t,W/2,y+i*lineH,W-60)});ctx.restore()}
+/* kliplerin kendi sesi: videolar hoparlöre değil, yalnızca kayda gider (Web Audio). Desteklenmezse sessiz devam eder. */
+function mcAudio(clips,stream){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const ctx=clips._ac||(clips._ac=new AC()),dest=ctx.createMediaStreamDestination();
+ clips.forEach(c=>{if(!c.isV||!c.asset)return;try{if(!c.asset._mcSrc){c.asset._mcSrc=ctx.createMediaElementSource(c.asset)}c.asset._mcSrc.connect(dest);c.asset.muted=false;c.asset.volume=1}catch(e){console.warn('KARE multi-clip audio:',e)}});
+ ctx.resume?.().catch(()=>{});dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));return{close(){clips.forEach(c=>{try{c.asset?._mcSrc?.disconnect()}catch(_){}});dest.stream.getTracks().forEach(t=>t.stop())}}}catch(e){console.warn('KARE multi-clip audio:',e);return null}}
 async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
  const W=720,H=1280,ctx=canvas.getContext('2d',{alpha:false});canvas.width=W;canvas.height=H;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
- const stream=canvas.captureStream(MC_FPS),mime=mcMime();if(!window.MediaRecorder||!stream)throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');
+ const stream=canvas.captureStream(MC_FPS),mime=mcMime();const AU=mcAudio(clips,stream);if(!window.MediaRecorder||!stream)throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');
  let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000})}catch(e){stream.getTracks().forEach(t=>t.stop());throw new Error('Bu cihazda video kaydı başlatılamadı.')}
  const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
  const stopped=new Promise((resolve,reject)=>{rec.onstop=resolve;rec.onerror=()=>reject(new Error('Video kaydı sırasında hata oluştu'))});
@@ -40,7 +44,7 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
   if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
   draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;
   const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
- }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV)c.asset.pause()});stream.getTracks().forEach(t=>t.stop())}
+ }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV){c.asset.pause();c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
 }
 function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div class="mc-preview"><video id="mc-preview" muted playsinline controls></video><img id="mc-image" alt="" hidden><span id="mc-count">${clips.length} klip</span></div>
@@ -54,8 +58,8 @@ function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div class="prog"><i id="mc-progress"></i></div><p class="hint" id="mc-status">Kliplerini sırala, kırp ve videonu oluştur.</p>
  <div class="mc-actions"><button class="btn" type="button" data-mc-cancel>İptal</button><button class="btn pri big" type="button" data-mc-share>Videoyu oluştur</button></div>
  </div>`}
-async function newReel(pre,mu0){
- let files=pre?[pre]:await pick(true,'image/*,video/*');if(!files?.length)return;
+async function newReelMulti(files,mu0){
+ if(!files?.length)return;files=[...files];
  files=files.filter(f=>f.type.startsWith('image/')||mcIsVideo(f));if(files.length>MC_MAX_CLIPS){toast('En fazla 8 klip seçebilirsin; ilk 8 klip kullanılacak.');files=files.slice(0,MC_MAX_CLIPS)}
  if(!files.length)return toast('Fotoğraf veya video seçmelisin.');
  if(files.some(f=>f.size>95e6))return toast('Bir dosya çok büyük (en fazla 95 MB).');
@@ -65,7 +69,7 @@ async function newReel(pre,mu0){
  const opts={hl:false,nc:false};
  const s=sheet('Çok klipli Reels',mcEditorMarkup(clips));
  const pv=s.querySelector('#mc-preview'),im=s.querySelector('#mc-image'),list=s.querySelector('#mc-list'),totalEl=s.querySelector('#mc-total'),count=s.querySelector('#mc-count'),status=s.querySelector('#mc-status'),share=s.querySelector('[data-mc-share]'),progress=s.querySelector('#mc-progress');
- const cleanup=()=>{cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load()}if(im){im.removeAttribute('src')}clips.forEach(mcReleaseClip)};
+ const cleanup=()=>{cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load()}if(im){im.removeAttribute('src')}clips.forEach(mcReleaseClip);clips._ac?.close?.().catch(()=>{})};
  s.onclose=cleanup;
  const preview=()=>{const c=clips[active];if(!c)return;pv.pause();if(c.isV){im.hidden=true;pv.hidden=false;if(pv.src!==c.url){pv.src=c.url;pv.onloadedmetadata=()=>{try{pv.currentTime=c.s}catch(_){}pv.play().catch(()=>{})};pv.load()}else{try{pv.currentTime=c.s}catch(_){}pv.play().catch(()=>{})}}else{pv.hidden=true;im.hidden=false;im.src=c.url}};
  let active=0;pv.addEventListener('timeupdate',()=>{const c=clips[active];if(c?.isV&&pv.currentTime>=c.e-.06){try{pv.currentTime=c.s;pv.play().catch(()=>{})}catch(_){}}});
