@@ -56,7 +56,7 @@ function arFxCreate(video,canvas){
   }
   ctx.restore()
  };
- const dispose=()=>{dead=true;selected='';points=null;try{landmarker?.close?.()}catch(_){}landmarker=null;clear()};
+ const dispose=()=>{dead=true;selected='';points=null;clear()};
  return{set,draw,dispose,get selected(){return selected}}
 }
 function arFxSheet(current,onPick){
