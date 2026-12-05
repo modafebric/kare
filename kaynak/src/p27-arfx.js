@@ -44,7 +44,7 @@ function arFxCreate(video,canvas){
    ctx.strokeStyle='#d9f4ff';ctx.lineWidth=Math.max(2,dist*.025);ctx.beginPath();ctx.moveTo(a.x+Math.cos(angle)*lensW*.48,a.y+Math.sin(angle)*lensW*.48);ctx.lineTo(b.x-Math.cos(angle)*lensW*.48,b.y-Math.sin(angle)*lensW*.48);ctx.stroke();
    ctx.beginPath();ctx.moveTo(a.x-lensW*.45*Math.cos(angle),a.y-lensW*.45*Math.sin(angle));ctx.lineTo(eyeL.x-dist*.48*Math.cos(angle),eyeL.y-dist*.48*Math.sin(angle));ctx.moveTo(b.x+lensW*.45*Math.cos(angle),b.y+lensW*.45*Math.sin(angle));ctx.lineTo(eyeR.x+dist*.48*Math.cos(angle),eyeR.y+dist*.48*Math.sin(angle));ctx.stroke()
   }else if(selected==='dog'){
-   const size=Math.max(28,dist*.31);ctx.font=`\u{1F43E} ${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+   const size=Math.max(28,dist*.31);ctx.font=`${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.save();ctx.translate(top.x-dist*.48,top.y-dist*.18);ctx.rotate(-.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
    ctx.save();ctx.translate(top.x+dist*.48,top.y-dist*.18);ctx.rotate(.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
    ctx.font=`${Math.round(size*.52)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.fillText('🐽',nose.x,nose.y+size*.24)
