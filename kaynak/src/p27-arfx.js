@@ -16,10 +16,10 @@ async function arFxLoad(){
  return AR_VISION_PROMISE
 }
 function arFxCreate(video,canvas){
- let selected='',landmarker=null,loading=null,lastDetect=0,points=null,smoothed=null,dead=false,ctx=canvas.getContext('2d');
+ let selected='',landmarker=null,loading=null,lastDetect=0,lastVideoTime=-1,points=null,smoothed=null,dead=false,ctx=canvas.getContext('2d');
  const clear=()=>{const r=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.clearRect(0,0,w,h);return{w,h,d}};
  const set=async key=>{
-  selected=key||'';points=null;smoothed=null;lastDetect=0;if(!selected){clear();return}
+  selected=key||'';points=null;smoothed=null;lastDetect=0;lastVideoTime=-1;if(!selected){clear();return}
   if(landmarker)return;
   if(loading)return loading;
   loading=arFxLoad().then(x=>{if(dead)return null;landmarker=x;return x}).finally(()=>{loading=null});
@@ -33,7 +33,7 @@ function arFxCreate(video,canvas){
  const draw=(base,mirror)=>{
   const {w:W,h:H}=clear();if(!selected||!landmarker||video.readyState<2||!video.videoWidth)return;
   const now=performance.now();
-  if(now-lastDetect>=33&&now>lastDetect){lastDetect=now;try{const res=landmarker.detectForVideo(video,now),raw=res.faceLandmarks?.[0]||null;if(!raw){points=null;smoothed=null}else{if(!smoothed||smoothed.length!==raw.length)smoothed=raw.map(q=>({x:q.x,y:q.y,z:q.z||0}));else raw.forEach((q,i)=>{const v=smoothed[i];v.x=v.x*.62+q.x*.38;v.y=v.y*.62+q.y*.38;v.z=(v.z||0)*.62+(q.z||0)*.38});points=smoothed}}catch(e){console.warn('KARE face tracking:',e);points=null;smoothed=null}}
+  if(now-lastDetect>=33&&now>lastDetect&&video.currentTime!==lastVideoTime){lastDetect=now;lastVideoTime=video.currentTime;try{const res=landmarker.detectForVideo(video,now),raw=res.faceLandmarks?.[0]||null;if(!raw){points=null;smoothed=null}else{if(!smoothed||smoothed.length!==raw.length)smoothed=raw.map(q=>({x:q.x,y:q.y,z:q.z||0}));else raw.forEach((q,i)=>{const v=smoothed[i];v.x=v.x*.62+q.x*.38;v.y=v.y*.62+q.y*.38;v.z=(v.z||0)*.62+(q.z||0)*.38});points=smoothed}}catch(e){console.warn('KARE face tracking:',e);points=null;smoothed=null}}
   if(!points)return;
   const p=i=>map(points[i],W,H,mirror),outerL=p(33),outerR=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),innerL=p(133),innerR=p(362),a={x:(outerL.x+innerL.x)/2,y:(outerL.y+innerL.y)/2},b={x:(outerR.x+innerR.x)/2,y:(outerR.y+innerR.y)/2},eyeL=innerL,eyeR=innerR;
   const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
