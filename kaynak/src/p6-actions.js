@@ -3,9 +3,10 @@ const mus=new Audio();mus.loop=true;const vAu=new Audio();
 function setSound(pid){const p=findP(pid);S.playing=pid;document.querySelectorAll('.post video[data-v]').forEach(v=>{const a=v.closest('.post');v.muted=S.muted||a.dataset.id!==pid||!!p?.mu});
  if(p?.mu&&!S.muted&&muOk(p.mu.url))playMu(p.mu,pid);else{mus.pause();mus.dataset.p=''}
  document.querySelectorAll('.post .mbtn').forEach(b=>b.innerHTML=!S.muted&&b.closest('.post').dataset.id===pid?I.vol:I.mute)}
+const observedPosts=new Set();
 const pio=new IntersectionObserver(es=>{for(const e of es){const a=e.target,v=a.querySelectorAll('video[data-v]');
  if(e.isIntersecting){v.forEach(x=>x.play().catch(()=>{}));if(!S.muted&&a.dataset.snd)setSound(a.dataset.id)}else{v.forEach(x=>x.pause());if(S.playing===a.dataset.id){mus.pause();S.playing=null}}}},{threshold:.6});
-function observeMedia(){document.querySelectorAll('.post').forEach(a=>pio.observe(a))}
+function observeMedia(){const current=new Set(document.querySelectorAll('.post'));for(const a of observedPosts)if(!document.contains(a)){pio.unobserve(a);observedPosts.delete(a)}for(const a of current)if(!observedPosts.has(a)){observedPosts.add(a);pio.observe(a)}}
 let rio=null;
 function bindReels(){const box=$('#reels');if(!box)return;
  if(!rio||rio.root!==box){rio&&rio.disconnect();rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(!v)return;if(e.isIntersecting){const fresh=box._cur!==r;box._cur=r;v.muted=S.muted||!!p?.mu;if(fresh)v.currentTime=0;v.play().catch(()=>{});if(fresh){if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}}else v.pause()}),{root:box,threshold:.7})}
