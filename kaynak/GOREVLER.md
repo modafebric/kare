@@ -31,11 +31,11 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       (sohbet içi arama zaten var: `p18-more.js` `chatSearch`).
 
 ## GPT — çok zor görevler (her biri kendi dalında, ayrı yeni dosyada)
-- [ ] **ÇOK ZOR — Yüz takipli AR filtreler (kamera):** kameraya Instagram/Snapchat tarzı yüz filtreleri ekle
+- [ ] **GPT çalışıyor — ÇOK ZOR — Yüz takipli AR filtreler (kamera):** kameraya Instagram/Snapchat tarzı yüz filtreleri ekle
       (gözlük, köpek kulağı/burnu, kalp gözler, güzellik yumuşatma). Yüz takibi için MediaPipe Face Landmarker'ı
       CDN'den (jsdelivr) yalnızca filtre seçilince tembel yükle; işaret noktalarını mevcut WebGL efekt hattına
       (`p8-camera.js` `glFx`) ek bir katman olarak çiz. iPhone'da 30 fps hedefle, yüz yoksa filtre gizlensin,
-      kayıt (MediaRecorder) filtreyi içersin. Yeni dosya: `p22-arfx.js`.
+      kayıt (MediaRecorder) filtreyi içersin. Yeni dosya: `p27-arfx.js` (p22 kırpma, p26 çok klip için ayrıldı).
 - [ ] **ÇOK ZOR — Çok klipli reels düzenleyici:** galeriden birden fazla video/fotoğraf seçilip sıralanabilsin,
       her klip kırpılabilsin (önceki kırpma göreviyle birleşir), klipler arasına geçiş eklenebilsin, müzik ve
       yazı üstte kalsın; sonuç tarayıcıda canvas + MediaRecorder ile tek bir videoya (iPhone'da `video/mp4`)
