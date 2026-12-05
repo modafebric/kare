@@ -81,7 +81,7 @@ const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constru
 S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
 function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
 function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
-function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k])}
+function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k]);Object.keys(USRCH).forEach(k=>delete USRCH[k]);Object.keys(HANDLE_Q).forEach(k=>delete HANDLE_Q[k])}
 async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
  try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
  catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
@@ -92,7 +92,7 @@ function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNee
 /* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
 const USRCH={};let USRCH_T=0;
 function userSearch(q,onMore){const f=fold(String(q||'').replace(/^@/,'')).trim();const local=Object.keys(USERS_RAW).filter(u=>fold((USERS_RAW[u].h||'')+' '+(USERS_RAW[u].n||'')).includes(f));
- const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||drawSoon)()}).catch(()=>{USRCH[key]=0})},220)}
+ const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||(()=>{const el=document.activeElement,pos=el?.selectionStart;draw(true,1);if(el?.id&&document.activeElement!==el){const q=document.getElementById(el.id);if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}}}))()}).catch(()=>{USRCH[key]=0})},220)}
  return local}
 const HANDLE_Q={};
 function handleNeed(h){if(!h||HANDLE_Q[h]||!S.api?.uidByHandle)return;HANDLE_Q[h]=1;S.api.uidByHandle(h).then(id=>{if(id){userNeed(id)}}).catch(()=>{HANDLE_Q[h]=0})}
@@ -103,7 +103,7 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 
 /* theme */
 function applyTheme(){const t=ls.get('kare-theme')||'';if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
- const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#000000':'#ffffff')}
+ const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
 applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 
 /* relationships */
@@ -122,7 +122,7 @@ const muted=u=>arr(S.me,'mut').includes(u);
 const hidden=u=>u!==ME()&&(blocked(u)||blockedMe(u));
 const canSee=u=>u===ME()||approved(u,ME());
 const followsMe=u=>arr(U(u),'fol').includes(ME())&&approved(ME(),u);
-const mutuals=u=>followers(u).filter(x=>x!==ME()&&isFol(x));
+const mutuals=u=>arr(S.me,'fol').filter(x=>x!==ME()&&x!==u&&isFol(x)&&arr(USERS_RAW[x],'fol').includes(u)&&approved(u,x));
 const requests=()=>S.me?.priv?folCands(ME()).filter(u=>u!==ME()&&arr(USERS_RAW[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
 /* a declined/removed person who sends a new request after that shows up again */
 const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>n.k==='req'&&n.from===u&&n.t>t)};
@@ -148,7 +148,7 @@ function toast(m,undo,lbl){const t=$('#toast');t.innerHTML=esc(m)+(undo?' <butto
 const TAG_RE=/#([\p{L}\p{N}_]{2,30})/gu,MEN_RE=/@([a-z0-9._]{3,24})/g;
 const mentions=x=>[...new Set((String(x||'').match(MEN_RE)||[]).map(m=>m.slice(1)))];
 const hashtags=x=>[...new Set([...String(x||'').matchAll(TAG_RE)].map(m=>m[1].toLocaleLowerCase('tr')))].slice(0,30);
-const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/#([\p{L}\p{N}_]{2,30})/gu,(m,h)=>`<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
+const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/(^|[^&\p{L}\p{N}_])#([\p{L}\p{N}_]{2,30})/gu,(m,pre,h)=>`${pre}<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
 const byHandle=h=>{const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(!u)handleNeed(h);return u};
 
 /* media urls */

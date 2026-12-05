@@ -10,7 +10,7 @@ function restrictSheet(u){if(isRst(u))return toggleRestrict(u);const s=sheet('',
 
 /* forward a message */
 function forwardMsg(m){const msg={k:m.k,x:m.x||''};if(m.url)msg.url=m.url;if(m.dur)msg.dur=m.dur;if(m.p)msg.p=m.p;if(m.k==='story')msg.k='img';
- pickUser('İlet',async u=>{if(u===ME())return;try{await sendDM(u,msg);toast(`${handle(u)} kişisine iletildi`)}catch(e){err(e)}},[ME()])}
+ pickUser('İlet',async u=>{if(u===ME())return;try{if(await sendDM(u,msg))toast(`${handle(u)} kişisine iletildi`)}catch(e){err(e)}},[ME()])}
 
 /* audio page: everything that uses the same sound + "Use this sound" */
 function audioPage(pid){const p=findP(pid);if(!p)return;const mu=p.mu,key=mu?.url||'orig:'+p.id;

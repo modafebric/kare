@@ -28,7 +28,7 @@ function arFxCreate(video,canvas){
  const map=(p,W,H,mirror,zoom=1)=>{
   const vw=video.videoWidth||1,vh=video.videoHeight||1,va=vw/vh,ca=W/H;let cw,ch;
   if(va>ca){ch=vh;cw=vh*ca}else{cw=vw;ch=vw/ca}
-  const z=Math.max(1,Math.min(4,Number(zoom)||1));cw/=z;ch/=z;
+  const z=Math.max(1,Math.min(5,Number(zoom)||1));cw/=z;ch/=z;
   let x=(p.x*vw-(vw-cw)/2)*(W/cw),y=(p.y*vh-(vh-ch)/2)*(H/ch);if(mirror)x=W-x;return{x,y}
  };
  const draw=(base,mirror,zoom=1)=>{

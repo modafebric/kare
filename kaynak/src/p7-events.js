@@ -27,7 +27,7 @@ document.addEventListener('click',async e=>{
  if(c('#pav')){const [f]=await pick(false,'image/*');if(f){pAv=f;c('#pav').querySelector('.av').innerHTML=`<img src="${esc(URL.createObjectURL(f))}" alt="">`}return}
  /* chat bubbles */
  const mb=c('.chat [data-mid]');
- if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
+ if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);if(!m)return;S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
   if(c('[data-play]'))return playVoice(c('[data-play]').dataset.play);if(c('[data-view]')){const u=c('[data-view]').dataset.view;return viewImage(u)}return}
  if(c('[data-back]'))return back();
  if(c('[data-tab]'))return tab(c('[data-tab]').dataset.tab);
@@ -109,7 +109,7 @@ document.addEventListener('click',async e=>{
 });
 function viewImage(u){const s=document.createElement('div');s.className='lightbox';s.innerHTML=`<img src="${esc(tf(u,'c_limit,w_1600,q_auto,f_auto'))}" alt=""><button class="ib" aria-label="Kapat">${I.x}</button>`;s.onclick=()=>s.remove();document.body.appendChild(s)}
 document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();
- if(f.matches('[data-addc]')){const i=f.querySelector('input'),x=i.value.trim();if(!x)return;i.value='';i.blur();await addComment(f.closest('.post').dataset.id,x);return}
+ if(f.matches('[data-addc]')){const i=f.querySelector('input'),x=i.value.trim();if(!x)return;i.value='';i.blur();if(!await addComment(f.closest('.post').dataset.id,x)&&!i.value)i.value=x;return}
  if(f.id==='cform'){const i=$('#cin');if(!i)return;const x=i.value.trim();if(!x)return;i.value='';await sendTo(cur.a,{k:'t',x:x.slice(0,1000)});return}
  if(f.id==='hwf'){const w=$('#hwi').value.trim().slice(0,30);if(!w)return;try{await S.api.updateMe({hw:[...new Set([...arr(S.me,'hw'),w])].slice(0,200)})}catch(er){err(er)}return}
  const b=f.querySelector('button:not([type=button])');
@@ -131,7 +131,7 @@ document.addEventListener('focusin',e=>{if(e.target.id==='q'&&!cur.q&&!cur.focus
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!document.activeElement?.matches('input,textarea'))draw(true)},60));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(SV)closeStory();else{const s=[...document.querySelectorAll('.sheet')].pop();if(s)close(s);else if(cur.v==='explore'&&cur.focus){cur.focus=false;cur.q='';draw()}}}if(SV&&e.key==='ArrowRight')step(1);if(SV&&e.key==='ArrowLeft')step(-1)});
 function routeHash(){const h=decodeURIComponent(location.hash||'');let m;if((m=h.match(/^#p-([A-Za-z0-9]+)$/)))return{v:'post',a:m[1]};if((m=h.match(/^#u-([a-z0-9._]{3,24})$/))){const u=byHandle(m[1]);if(u)return u===ME()?{v:'me'}:{v:'user',a:u}}return null}
-addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.replaceState(null,'',location.pathname);go(r.v,r.a)}});
+addEventListener('hashchange',()=>{if(!S.me)return;const r=routeHash(),h=decodeURIComponent(location.hash||'').match(/^#u-([a-z0-9._]{3,24})$/);if(r){history.replaceState(null,'',location.pathname);go(r.v,r.a)}else if(h){history.replaceState(null,'',location.pathname);uidOfHandle(h[1]).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)})}});
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
@@ -152,7 +152,8 @@ function afterAuth(){
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
 /* hikâye dinleyicisi takip listesi değişince yeniden kurulur */
-function watchStoriesFor(days){S.storyDays=days||S.storyDays;const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&S.storyDays)watchStoriesFor()});setInterval(()=>{if(S.me&&S.storyDays)watchStoriesFor()},300000);
+function watchStoriesFor(days){const n0=Date.now();S.storyDays=[dayKey(n0),dayKey(n0-DAY)];const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=S.storyDays.join(',')+'|'+people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
  S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
@@ -162,17 +163,17 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));kareOfflinePersist();if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
- unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
+ let nt0=0;unsub.push(S.api.watchNotifs(l=>{const nt=nt0;nt0=Math.max(nt0,...l.map(n=>n.t||0));if(nt&&S.api.getUsers){const acc=[...new Set(l.filter(n=>n.k==='acc'&&n.t>nt).map(n=>n.from))].filter(x=>UID_OK.test(x));if(acc.length)S.api.getUsers(acc).then(x=>{usersPut(x);syncPrivSubs();drawSoon()}).catch(()=>{})}if(l.some(n=>(n.k==='req'||n.k==='follow')&&n.t>(FOLS[ME()]?.t||0)))folsNeed(ME(),true);S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
  S.storyKey='';watchStoriesFor([d0,d1]);
  unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,90000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
- const r=routeHash();if(r)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();
+ const r=routeHash(),rh=!r&&/^#u-[a-z0-9._]{3,24}$/.test(decodeURIComponent(location.hash||''))?decodeURIComponent(location.hash).slice(3):'';if(r||rh)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();if(rh)uidOfHandle(rh).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)});
 }
 if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,10*60e3)}).catch(()=>{});
- navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}clearTimeout(toastT);const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
 (async()=>{
  try{if(window.KARE_MOCK)S.api=snapBatch(window.KARE_MOCK);else S.api=await firebaseApi(acctSlot())}
  catch(e){console.error(e);cur={v:'setup'};draw();return}

@@ -37,7 +37,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
   if(c('[data-go]')){close(s);const g=c('[data-go]');g.dataset.a===ME()?tab('me'):go('user',g.dataset.a);return}
   if(c('[data-mention]')){close(s);uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
   if(c('[data-hashtag]')){close(s);go('tag',c('[data-hashtag]').dataset.hashtag)}});
- s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);await addComment(pid,x,re)};
+ s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);if(!await addComment(pid,x,re)&&!inp.value)inp.value=x};
  setTimeout(()=>inp.focus(),350)}
 function renderComments(){const o=S.openC;if(!o||!document.body.contains(o.s))return;const p=findP(o.pid),own=p?.u===ME();
  const rstd=arr(U(p?.u),'rst'),list=o.list.filter(c=>!hidden(c.u)&&!(own&&c.u!==ME()&&hiddenWord(c.x))&&!(rstd.includes(c.u)&&c.u!==ME()&&!own)),kids=id=>list.filter(c=>c.re===id);
@@ -51,7 +51,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  try{await S.api.addComment(pid,{x:x.slice(0,500),t:Date.now(),...(re?{re:re.id}:{})});if(p&&!S.openC)p.cc=(p.cc||0)+1;
  const th=thumbOf(p),sent=new Set([ME()]);if(re&&!sent.has(re.u)){sent.add(re.u);S.api.notify(re.u,{k:'reply',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
  if(p&&!sent.has(p.u)){sent.add(p.u);S.api.notify(p.u,{k:'comment',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
- Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
+ Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}return true}catch(e){err(e)}}
 
 /* ---------- music ---------- */
 function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
@@ -117,8 +117,8 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
   if(ed==='prev'){E.step--;return R()}
   if(ed==='next'){E.step++;if(E.step===1){E.i=E.items.findIndex(x=>!x.isV);if(E.i<0)E.i=0}return R()}
   if(ed==='add'){const more=await pick(true);for(const f of more.slice(0,20-E.items.length)){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(x){continue}}E.items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}return R()}
-  if(ed==='left'&&E.i>0){[E.items[E.i-1],E.items[E.i]]=[E.items[E.i],E.items[E.i-1]];E.i--;return R()}
-  if(ed==='right'&&E.i<E.items.length-1){[E.items[E.i+1],E.items[E.i]]=[E.items[E.i],E.items[E.i+1]];E.i++;return R()}
+  if(ed==='left'&&E.i>0){E.tags.forEach(t=>t.i=t.i===E.i?E.i-1:t.i===E.i-1?E.i:t.i);[E.items[E.i-1],E.items[E.i]]=[E.items[E.i],E.items[E.i-1]];E.i--;return R()}
+  if(ed==='right'&&E.i<E.items.length-1){E.tags.forEach(t=>t.i=t.i===E.i?E.i+1:t.i===E.i+1?E.i:t.i);[E.items[E.i+1],E.items[E.i]]=[E.items[E.i],E.items[E.i+1]];E.i++;return R()}
   if(ed==='del'){URL.revokeObjectURL(it.url);E.items.splice(E.i,1);E.tags=E.tags.filter(x=>x.i!==E.i).map(x=>({...x,i:x.i>E.i?x.i-1:x.i}));if(!E.items.length)return close(s);E.i=Math.min(E.i,E.items.length-1);return R()}
   if(ed==='reset'){it.adj={};return R()}
   if(ed==='music'){const m=await musicSheet();if(m){E.mu=m;R()}return}
@@ -136,7 +136,7 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
      else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),1080),blob=await canvasBlob(cv,'image/jpeg',.9);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
     if(E.mu)msg.textContent='Müzik yükleniyor…';const m=await uploadMusic(E.mu);const cap=(E.cap||'').trim().slice(0,2200),t2=Date.now();
     const arKey=E.arKey==='o'?String(Math.round(ar*100)/100):E.arKey;
-    const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:tf(media[0].url,'c_fill,ar_1:1,w_120')}).catch(()=>{});
+    const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:thumbOf({media})}).catch(()=>{});
     notifyNew(cap,id,media[0],E.tags.map(x=>x.u));s._ok=true;close(s);tab('home');if(E.opts.toStory)setTimeout(()=>shareToStory({id,u:ME(),media,cap,t:t2,kind:'post'}),650);if(E.draftId)DB.del(E.draftId).then(syncDrafts,()=>{});toast('Gönderin paylaşıldı')}
    catch(er){err(er);b.disabled=false;msg.textContent=''}}});
  s.addEventListener('input',e=>{const k=e.target.dataset.adj;if(k){const it=E.items[E.i];it.adj[k]=+e.target.value;s.querySelector('#av-'+k).textContent=Math.round(it.adj[k]*100);schedPreview(s,it,arVal())}

@@ -8,7 +8,7 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
  const paint=()=>{if(!T.d)return;const W=strip.clientWidth;sel.style.left=T.s/T.d*W+'px';sel.style.width=Math.max(8,(T.e-T.s)/T.d*W)+'px';
   const len=T.e-T.s,cut=T.s>.05||T.e<T.d-.05;lab.textContent=cut?`${fmt(T.s)} – ${fmt(T.e)} · ${len.toFixed(1)} sn`:`${len.toFixed(1)} sn · kırpmak için kenarları sürükle`;rst.hidden=!cut};
  /* önizleme seçilen aralıkta dönsün */
- if(preview){preview.loop=false;preview.addEventListener('timeupdate',()=>{if(!T.ready)return;if(preview.currentTime>=T.e-.05||preview.currentTime<T.s-.2){preview.currentTime=T.s;preview.play().catch(()=>{})}if(T.d)pl.style.left=preview.currentTime/T.d*strip.clientWidth+'px'});
+ if(preview){preview.loop=false;preview.addEventListener('timeupdate',()=>{if(!T.ready||drag)return;if(preview.currentTime>=T.e-.05||preview.currentTime<T.s-.2){preview.currentTime=T.s;preview.play().catch(()=>{})}if(T.d)pl.style.left=preview.currentTime/T.d*strip.clientWidth+'px'});
   preview.addEventListener('ended',()=>{preview.currentTime=T.s;preview.play().catch(()=>{})})}
  /* küçük resim şeridi: gizli video, sırayla seeked bekleyerek (iOS Safari'de güvenilir yol) */
  (async()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
@@ -26,7 +26,7 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
   if(preview)preview.currentTime=drag==='s'?T.s:T.e;paint()});
  const up=()=>{if(!drag)return;drag=null;if(preview){preview.currentTime=T.s;preview.play().catch(()=>{})}};sel.addEventListener('pointerup',up);sel.addEventListener('pointercancel',up);
  rst.addEventListener('click',()=>{T.s=0;T.e=Math.min(T.d,TRIM_MAX);paint();if(preview)preview.currentTime=0});
- addEventListener('resize',paint);return T}
+ const onRz=()=>{if(!box.isConnected)return removeEventListener('resize',onRz);paint()};addEventListener('resize',onRz);return T}
 /* yüklenen video adresine kırpma dönüşümünü ekle (gerekirse) */
-function trimUrl(url,T){if(!T||!T.d||!/\/video\/upload\//.test(url))return url;if(T.s<=.05&&T.e>=T.d-.05)return url;
+function trimUrl(url,T){if(!/\/video\/upload\//.test(url))return url;url=url.replace(/\.(webm|mov|m4v|mkv|3gp)$/i,'.mp4');if(!T||!T.d)return url;if(T.s<=.05&&T.e>=T.d-.05)return url;
  return url.replace('/video/upload/',`/video/upload/so_${T.s.toFixed(1)},eo_${T.e.toFixed(1)}/`)}

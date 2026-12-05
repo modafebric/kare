@@ -81,7 +81,7 @@ const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constru
 S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
 function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
 function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
-function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k])}
+function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k]);Object.keys(USRCH).forEach(k=>delete USRCH[k]);Object.keys(HANDLE_Q).forEach(k=>delete HANDLE_Q[k])}
 async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
  try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
  catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
@@ -92,7 +92,7 @@ function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNee
 /* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
 const USRCH={};let USRCH_T=0;
 function userSearch(q,onMore){const f=fold(String(q||'').replace(/^@/,'')).trim();const local=Object.keys(USERS_RAW).filter(u=>fold((USERS_RAW[u].h||'')+' '+(USERS_RAW[u].n||'')).includes(f));
- const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||drawSoon)()}).catch(()=>{USRCH[key]=0})},220)}
+ const key=f.replace(/[^a-z0-9._]/g,'');if(key&&S.api?.searchUsers&&!USRCH[key]){clearTimeout(USRCH_T);USRCH_T=setTimeout(()=>{USRCH[key]=1;S.api.searchUsers(key).then(l=>{usersPut(l);if(l.length)(onMore||(()=>{const el=document.activeElement,pos=el?.selectionStart;draw(true,1);if(el?.id&&document.activeElement!==el){const q=document.getElementById(el.id);if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}}}))()}).catch(()=>{USRCH[key]=0})},220)}
  return local}
 const HANDLE_Q={};
 function handleNeed(h){if(!h||HANDLE_Q[h]||!S.api?.uidByHandle)return;HANDLE_Q[h]=1;S.api.uidByHandle(h).then(id=>{if(id){userNeed(id)}}).catch(()=>{HANDLE_Q[h]=0})}
@@ -103,7 +103,7 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 
 /* theme */
 function applyTheme(){const t=ls.get('kare-theme')||'';if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
- const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#000000':'#ffffff')}
+ const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
 applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 
 /* relationships */
@@ -122,7 +122,7 @@ const muted=u=>arr(S.me,'mut').includes(u);
 const hidden=u=>u!==ME()&&(blocked(u)||blockedMe(u));
 const canSee=u=>u===ME()||approved(u,ME());
 const followsMe=u=>arr(U(u),'fol').includes(ME())&&approved(ME(),u);
-const mutuals=u=>followers(u).filter(x=>x!==ME()&&isFol(x));
+const mutuals=u=>arr(S.me,'fol').filter(x=>x!==ME()&&x!==u&&isFol(x)&&arr(USERS_RAW[x],'fol').includes(u)&&approved(u,x));
 const requests=()=>S.me?.priv?folCands(ME()).filter(u=>u!==ME()&&arr(USERS_RAW[u],'fol').includes(ME())&&!arr(S.me,'ok').includes(u)&&!(arr(S.me,'rej').includes(u)&&!reRequested(u))&&!blocked(u)):[];
 /* a declined/removed person who sends a new request after that shows up again */
 const reRequested=u=>{const t=S.me?.rejT?.[u];return!!t&&(S.notifs||[]).some(n=>n.k==='req'&&n.from===u&&n.t>t)};
@@ -148,7 +148,7 @@ function toast(m,undo,lbl){const t=$('#toast');t.innerHTML=esc(m)+(undo?' <butto
 const TAG_RE=/#([\p{L}\p{N}_]{2,30})/gu,MEN_RE=/@([a-z0-9._]{3,24})/g;
 const mentions=x=>[...new Set((String(x||'').match(MEN_RE)||[]).map(m=>m.slice(1)))];
 const hashtags=x=>[...new Set([...String(x||'').matchAll(TAG_RE)].map(m=>m[1].toLocaleLowerCase('tr')))].slice(0,30);
-const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/#([\p{L}\p{N}_]{2,30})/gu,(m,h)=>`<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
+const rich=x=>esc(x).replace(MEN_RE,(m,h)=>`<button class="mt" data-mention="${h}">@${h}</button>`).replace(/(^|[^&\p{L}\p{N}_])#([\p{L}\p{N}_]{2,30})/gu,(m,pre,h)=>`${pre}<button class="mt" data-hashtag="${esc(h.toLocaleLowerCase('tr'))}">#${h}</button>`);
 const byHandle=h=>{const u=Object.keys(USERS_RAW).find(x=>USERS_RAW[x].h===h);if(!u)handleNeed(h);return u};
 
 /* media urls */
@@ -253,7 +253,7 @@ async function firebaseApi(slot=0){
   watchUsers:(cb,er)=>on(col(db,'users'),s=>cb(list(s)),er),
   /* 5000+ kullanıcı: tüm kullanıcılar indirilmez; yalnızca kendi belgen canlı, diğerleri ihtiyaç anında toplu */
   refreshFeed:()=>Promise.all([...POLLS].map(P=>P.full())),
-  watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>cb(d.exists()?{id:d.id,...d.data()}:null),er),
+  watchUser:(id,cb,er)=>on(doc(db,'users',id),d=>{if(!d.exists()&&d.metadata?.fromCache){er&&er(Object.assign(new Error('offline'),{code:'unavailable'}));return}cb(d.exists()?{id:d.id,...d.data()}:null)},er),
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
@@ -313,7 +313,7 @@ async function firebaseApi(slot=0){
   /* chats */
   watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
   watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  sendMsg:async(cid,m,msg,extra={},mid)=>{await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */mid?await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()}):await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  sendMsg:async(cid,m,msg,extra={},mid)=>{if(extra.by){try{const ex=await getDoc(doc(db,'chats',cid));if(ex.exists()){const{by,...rest}=extra;extra=rest}}catch(e){}}await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */mid?await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()}):await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
   newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
   setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
   renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),
@@ -356,8 +356,8 @@ async function firebaseApi(slot=0){
  })}
 
 /* ===================== Yönlendirme ve ekranlar ===================== */
-function go(v,a){stack.push({...cur,y:scrollY,pt:ptab});if(v==='user')ptab='grid';nav(()=>{cur={v,a}},'fwd',0)}
-function back(){const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'back',p.y||0)}
+function go(v,a){stack.push({...cur,y:scrollY,pt:ptab,ry:$('#reels')?.scrollTop||0});if(v==='user')ptab='grid';nav(()=>{cur={v,a}},'fwd',0)}
+function back(){const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'back',p.y||0);if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry}
 function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}haptic();nav(()=>{cur={v:t}},'',0)}
 const chatReq=c=>!c.g&&c.by&&c.by!==ME()&&!(c.acc&&c.acc[ME()])&&(!isFol(arr(c,'m').find(x=>x!==ME()))||arr(S.me,'rst').includes(arr(c,'m').find(x=>x!==ME())));
 const unreadChats=()=>S.chats.filter(c=>c.last&&c.last.from!==ME()&&(c.seen?.[ME()]||0)<c.last.t&&!c.mu?.[ME()]&&!chatReq(c)&&!((c.hid?.[ME()]||0)>=c.last.t)).length;
@@ -426,7 +426,7 @@ function allKnownPosts(){const m=new Map();[...S.posts,...S.older,...Object.valu
 const visiblePost=p=>!p.arc&&!hidden(p.u)&&canSee(p.u);
 function affinity(){if(S._aff&&S._affT>Date.now()-30000)return S._aff;const a={};for(const p of allKnownPosts())if(arr(p,'likes').includes(ME()))a[p.u]=(a[p.u]||0)+1;for(const c of S.chats)if(!c.g)for(const u of arr(c,'m'))if(u!==ME())a[u]=(a[u]||0)+2;S._aff=a;S._affT=Date.now();return a}
 function score(p,aff){const age=(Date.now()-p.t)/H,eng=Math.log1p(arr(p,'likes').length)*.35+Math.log1p(p.cc||0)*.5,rel=p.u===ME()?1.3:isFol(p.u)?1.6+Math.min(1,(aff[p.u]||0)*.1):.7;return Math.exp(-age/40)*(1+eng)*rel}
-function feedPosts0(){const all=allKnownPosts().filter(p=>p.kind!=='reel'||p.u===ME()||isFol(p.u)).filter(visiblePost).filter(p=>!muted(p.u)||p.u===ME());
+function feedPosts0(){const all=allKnownPosts().filter(p=>!S.hide?.has(p.id)).filter(p=>p.kind!=='reel'||p.u===ME()||isFol(p.u)).filter(visiblePost).filter(p=>!muted(p.u)||p.u===ME());
  if(S.feedMode==='fl')return all.filter(p=>p.u===ME()||isFol(p.u)).sort((a,b)=>b.t-a.t);
  if(S.feedMode==='fav'){const f=favs();return all.filter(p=>f.includes(p.u)).sort((a,b)=>b.t-a.t)}
  /* Gemini ile planlandı: yeni gelen gönderiler (S.fresh) kendi aralarında en yeniden eskiye, hepsinin önünde; geri kalanı puana göre */
@@ -444,7 +444,7 @@ function storyRow(){
  const mine=liveStories(ME()).length;
  return `<div class="stories"><button class="st" data-act="${mine?'mystory':'addstory'}"><span style="position:relative;display:inline-block">${av(ME(),64,mine?(hasGreen(ME())?'cf':''):'no')}${mine?'<span class="plus" data-act="addstory">+</span>':'<span class="plus">+</span>'}</span><span>Hikâyen</span></button>`+
  ids.map(u=>`<button class="st" data-story="${esc(u)}">${av(u,64)}<span>${esc(handle(u))}</span></button>`).join('')+'</div>'}
-function likeLine(p){const L=arr(p,'likes').filter(u=>!hidden(u)),n=L.length,own=p.u===ME();if(p.hl&&!own)return n?'<b>Diğerleri</b> beğendi':'';if(!n)return'İlk beğenen sen ol';const fr=L.filter(u=>isFol(u)),f=fr[0]||L.find(u=>u!==ME()&&S.users[u])||L[0];return n===1?`<b>${esc(handle(f))}</b> beğendi`:`<span class="lkav">${L.filter(u=>S.users[u]).slice(0,3).map(u=>av(u,18,'no')).join('')}</span><b>${esc(handle(f))}</b> ve <b>diğer ${(n-1).toLocaleString('tr-TR')} kişi</b> beğendi`}
+function likeLine(p){const L=arr(p,'likes').filter(u=>!(USERS_RAW[u]?hidden(u):blocked(u))),n=L.length,own=p.u===ME();if(p.hl&&!own)return n?'<b>Diğerleri</b> beğendi':'';if(!n)return'İlk beğenen sen ol';const fr=L.filter(u=>isFol(u)),f=fr[0]||L.find(u=>u!==ME()&&USERS_RAW[u])||L[0];return n===1?`<b>${esc(handle(f))}</b> beğendi`:`<span class="lkav">${L.filter(u=>USERS_RAW[u]).slice(0,3).map(u=>av(u,18,'no')).join('')}</span><b>${esc(handle(f))}</b> ve <b>diğer ${(n-1).toLocaleString('tr-TR')} kişi</b> beğendi`}
 function mediaHTML(p){const f=okF(p.f),ar=arCss(p.ar||(p.kind==='reel'?'4:5':'1:1'));
  return (p.media||[]).filter(m=>okUrl(m.url)).map((m,i)=>{const tags=arr(p,'pp').filter(t=>t.i===i&&S.users[t.u]);return `<div class="slide" style="aspect-ratio:${ar}">${m.type==='video'?`<video data-v src="${esc(tf(m.url,'c_limit,w_720,q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} muted playsinline loop preload="metadata"></video>`:imgTag(m.url,1080,'gimg',f,p.ar&&!/^\d/.test(p.ar)?`c_fill,ar_${p.ar}`:'')}${tags.length?`<div class="ptags">${tags.map(t=>`<button class="ptag" data-go="user" data-a="${esc(t.u)}" style="left:${num(t.x,5,95,50)}%;top:${num(t.y,5,95,50)}%">${esc(handle(t.u))}</button>`).join('')}</div><span class="tagic">${I.tag}</span>`:''}${p.alt&&i===0?`<span class="sr">${esc(p.alt)}</span>`:''}</div>`}).join('')}
 function postHTML(p,opts={}){
@@ -460,7 +460,7 @@ function postHTML(p,opts={}){
  ${p.nc?'':`<form class="addc" data-addc>${av(ME(),24,'no')}<input placeholder="Yorum ekle…" aria-label="Yorum ekle" maxlength="500"><span class="qe">${['❤️','🙌','🔥','😍'].map(e=>`<button type="button" data-qe="${e}">${e}</button>`).join('')}</span><button>Paylaş</button></form>`}
  <div class="when">${ago(p.t,1)}${p.arc?' · Arşivde':''}</div></div></article>`}
 const followBtn=(u,cls='')=>{const pv=U(u).priv;return isFol(u)?`<button class="btn ${cls}" data-follow="${esc(u)}">Takiptesin</button>`:pending(u)?`<button class="btn ${cls}" data-follow="${esc(u)}">İstek gönderildi</button>`:`<button class="btn pri ${cls}" data-follow="${esc(u)}">${followsMe(u)&&!pv?'Geri takip et':'Takip et'}</button>`};
-function suggHTML(){const s=Object.keys(S.users).filter(u=>u!==ME()&&!isFol(u)&&!pending(u)&&!hidden(u)&&!arr(S.me,'dis').includes(u)).sort((a,b)=>(followsMe(b)-followsMe(a))||(mutuals(b).length-mutuals(a).length)||(followers(b).length-followers(a).length)).slice(0,15);if(!s.length)return'';
+function suggHTML(){const s=Object.keys(S.users).filter(u=>u!==ME()&&!isFol(u)&&!pending(u)&&!hidden(u)&&!arr(S.me,'dis').includes(u)).sort((a,b)=>(followsMe(b)-followsMe(a))||(mutuals(b).length-mutuals(a).length)||((USERS_RAW[b]?.t||0)-(USERS_RAW[a]?.t||0))).slice(0,15);if(!s.length)return'';
  return `<section class="sugg"><h4>Senin için öneriler <button data-go="people" data-sugg="1">Tümünü gör</button></h4><div class="srow">${s.map(u=>{const mu=mutuals(u);return `<div class="scard"><button class="sx" data-dis="${esc(u)}" aria-label="Kaldır">${I.x}</button><button data-go="user" data-a="${esc(u)}">${av(u,76,'no')}</button><b>${U(u).priv?'🔒 ':''}${esc(handle(u))}</b><small>${followsMe(u)?'Seni takip ediyor':mu.length?esc(handle(mu[0]))+(mu.length>1?' ve '+(mu.length-1)+' kişi':'')+' takip ediyor':'Kare\'de yeni'}</small>${followBtn(u,'w')}</div>`}).join('')}</div></section>`}
 function instHTML(){if(!isIOS||standalone||ls.get('kare-inst'))return'';return `<div class="inst"><img src="apple-touch-icon.png" alt="" width="40" height="40"><div style="flex:1"><b>Kare'yi ana ekrana ekle</b>Safari'de <b style="display:inline">Paylaş</b> → <b style="display:inline">Ana Ekrana Ekle</b></div><button class="ib" data-act="instx" aria-label="Kapat">${I.x}</button></div>`}
 function skelPosts(n=2){return Array.from({length:n},()=>`<div class="post"><div class="ph"><div class="sk" style="width:34px;height:34px;border-radius:50%"></div><div class="sk" style="width:140px;height:12px;border-radius:6px"></div></div><div class="sk" style="aspect-ratio:1"></div><div style="padding:12px 14px"><div class="sk" style="width:60%;height:12px;border-radius:6px"></div></div></div>`).join('')}
@@ -553,12 +553,12 @@ function taggedFor(uid){const known=allKnownPosts().concat(Object.values(S.singl
  if(uid===ME())for(const n of S.notifs)if(n.k==='tag'&&n.p&&!(n.p in S.single)&&!known.some(p=>p.id===n.p)){S.single[n.p]=null;S.api.getPost(n.p).then(x=>{S.single[n.p]=x||{gone:1};draw(true)}).catch(()=>{})}
  return l.sort((a,b)=>b.t-a.t)}
 function vProfile(uid){
- if(!S.users[uid]||blockedMe(uid))return`<div class="empty"><b>Kullanıcı bulunamadı</b>Bu hesap kullanılamıyor.</div>`;
+ if(!USERS_RAW[uid]&&!UMISS.has(uid)&&S.api?.getUsers&&UID_OK.test(String(uid))){userNeed(uid);return skelPosts(1)}if(!S.users[uid]||blockedMe(uid))return`<div class="empty"><b>Kullanıcı bulunamadı</b>Bu hesap kullanılamıyor.</div>`;
  const p=U(uid),mine=uid===ME(),fs=followers(uid).filter(u=>!hidden(u)),fg=following(uid).filter(u=>!hidden(u)),see=canSee(uid),st=liveStories(uid).length&&see&&!blocked(uid),hl=S.hl[uid]||[];
  const live=S.privPosts[uid],c0=live||S.cache[uid];if(see&&!S.coCache[uid]){S.coCache[uid]=[];S.api.coPosts?.(uid).then(l=>{S.coCache[uid]=l.filter(x=>x.u!==uid);if(l.length)draw(true)}).catch(()=>{})}const c=c0?[...c0,...(S.coCache[uid]||[]).filter(x=>!c0.some(y=>y.id===x.id))]:c0;
  if(see&&!c&&!blocked(uid))loadUser(uid);else if(see&&!S.hl[uid])loadHl(uid);
  const vis=(c||[]).filter(x=>!x.arc).sort((a,b)=>(b.top||0)-(a.top||0)||b.t-a.t),posts=vis.filter(x=>x.kind!=='reel'),reels=vis.filter(x=>x.kind==='reel');
- const svd=allKnownPosts().concat(Object.values(S.single).filter(Boolean)).filter((x,i,a)=>S.saved[x.id]&&!x.gone&&a.findIndex(y=>y.id===x.id)===i).sort((a,b)=>(S.saved[b.id].t||0)-(S.saved[a.id].t||0));
+ if(mine&&ptab==='saved')Object.keys(S.saved).forEach(id=>needPost(id,'me'));const svd=allKnownPosts().concat(Object.values(S.single).filter(Boolean)).filter((x,i,a)=>S.saved[x.id]&&!x.gone&&a.findIndex(y=>y.id===x.id)===i).sort((a,b)=>(S.saved[b.id].t||0)-(S.saved[a.id].t||0));
  const mu=mine?[]:mutuals(uid),lk=okLink(p.link);
  const top=`<div class="prof"><div class="pr1"><button ${st?`data-story="${esc(uid)}"`:mine?'data-act="addstory"':''} aria-label="Hikâye" style="position:relative">${av(uid,86,st?undefined:'no')}${mine?`<span class="plus" ${st?'data-act="addstory"':''} style="width:26px;height:26px">+</span>`:''}${(mine||canSeeNote(uid))&&noteOf(uid)?`<span class="nbub pnb" data-pnb="${esc(uid)}">${esc(noteOf(uid).x)}</span>`:''}</button><div class="pr1r"><b class="pname">${esc(p.n||p.h)}</b><div class="nums"><div><b>${see&&c?nf(vis.length):'–'}</b><span>gönderi</span></div><button data-act="fs" data-u="${esc(uid)}"><b>${nf(fs.length)}</b><span>takipçi</span></button><button data-act="fg" data-u="${esc(uid)}"><b>${nf(fg.length)}</b><span>takip</span></button></div></div></div>
  <div class="bio">${p.cat?`<span class="mute">${esc(p.cat)}</span>`:''}${mine&&!p.bio?'<button class="mute" data-act="edit">Biyografi ekle</button>':rich(p.bio||'')}${lk?(()=>{const ls2=userLinks(p);return ls2.length>1?`<button class="blink" data-links="${esc(uid)}">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,32))} ve ${ls2.length-1} diğer</button>`:`<a class="blink" href="${esc(lk)}" target="_blank" rel="noopener nofollow">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,40))}</a>`})():''}</div>
@@ -577,12 +577,12 @@ async function loadUser(uid){if(S.loading?.[uid])return;(S.loading||(S.loading={
 async function loadHl(uid,quiet){if(S.hlLoading?.[uid])return;(S.hlLoading||(S.hlLoading={}))[uid]=1;try{S.hl[uid]=(await S.api.highlights(uid)).sort((a,b)=>(a.t||0)-(b.t||0))}catch(e){S.hl[uid]=[]}delete S.hlLoading[uid];if(!quiet)draw(true)}
 const findP=id=>allKnownPosts().find(x=>x.id===id)||(S.single[id]&&!S.single[id].gone?S.single[id]:null)||Object.values(S.cache).flat().find(x=>x.id===id)||Object.values(S.tagPages).flatMap(x=>x.l||[]).find(x=>x.id===id);
 function vPost(){const p=findP(cur.a);if(!p){if(!(cur.a in S.single)){S.single[cur.a]=null;S.api.getPost(cur.a).then(x=>{S.single[cur.a]=x||{gone:1};if(cur.v==='post')draw(true)}).catch(()=>{S.single[cur.a]={gone:1};draw(true)})}return skelPosts(1)}
- if(p.gone||hidden(p.u)||!canSee(p.u))return'<div class="empty"><b>Bu gönderi kullanılamıyor</b>Silinmiş ya da gizli bir hesaba ait olabilir.</div>';
+ if(p.gone||hidden(p.u)||!canSee(p.u)||(p.arc&&p.u!==ME()))return'<div class="empty"><b>Bu gönderi kullanılamıyor</b>Silinmiş ya da gizli bir hesaba ait olabilir.</div>';
  const more=(S.privPosts[p.u]||S.cache[p.u]||allKnownPosts().filter(x=>x.u===p.u)).filter(x=>x.id!==p.id&&!x.arc).slice(0,9);
  return postHTML(p,{noSugg:true})+(more.length?`<p class="sec">${esc(handle(p.u))} kullanıcısından daha fazlası</p>${gridHTML(more)}`:'')}
 function vPeople(){const a=cur.a;if(a.sugg)return vSugg();const q=(a.q||'').toLocaleLowerCase('tr');const l=a.l.filter(u=>S.users[u]&&!hidden(u)&&(!q||fold((U(u).h||'')+' '+(U(u).n||'')).includes(fold(q))));
  return `${a.l.length>6?`<div class="search" style="position:static"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="pq" type="search" placeholder="Ara" value="${esc(a.q||'')}" autocomplete="off"></label></div>`:''}`+(l.length?`<div class="ul">${l.map(u=>`<div><button data-go="user" data-a="${esc(u)}">${av(u,48)}</button><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div>${a.own&&S.me.priv?`<button class="btn" data-rmf="${esc(u)}">Çıkar</button>`:u!==ME()?followBtn(u):''}</div>`).join('')}</div>`:'<div class="empty">Kimse yok.</div>')}
-function vSugg(){const s=Object.keys(S.users).filter(u=>u!==ME()&&!isFol(u)&&!pending(u)&&!hidden(u)).sort((a,b)=>(mutuals(b).length-mutuals(a).length)||(followers(b).length-followers(a).length));
+function vSugg(){const s=Object.keys(S.users).filter(u=>u!==ME()&&!isFol(u)&&!pending(u)&&!hidden(u)).sort((a,b)=>(mutuals(b).length-mutuals(a).length)||((USERS_RAW[b]?.t||0)-(USERS_RAW[a]?.t||0)));
  return s.length?`<div class="ul">${s.map(u=>{const mu=mutuals(u);return `<div><button data-go="user" data-a="${esc(u)}">${av(u,48)}</button><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}${mu.length?' · '+esc(handle(mu[0]))+' takip ediyor':followsMe(u)?' · Seni takip ediyor':''}</small></div>${followBtn(u)}</div>`}).join('')}</div>`:'<div class="empty">Şu an öneri yok.</div>'}
 
 /* ---------- settings ---------- */
@@ -596,7 +596,7 @@ function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME
  <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${srow(I.info,'Hakkında','data-go="about"')}</div>
  <div class="sgroup"><button class="srow red" data-act="logout"><span class="sic">${I.out}</span><span class="st1">Çıkış yap</span></button><button class="srow red" data-act="delacct"><span class="sic">${I.trash}</span><span class="st1">Hesabı sil</span></button></div>`}
 function vPrivacy(){return `<div class="sgroup"><div class="srow"><span class="sic">${I.lock}</span><span class="st1">Gizli hesap<small>Hesabın gizliyken sadece onayladığın kişiler fotoğraf ve videolarını görebilir. Profil fotoğrafın, adın ve biyografin herkese açık kalır.</small></span>${tgl(S.me?.priv,'data-act="tgpriv"')}</div></div>${S.me?.priv&&requests().length?srow(I.users,'Takip istekleri','data-go="reqs"',`<span class="sval">${requests().length}</span>`):''}`}
-function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=[...new Set([...S.cf,...following(ME()),...followers(ME()),...(q?userSearch(q):[])])].filter(u=>u!==ME()&&!hidden(u)&&USERS_RAW[u]).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
+function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=[...new Set([...S.cf,...following(ME()),...followers(ME()),...(q?userSearch(q):[])])].filter(u=>u!==ME()&&!hidden(u)&&S.users[u]).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
  return `<div class="note">Yakın arkadaşlarına özel paylaştığın hikâyeleri sadece bu listedekiler görür. Listede olduklarını bilmezler. <b>${S.cf.length} kişi</b></div><div class="search" style="position:static"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="cfq" type="search" placeholder="Ara" value="${esc(cur.q2||'')}" autocomplete="off"></label></div><div class="ul">${l.map(u=>`<button data-cft="${esc(u)}">${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div><span class="chk${S.cf.includes(u)?' on g':''}">${I.check}</span></button>`).join('')||'<div class="empty">Henüz başka kullanıcı yok.</div>'}</div>`}
 function vBlocked(){const l=arr(S.me,'blk').filter(u=>S.users[u]);return l.length?`<div class="note">Engellediğin kişiler seni bulamaz, sana mesaj ya da yorum gönderemez. Engellendiklerine dair bildirim almazlar.</div><div class="ul">${l.map(u=>`<div>${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}</small></div><button class="btn" data-unblock="${esc(u)}">Engeli kaldır</button></div>`).join('')}</div>`:`<div class="empty">${I.ban}<b>Engellenen kimse yok</b></div>`}
 function vMuted(){const l=arr(S.me,'mut').filter(u=>S.users[u]);return l.length?`<div class="note">Sessize aldığın kişilerin gönderi ve hikâyeleri akışında görünmez. Bunu bilmezler.</div><div class="ul">${l.map(u=>`<div>${av(u,48,'no')}<div class="tx"><b>${esc(handle(u))}</b></div><button class="btn" data-unmute="${esc(u)}">Sesi aç</button></div>`).join('')}</div>`:`<div class="empty">${I.bellOff}<b>Sessize alınan kimse yok</b>Bir profilin ⋯ menüsünden sessize alabilirsin.</div>`}
@@ -606,7 +606,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -626,8 +626,10 @@ function vDms(){const t=cur.a||'inbox',all=S.chats.filter(c=>c.last&&!((c.hid?.[
  (q&&!shown.length&&msgResults.length?'':shown.length?`<div class="ul">${shown.map(c=>{const ci=chatInfo(c.id),l=c.last,un=l.from!==ME()&&(c.seen?.[ME()]||0)<l.t;const ty=Object.entries(c.ty||{}).some(([u,v])=>u!==ME()&&v>Date.now()-6000);
   return`<button data-go="chat" data-a="${esc(c.id)}">${ci.g?groupAv(ci,50):avOn(ci.other,56)}<div class="tx"><b style="font-weight:${un?700:500}">${esc(ci.g?ci.name||'Grup':U(ci.other).n||handle(ci.other))}</b><small style="${un?'color:var(--ink);font-weight:600':''}">${ty?'<span style="color:var(--blue)">yazıyor…</span>':msgPreview(l,ci.g)} · ${ago(l.t)}</small></div>${chatPinned(c)?`<span class="mute">${I.pin.replace('class="i"','class="i" style="width:16px;height:16px"')}</span>`:''}${c.mu?.[ME()]?`<span class="mute">${I.bellOff.replace('class="i"','class="i" style="width:16px;height:16px"')}</span>`:''}${un?'<i class="dot"></i>':''}</button>`}).join('')}</div>`:`<div class="empty">${t==='req'?'Mesaj isteğin yok.':`${I.send}<b>Mesajların</b>Arkadaşlarına özel fotoğraf ve mesaj gönder.<br><button class="btn pri" style="margin-top:14px" data-act="newdm">Mesaj gönder</button>`}</div>`)}
 let chatSub=null,chatMsgs=[],chatFor=null,tyT=0,replyTo=null;
-function openChat(cid){if(chatFor===cid)return;if(chatFor)vanishSweep(chatFor);chatSub&&chatSub();chatSub=null;chatMsgs=kareOfflineMessages(cid).slice();chatFor=cid;replyTo=null;
- const start=()=>{chatSub=S.api.watchMsgs(cid,m=>{chatMsgs=m;kareOfflineSaveMessages(cid,m);if(cur.v==='chat'&&cur.a===cid){renderChat();const last=m.at(-1),ci=chatInfo(cid);if(last&&last.from!==ME()&&!ci.req)S.api.seen(cid,last.t).catch(()=>{})}},e=>{console.warn(e);chatSub=null;if(chatFor===cid){chatFor=null;setTimeout(()=>{if(cur.v==='chat'&&cur.a===cid&&!chatFor)openChat(cid)},2000)}})};
+function chatSeenNow(cid){const l=chatMsgs.at(-1),ci=chatInfo(cid);if(chatSub&&chatFor===cid&&cur.v==='chat'&&cur.a===cid&&document.visibilityState==='visible'&&l&&l.from!==ME()&&!ci.req&&(ci.c?.seen?.[ME()]||0)<l.t)S.api.seen(cid,l.t).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(chatFor)chatSeenNow(chatFor)});
+function openChat(cid){if(chatFor===cid){chatSeenNow(cid);return}if(chatFor)vanishSweep(chatFor);chatSub&&chatSub();chatSub=null;chatMsgs=kareOfflineMessages(cid).slice();chatFor=cid;replyTo=null;S.chatStart=null;
+ const start=()=>{chatSub=S.api.watchMsgs(cid,m=>{chatMsgs=m;kareOfflineSaveMessages(cid,m);if(cur.v==='chat'&&cur.a===cid){renderChat();chatSeenNow(cid)}},e=>{console.warn(e);chatSub=null;if(chatFor===cid){chatFor=null;setTimeout(()=>{if(cur.v==='chat'&&cur.a===cid&&!chatFor)openChat(cid)},2000)}})};
  if(S.chats.some(c=>c.id===cid))start();else S.chatStart=start}
 function vChat(){const ci=chatInfo(cur.a);openChat(cur.a);const o=ci.other,blk=!ci.g&&(blocked(o)||blockedMe(o));
  const head=ci.g?`<div class="chead">${groupAv(ci,80)}<b>${esc(ci.name||'Grup')}</b><small>${ci.m.map(handle).map(esc).join(', ')}</small></div>`:`<div class="chead">${av(o,96,'no')}<b>${esc(U(o).n||handle(o))}</b><small>${esc(handle(o))} · Kare</small><small>${nf(followers(o).length)} takipçi · ${nf((S.cache[o]||S.privPosts[o]||allKnownPosts().filter(x=>x.u===o)).filter(x=>!x.arc).length)} gönderi</small>${mutuals(o).length?`<small>${esc(handle(mutuals(o)[0]))}${mutuals(o).length>1?' ve diğer '+(mutuals(o).length-1)+' kişi':''} takip ediyor</small>`:''}<button class="btn" style="margin-top:10px" data-go="user" data-a="${esc(o)}">Profili gör</button></div>`;
@@ -706,7 +708,7 @@ function comments(pid){const p=findP(pid);if(p?.nc&&p.u!==ME())return toast('Yor
   if(c('[data-go]')){close(s);const g=c('[data-go]');g.dataset.a===ME()?tab('me'):go('user',g.dataset.a);return}
   if(c('[data-mention]')){close(s);uidOfHandle(c('[data-mention]').dataset.mention).then(u=>{if(u)u===ME()?tab('me'):go('user',u);else toast('Kullanıcı bulunamadı')});return}
   if(c('[data-hashtag]')){close(s);go('tag',c('[data-hashtag]').dataset.hashtag)}});
- s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);await addComment(pid,x,re)};
+ s.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value='';const re=S.openC.re;S.openC.re=null;s.querySelector('#rpl').innerHTML='';if(re)S.openC.open.add(re.id);if(!await addComment(pid,x,re)&&!inp.value)inp.value=x};
  setTimeout(()=>inp.focus(),350)}
 function renderComments(){const o=S.openC;if(!o||!document.body.contains(o.s))return;const p=findP(o.pid),own=p?.u===ME();
  const rstd=arr(U(p?.u),'rst'),list=o.list.filter(c=>!hidden(c.u)&&!(own&&c.u!==ME()&&hiddenWord(c.x))&&!(rstd.includes(c.u)&&c.u!==ME()&&!own)),kids=id=>list.filter(c=>c.re===id);
@@ -720,7 +722,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  try{await S.api.addComment(pid,{x:x.slice(0,500),t:Date.now(),...(re?{re:re.id}:{})});if(p&&!S.openC)p.cc=(p.cc||0)+1;
  const th=thumbOf(p),sent=new Set([ME()]);if(re&&!sent.has(re.u)){sent.add(re.u);S.api.notify(re.u,{k:'reply',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
  if(p&&!sent.has(p.u)){sent.add(p.u);S.api.notify(p.u,{k:'comment',p:pid,x:x.slice(0,80),th}).catch(()=>{})}
- Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}}catch(e){err(e)}}
+ Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}return true}catch(e){err(e)}}
 
 /* ---------- music ---------- */
 function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
@@ -786,8 +788,8 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
   if(ed==='prev'){E.step--;return R()}
   if(ed==='next'){E.step++;if(E.step===1){E.i=E.items.findIndex(x=>!x.isV);if(E.i<0)E.i=0}return R()}
   if(ed==='add'){const more=await pick(true);for(const f of more.slice(0,20-E.items.length)){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(x){continue}}E.items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}return R()}
-  if(ed==='left'&&E.i>0){[E.items[E.i-1],E.items[E.i]]=[E.items[E.i],E.items[E.i-1]];E.i--;return R()}
-  if(ed==='right'&&E.i<E.items.length-1){[E.items[E.i+1],E.items[E.i]]=[E.items[E.i],E.items[E.i+1]];E.i++;return R()}
+  if(ed==='left'&&E.i>0){E.tags.forEach(t=>t.i=t.i===E.i?E.i-1:t.i===E.i-1?E.i:t.i);[E.items[E.i-1],E.items[E.i]]=[E.items[E.i],E.items[E.i-1]];E.i--;return R()}
+  if(ed==='right'&&E.i<E.items.length-1){E.tags.forEach(t=>t.i=t.i===E.i?E.i+1:t.i===E.i+1?E.i:t.i);[E.items[E.i+1],E.items[E.i]]=[E.items[E.i],E.items[E.i+1]];E.i++;return R()}
   if(ed==='del'){URL.revokeObjectURL(it.url);E.items.splice(E.i,1);E.tags=E.tags.filter(x=>x.i!==E.i).map(x=>({...x,i:x.i>E.i?x.i-1:x.i}));if(!E.items.length)return close(s);E.i=Math.min(E.i,E.items.length-1);return R()}
   if(ed==='reset'){it.adj={};return R()}
   if(ed==='music'){const m=await musicSheet();if(m){E.mu=m;R()}return}
@@ -805,7 +807,7 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
      else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),1080),blob=await canvasBlob(cv,'image/jpeg',.9);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
     if(E.mu)msg.textContent='Müzik yükleniyor…';const m=await uploadMusic(E.mu);const cap=(E.cap||'').trim().slice(0,2200),t2=Date.now();
     const arKey=E.arKey==='o'?String(Math.round(ar*100)/100):E.arKey;
-    const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:tf(media[0].url,'c_fill,ar_1:1,w_120')}).catch(()=>{});
+    const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:thumbOf({media})}).catch(()=>{});
     notifyNew(cap,id,media[0],E.tags.map(x=>x.u));s._ok=true;close(s);tab('home');if(E.opts.toStory)setTimeout(()=>shareToStory({id,u:ME(),media,cap,t:t2,kind:'post'}),650);if(E.draftId)DB.del(E.draftId).then(syncDrafts,()=>{});toast('Gönderin paylaşıldı')}
    catch(er){err(er);b.disabled=false;msg.textContent=''}}});
  s.addEventListener('input',e=>{const k=e.target.dataset.adj;if(k){const it=E.items[E.i];it.adj[k]=+e.target.value;s.querySelector('#av-'+k).textContent=Math.round(it.adj[k]*100);schedPreview(s,it,arVal())}
@@ -975,7 +977,7 @@ async function addStory(preset){loadStoryFonts();let file=preset?.file||null;con
     else{main=await upload(file,f=>bar.style.width=f*80+'%');if(E.strokes.length){const pc=document.createElement('canvas');pc.width=720;pc.height=1280;pc.getContext('2d').drawImage(dc,0,0,720,1280);const r=await uploadBlob(await canvasBlob(pc,'image/png'));dr=r.url}}
     const m=await uploadMusic(E.mu);bar.style.width='100%';
     const st=inter.map(o=>({k:o.k,x:Math.round(o.x*10)/10,y:Math.round(o.y*10)/10,s:Math.round((o.s||8)*10)/10,r:o.r||0,...(o.q?{q:o.q}:{}),...(o.o?{o:o.o}:{}),...(o.a!==undefined?{a:o.a}:{}),...(o.e?{e:o.e}:{}),...(o.at?{at:o.at}:{}),...(o.u?{u:o.u}:{}),...(o.url?{url:o.url}:{}),...(o.p?{p:o.p}:{})}));
-    const ov=isV&&!bgp?flat.map(o=>({k:o.k,v:o.v,x:o.x,y:o.y,s:o.s,r:o.r||0,c:o.c||'#ffffff',f:o.f||0,bg:!!o.bg})):[];
+    const ov=isV&&!bgp?flat.map(o=>({k:o.k,v:o.v,x:o.x,y:o.y,s:o.s,r:o.r||0,c:o.c||'#ffffff',f:o.f||0,bg:o.bg===true?1:num(o.bg,0,2,0),a:o.a||'c'})):[];
     const sid=(await S.api.addStory({url:main.url,type:isV&&!bgp?'video':'image',dur:Math.min(60,main.dur||0),t:t2,day:dayKey(t2),cf:restricted,gr:cf,aud:restricted?aud.slice(0,500):[],ov,st,...(dr?{dr}:{}),...(m?{mu:m}:{})}))?.id;
     st.filter(o=>o.k==='men'&&o.u&&o.u!==ME()).forEach(o=>S.api.notify(o.u,{k:'smention',th:tf(main.url,'c_fill,ar_1:1,w_120')}).catch(()=>{}));
     s._ok=true;close(s);toast(cf?'Yakın arkadaşlarınla paylaşıldı':'Hikâyen paylaşıldı')}
@@ -1022,7 +1024,7 @@ function stickerSheet(E,paint){const s=sheet('Çıkartmalar',`<div class="stkgri
 let SV=null;
 function storyQueue(start){const users=[...new Set(S.stories.filter(s=>s.u!==ME()&&Date.now()-s.t<DAY&&S.users[s.u]&&!hidden(s.u)&&!muted(s.u)).map(s=>s.u))].sort((a,b)=>allSeen(a)-allSeen(b)||(liveStories(b).at(-1)?.t||0)-(liveStories(a).at(-1)?.t||0));const i=users.indexOf(start);return i<0?[start]:users.slice(i)}
 function openStory(uid,hl,single){loadStoryFonts();const hlRef=hl||null;
- let list;if(hl)list=[{u:uid,hl:1,items:hl.items.map((x,i)=>({...x,id:hl.id+'_'+i,u:uid}))}];
+ let list;if(hl)list=[{u:uid,hl:1,items:hl.items.map((x,i)=>({...x,id:x.sid||hl.id+'_'+i,u:uid}))}];
  else if(single)list=[{u:uid,hl:1,items:[single]}];
  else list=(uid===ME()?[uid]:storyQueue(uid)).map(u=>({u,items:liveStories(u)}));
  list=list.filter(x=>x.items.length);if(!list.length)return;
@@ -1053,7 +1055,7 @@ function pause(y){if(!SV)return;if(y&&!SV.paused){SV.paused=true;SV.e=performanc
 function segDur(it){return it.type==='video'?Math.max(3,Math.min(60,it.dur||15))*1000:it.st?.length?8000:5500}
 function jumpUser(d){const n=SV.ui+d;if(n<0||n>=SV.list.length)return closeStory();SV.ui=n;const g=SV.list[n];SV.i=g.hl?0:Math.max(0,g.items.findIndex(s=>!S.seenIds.has(s.id)));showSeg();const sw=SV.el.querySelector('.sw');sw.classList.remove('cubeL','cubeR');void sw.offsetWidth;sw.classList.add(d>0?'cubeL':'cubeR')}
 async function loadVotes(it){const p=(it.st||[]).find(o=>['poll','quiz','sld'].includes(o.k));if(!p)return;try{const l=await S.api.votes(it.id),c=[0,0,0,0];let mine=null;l.forEach(v=>{if(v.o>=0&&v.o<=3&&p.k!=='sld')c[v.o]++;if(v.id===ME())mine=v.o});if(mine!==null||it.u===ME()){S.votes[it.id]={c,mine,l};if(SV?.cur===it)paintStk(it)}}catch(e){}}
-function paintStk(it){const box=SV?.el.querySelector('.ovl.ovst');if(!box)return;box.innerHTML=ovLayer((it.st||[]).map(o=>({...o,sid:it.id,u:o.k==='q'?it.u:o.u})))}
+function paintStk(it){const box=SV?.el.querySelector('.ovl.ovst');if(!box)return;(it.st||[]).forEach(o=>{if(o.k==='post'&&o.p&&!findP(o.p)&&!(o.p in S.single)){S.single[o.p]=null;S.api.getPost(o.p).then(x=>{S.single[o.p]=x||{gone:1};if(SV?.cur===it)paintStk(it)}).catch(()=>{S.single[o.p]={gone:1}})}});box.innerHTML=ovLayer((it.st||[]).map(o=>({...o,sid:it.id,u:o.k==='q'?it.u:o.u})))}
 function showSeg(){const g=SV.list[SV.ui],it=g.items[SV.i];if(!it)return closeStory();const u=g.u,mine=u===ME();SV.cur=it;
  if(!g.hl){markSeen(it.id);if(!mine&&!S.viewed.has(it.id)){S.viewed.add(it.id);S.api.addView(it.id).catch(()=>{})}}
  const media=it.type==='video'?`<video src="${esc(tf(it.url,'q_auto'))}" playsinline autoplay ${it.mu||S.sMute?'muted':''}></video>`:`<img src="${esc(tf(it.url,'c_limit,w_1080,q_auto,f_auto'))}" alt="">`;
@@ -1083,28 +1085,29 @@ document.addEventListener('click',async e=>{if(!SV||!e.target.closest('.story'))
  if(c('[data-qask]')){if(u===ME())return showActivity(it);const s=storySheet(`<label class="fld"><span>${esc((it.st||[]).find(o=>o.k==='q')?.q||'Soru')}</span><textarea id="qa" rows="3" maxlength="200" placeholder="Yanıtını yaz…"></textarea></label><button class="btn pri big w" data-ok>Gönder</button>`,'Yanıtla');setTimeout(()=>s.querySelector('#qa').focus(),300);
   s.querySelector('[data-ok]').onclick=async()=>{const x=s.querySelector('#qa').value.trim();if(!x)return;try{await S.api.answer(it.id,x);S.api.notify(u,{k:'ans',x:x.slice(0,80),th:tf(it.url,'c_fill,ar_1:1,w_120')}).catch(()=>{});close(s);toast('Yanıtın gönderildi')}catch(er){err(er)}};return}
  if(c('[data-views]'))return showActivity(it);
- if(c('[data-smenu]')){pause(true);SV.hold=true;const items=u===ME()&&g.hl&&SV.hlRef?[{t:'Öne çıkanı düzenle',ic:I.edit,f:()=>{closeStory();hlEdit(u,SV.hlRef)}}]:u===ME()&&!g.hl?[{t:'Etkinlik',ic:I.eye,f:()=>showActivity(it)},{t:'Öne çıkanlara ekle',ic:I.star,f:()=>addToHighlight(it)},{t:'Fotoğrafı kaydet',ic:I.arch,f:()=>{window.open(tf(it.url,'fl_attachment'),'_blank')}},{t:'Sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Hikâye silinsin mi?','','Sil',()=>{S.api.delStory(it.id).then(()=>toast('Hikâye silindi'),err);closeStory()})}]
+ if(c('[data-smenu]')){pause(true);SV.hold=true;const items=u===ME()&&g.hl&&SV.hlRef?[{t:'Öne çıkanı düzenle',ic:I.edit,f:()=>{const h=SV.hlRef;closeStory();hlEdit(u,h)}}]:u===ME()&&!g.hl?[{t:'Etkinlik',ic:I.eye,f:()=>showActivity(it)},{t:'Öne çıkanlara ekle',ic:I.star,f:()=>addToHighlight(it)},{t:'Fotoğrafı kaydet',ic:I.arch,f:()=>{window.open(tf(it.url,'fl_attachment'),'_blank')}},{t:'Sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Hikâye silinsin mi?','','Sil',()=>{S.api.delStory(it.id).then(()=>toast('Hikâye silindi'),err);closeStory()})}]
   :[u!==ME()?{t:muted(u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(u)}:null,u!==ME()?{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('story',it.id)}:null,{t:'Profile git',ic:I.users,f:()=>{closeStory();u===ME()?tab('me'):go('user',u)}}];
   const m=menuSheet(items);m.style.zIndex=70;m.onclose=()=>{if(SV){SV.hold=false;pause(false)}}}});
 async function showActivity(it){const s=storySheet('<div class="empty">Yükleniyor…</div>','Etkinlik');try{const [vw,vt,an]=await Promise.all([S.api.views(it.id),(it.st||[]).some(o=>['poll','quiz','sld'].includes(o.k))?S.api.votes(it.id):[],(it.st||[]).some(o=>o.k==='q')?S.api.answers(it.id):[]]);
+ {const miss=[...new Set([...vw,...vt,...an].map(x=>x.id))].filter(x=>UID_OK.test(x)&&!(x in USERS_RAW));if(miss.length&&S.api.getUsers)try{usersPut(await S.api.getUsers(miss))}catch(_){}}
  const poll=(it.st||[]).find(o=>o.k==='poll'),quiz=(it.st||[]).find(o=>o.k==='quiz'),sld=(it.st||[]).find(o=>o.k==='sld');const vl=vw.filter(x=>S.users[x.id]).sort((a,b)=>b.t-a.t);
  s.querySelector('.cbody').innerHTML=(quiz?`<p class="sec" style="padding:4px 0">Test: ${esc(quiz.q||'')}</p>${(quiz.o||[]).map((t,j)=>`<div class="pres"><b>${j===num(quiz.a,0,3,0)?'✓ ':''}${esc(t)}</b> · ${vt.filter(v=>v.o===j).length} kişi<div class="stack2">${vt.filter(v=>v.o===j&&S.users[v.id]).slice(0,8).map(v=>av(v.id,24,'no')).join('')}</div></div>`).join('')}`:'')+(sld?`<p class="sec" style="padding:4px 0">${esc(sld.e||'😍')} ${esc(sld.q||'Kaydırıcı')} · ortalama %${vt.length?Math.round(vt.reduce((a,v)=>a+(+v.o||0),0)/vt.length):0}</p><div class="ul" style="margin:0 -16px">${vt.filter(v=>S.users[v.id]).sort((a,b)=>b.o-a.o).map(v=>`<div>${av(v.id,32,'no')}<div class="tx"><b>${esc(handle(v.id))}</b></div><span class="slres"><i style="width:${+v.o||0}%"></i></span><b>%${+v.o||0}</b></div>`).join('')}</div>`:'')+(poll?`<p class="sec" style="padding:4px 0">Anket: ${esc(poll.q||'')}</p>${[0,1].map(j=>`<div class="pres"><b>${esc(poll.o?.[j]||'')}</b> · ${vt.filter(v=>v.o===j).length} oy<div class="stack2">${vt.filter(v=>v.o===j&&S.users[v.id]).slice(0,8).map(v=>av(v.id,24,'no')).join('')}</div></div>`).join('')}`:'')+
  (an.length?`<p class="sec" style="padding:12px 0 4px">Yanıtlar (${an.length})</p><div class="ul" style="margin:0 -16px">${an.filter(a=>S.users[a.id]).map(a=>`<div>${av(a.id,40,'no')}<div class="tx"><b>${esc(handle(a.id))}</b><small style="color:var(--ink)">${esc(a.x)}</small></div><button class="btn sm" data-ansrep="${esc(a.id)}|${esc(a.x)}">Yanıtla</button></div>`).join('')}</div>`:'')+
  `<p class="sec" style="padding:12px 0 4px">${I.eye.replace('class="i"','class="i" style="display:inline;width:18px;height:18px;vertical-align:-3px"')} ${vl.length} kişi gördü</p>`+(vl.length?`<div class="ul" style="margin:0 -16px">${vl.map(x=>`<div>${av(x.id,40,'no')}<div class="tx"><b>${esc(handle(x.id))}</b><small>${ago(x.t)}</small></div>${arr(it,'likers').includes(x.id)?'<span style="color:var(--red)">♥</span>':''}<button class="ib" data-go2="${esc(cidOf(x.id))}" aria-label="Mesaj">${I.send}</button></div>`).join('')}</div>`:'<p class="mute">Henüz kimse görmedi.</p>');
- s.addEventListener('click',e=>{const b=e.target.closest('[data-go2]');if(b){close(s);closeStory();go('chat',b.dataset.go2)}const r=e.target.closest('[data-ansrep]');if(r){const [uid,x]=r.dataset.ansrep.split('|');close(s);closeStory();go('chat',cidOf(uid));setTimeout(()=>{const i=$('#cin');if(i){i.value='“'+x.slice(0,60)+'” → ';i.focus()}},400)}})}catch(e){s.querySelector('.cbody').innerHTML='<div class="empty">Yüklenemedi.</div>'}}
+ s.addEventListener('click',e=>{const b=e.target.closest('[data-go2]');if(b){close(s);closeStory();go('chat',b.dataset.go2)}const r=e.target.closest('[data-ansrep]');if(r){const ar=r.dataset.ansrep,k=ar.indexOf('|'),uid=ar.slice(0,k),x=ar.slice(k+1);close(s);closeStory();go('chat',cidOf(uid));setTimeout(()=>{const i=$('#cin');if(i){i.value='“'+x.slice(0,60)+'” → ';i.focus()}},400)}})}catch(e){s.querySelector('.cbody').innerHTML='<div class="empty">Yüklenemedi.</div>'}}
 
 /* ---------- highlights ---------- */
-function addToHighlight(it){const mine=S.hl[ME()]||[];const s=storySheet(`<div class="ul" style="margin:0 -16px"><button data-nh>${`<span class="hic">${I.plus}</span>`}<div class="tx"><b>Yeni öne çıkan</b></div></button>${mine.map(h=>`<button data-hid="${esc(h.id)}"><span class="hlc">${thumb(h.cover||h.items?.[0],120)}</span><div class="tx"><b>${esc(h.title)}</b><small>${(h.items||[]).length} hikâye</small></div></button>`).join('')}</div>`,'Öne çıkanlara ekle');
- const item={url:it.url,type:it.type,t:it.t,...(it.mu?{mu:it.mu}:{}),...(it.ov?.length?{ov:it.ov}:{}),...(it.st?.length?{st:it.st}:{}),...(it.dr?{dr:it.dr}:{})};
+async function addToHighlight(it){if(!S.hl[ME()])await loadHl(ME(),true);if(!SV)return;const mine=S.hl[ME()]||[];const s=storySheet(`<div class="ul" style="margin:0 -16px"><button data-nh>${`<span class="hic">${I.plus}</span>`}<div class="tx"><b>Yeni öne çıkan</b></div></button>${mine.map(h=>`<button data-hid="${esc(h.id)}"><span class="hlc">${thumb(h.cover||h.items?.[0],120)}</span><div class="tx"><b>${esc(h.title)}</b><small>${(h.items||[]).length} hikâye</small></div></button>`).join('')}</div>`,'Öne çıkanlara ekle');
+ const item={sid:it.id,url:it.url,type:it.type,t:it.t,...(it.mu?{mu:it.mu}:{}),...(it.ov?.length?{ov:it.ov}:{}),...(it.st?.length?{st:it.st}:{}),...(it.dr?{dr:it.dr}:{})};
  s.addEventListener('click',async e=>{if(e.target.closest('[data-nh]')){close(s);const t=await promptSheet('Öne çıkan adı','Örn: Tatil',16);if(!t)return;try{await S.api.addHighlight({title:t,items:[item],t:Date.now()});delete S.hl[ME()];loadHl(ME());toast('Öne çıkanlara eklendi')}catch(er){err(er)}return}
-  const b=e.target.closest('[data-hid]');if(!b)return;const h=mine.find(x=>x.id===b.dataset.hid);close(s);try{await S.api.delHighlight(h.id);await S.api.addHighlight({title:h.title,cover:h.cover||null,items:[...(h.items||[]),item].slice(-100),t:h.t||Date.now()});delete S.hl[ME()];loadHl(ME());toast(h.title+' öne çıkanına eklendi')}catch(er){err(er)}})}
+  const b=e.target.closest('[data-hid]');if(!b)return;const h=mine.find(x=>x.id===b.dataset.hid);close(s);try{await S.api.updateHighlight(h.id,{items:[...(h.items||[]),item].slice(-100)});delete S.hl[ME()];loadHl(ME());toast(h.title+' öne çıkanına eklendi')}catch(er){err(er)}})}
 function promptSheet(title,ph,max=60,val=''){return new Promise(res=>{const s=sheet(title,`<input class="pin1" id="pi" maxlength="${max}" placeholder="${esc(ph)}" value="${esc(val)}"><button class="btn pri big w" data-ok>Tamam</button>`);let done=false;s.onclose=()=>{if(!done)res(null)};setTimeout(()=>s.querySelector('#pi').focus(),300);
  s.querySelector('[data-ok]').onclick=()=>{done=true;const v=s.querySelector('#pi').value.trim();close(s);res(v||null)};s.querySelector('#pi').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();s.querySelector('[data-ok]').click()}})})}
 async function newHighlight(){const mine=S.stories.filter(s=>s.u===ME()).sort((a,b)=>b.t-a.t);if(!mine.length)return toast('Önce bir hikâye paylaş, sonra öne çıkanlara ekleyebilirsin');const sel=[];
  const s=sheet('Yeni öne çıkan',`<label class="fld"><span>Başlık</span><input id="ht" maxlength="16" placeholder="Örn: Tatil"></label><span class="hint">Hikâyeleri seç. İlk seçtiğin kapak olur.</span><div class="pick">${mine.map(x=>`<button data-sid="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><b class="pn"></b></button>`).join('')}</div>`,{nx:'<button class="nx" data-ok>Ekle</button>'});
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-sid]');if(b){const id=b.dataset.sid,k=sel.indexOf(id);k<0?sel.push(id):sel.splice(k,1);s.querySelectorAll('[data-sid]').forEach(x=>{const n=sel.indexOf(x.dataset.sid);x.classList.toggle('on',n>=0);x.querySelector('.pn').textContent=n>=0?n+1:''});return}
   const ok=e.target.closest('[data-ok]');if(!ok||ok.disabled)return;if(!sel.length)return toast('En az bir hikâye seç');const title=s.querySelector('#ht').value.trim()||'Öne çıkan';ok.disabled=true;
-  try{const items=sel.map(id=>mine.find(x=>x.id===id)).map(x=>({url:x.url,type:x.type,t:x.t,...(x.mu?{mu:x.mu}:{}),...(x.ov?.length?{ov:x.ov}:{}),...(x.st?.length?{st:x.st}:{}),...(x.dr?{dr:x.dr}:{})}));await S.api.addHighlight({title:title.slice(0,16),cover:items[0],items,t:Date.now()});close(s);delete S.hl[ME()];loadHl(ME());toast('Öne çıkanlara eklendi')}catch(er){err(er);ok.disabled=false}})}
+  try{const items=sel.map(id=>mine.find(x=>x.id===id)).map(x=>({sid:x.id,url:x.url,type:x.type,t:x.t,...(x.mu?{mu:x.mu}:{}),...(x.ov?.length?{ov:x.ov}:{}),...(x.st?.length?{st:x.st}:{}),...(x.dr?{dr:x.dr}:{})}));await S.api.addHighlight({title:title.slice(0,16),cover:items[0],items,t:Date.now()});close(s);delete S.hl[ME()];loadHl(ME());toast('Öne çıkanlara eklendi')}catch(er){err(er);ok.disabled=false}})}
 
 /* emoji slider interaction in the story viewer */
 document.addEventListener('pointerdown',e=>{const tr=e.target.closest('.story [data-sld]');if(!tr||!SV)return;const it=SV.cur,g=SV.list[SV.ui];if(g.u===ME()||S.votes[it.id])return;e.preventDefault();e.stopPropagation();pause(true);SV.hold=true;
@@ -1124,23 +1127,24 @@ const pio=new IntersectionObserver(es=>{for(const e of es){const a=e.target,v=a.
 function observeMedia(){const current=new Set(document.querySelectorAll('.post'));for(const a of observedPosts)if(!document.contains(a)){pio.unobserve(a);observedPosts.delete(a)}for(const a of current)if(!observedPosts.has(a)){observedPosts.add(a);pio.observe(a)}}
 let rio=null;
 function bindReels(){const box=$('#reels');if(!box)return;
- if(!rio||rio.root!==box){rio&&rio.disconnect();rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(!v)return;if(e.isIntersecting){const fresh=box._cur!==r;box._cur=r;v.muted=S.muted||!!p?.mu;if(fresh)v.currentTime=0;v.play().catch(()=>{});if(fresh){if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}}else v.pause()}),{root:box,threshold:.7})}
+ if(!rio||rio.root!==box){rio&&rio.disconnect();rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(!v)return;if(e.isIntersecting){const fresh=box._cur!==r;box._cur=r;v.muted=S.muted||!!p?.mu;if(fresh)v.currentTime=0;v.play().catch(()=>{if(!v.muted){v.muted=true;v.play().catch(()=>{})}});if(fresh){if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}}else v.pause()}),{root:box,threshold:.7})}
  box.querySelectorAll('.reel').forEach(r=>{if(!r._ob){r._ob=1;rio.observe(r)}const v=r.querySelector('video'),bar=r.querySelector('.rprog i');if(!v||v._tu)return;v._tu=1;v.addEventListener('timeupdate',()=>{if(v.duration&&!r.classList.contains('seeking'))bar.style.width=(v.currentTime/v.duration*100)+'%'})});reelsExtra(box)}
 function carSync(c,show){const i=Math.round(c.scrollLeft/c.clientWidth),a=c.closest('.post');if(!a)return;a.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',i===j));const n=a.querySelector('.cnt');if(n){n.textContent=(i+1)+'/'+c.children.length;if(show){n.classList.add('show');clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),1500)}}}
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b){if(c.scrollLeft>0)carSync(c);return}c._b=1;c.addEventListener('scroll',()=>carSync(c,1),{passive:true})})}
 
 /* ---------- chat actions ---------- */
+function takeReply(cid){if(!replyTo||cur.v!=='chat'||cur.a!==cid)return null;const r={id:replyTo.id,x:rpText(replyTo).slice(0,80),from:replyTo.from};replyTo=null;paintReply();return r}
 async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg.k!=='sys')msg.vm=1;if(!ci.g&&(blocked(ci.other)||blockedMe(ci.other))){if(ob0)outboxFail(ob0,{code:'permission-denied'});else toast('Bu kişiyle mesajlaşamazsın');return}
  /* tekrar denemede (ob0) ilk zaman damgası korunur; yeni mesajlar ve iletilenler her zaman şimdiki zamanı alır */
  msg.t=ob0&&ob0.t>0?ob0.t:Date.now();
  if(ob0){ob0.t=msg.t;ob0.pending=1;ob0.failed=0}
- if(replyTo&&cur.v==='chat'&&cur.a===cid){msg.rp={id:replyTo.id,x:rpText(replyTo).slice(0,80),from:replyTo.from};replyTo=null;paintReply()}
+ const rp0=ob0?ob0.rp:msg.k==='sys'?null:takeReply(cid);if(rp0)msg.rp=rp0;
  const ob=ob0||outboxAdd(cid,msg);
  /* If a previous attempt reached Firestore but its acknowledgement was lost, don't send the same visible message twice. */
  const already=!!ob0&&chatMsgs.some(m=>m.from===ME()&&m.t===msg.t&&m.k===msg.k&&(msg.k==='t'||msg.k==='sys'?m.x===msg.x:m.url===msg.url));
- if(already){outboxDone(ob);return}
+ if(already){outboxDone(ob);return true}
  ob.mid=ob.mid||`${ME()}_${msg.t}_${Math.random().toString(36).slice(2,8)}`;
- try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()},ob.mid);outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
+ try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()},ob.mid);outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}return true}catch(e){outboxFail(ob,e);return false}}
 const sendDM=(u,msg)=>sendTo(cidOf(u),msg);
 let rec=null,recT=null,recBusy=false;
 async function startRec(hold){if(rec||recBusy)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
@@ -1156,7 +1160,7 @@ function stopRec(send){if(!rec)return;const r=rec;rec=null;clearInterval(recT);c
  try{r.mr.stop()}catch(e){r.st.getTracks().forEach(t=>t.stop());toast('Ses kaydı durdurulamadı')}const b=$('#cbar');if(b)b.innerHTML=barHTML()}
 function playVoice(url){if(vAu.dataset.src===url&&!vAu.paused){vAu.pause();return renderChat()}vAu.src=url;vAu.dataset.src=url;vAu.play().catch(()=>toast('Ses çalınamadı'));vAu.onended=vAu.onpause=()=>renderChat();renderChat()}
 async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
-  const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{})});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.02;ob.pending=1;ob.failed=0;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
+  const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{}),...((r=>r?{rp:r}:{})(takeReply(cid)))});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.02;ob.pending=1;ob.failed=0;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
   try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{}),...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
  const s=sheet('',`<div class="rxbar">${['❤️','😂','😮','😢','😡','👍'].map(e=>`<button data-rx="${e}" class="${m.re?.[ME()]===e?'on':''}">${e}</button>`).join('')}<button data-rxp class="rxp" aria-label="Diğer emojiler">${I.plus}</button></div><div class="menu">
@@ -1202,7 +1206,7 @@ function sharePost(p){const sel=new Set();const chats=S.chats.filter(c=>c.last&&
  const paint=()=>{const q=s.querySelector('#shq').value.toLocaleLowerCase('tr');s.querySelector('#shg').innerHTML=ids.map(cid=>{const ci=chatInfo(cid),name=ci.g?ci.name||'Grup':U(ci.other).n||handle(ci.other);if(q&&!(name+' '+(ci.other?handle(ci.other):'')).toLocaleLowerCase('tr').includes(q))return'';return `<button data-to="${esc(cid)}" class="${sel.has(cid)?'on':''}">${ci.g?groupAv(ci,52):av(ci.other,60,'no')}<span>${esc(name)}</span><i class="chk${sel.has(cid)?' on':''}">${I.check}</i></button>`}).join('')||'<div class="empty" style="grid-column:1/-1">Kimse yok.</div>';s.querySelector('#shm').style.display=sel.size?'':'none'};
  paint();s.querySelector('#shq').oninput=paint;
  s.addEventListener('click',async e=>{const b=e.target.closest('[data-to]');if(b){const c=b.dataset.to;sel.has(c)?sel.delete(c):sel.add(c);return paint()}
-  if(e.target.closest('[data-send]')){const x=s.querySelector('#shx').value.trim(),to=[...sel];close(s);for(const cid of to){await sendTo(cid,{k:'post',p:p.id,x:''});if(x)await sendTo(cid,{k:'t',x})}toast(to.length>1?to.length+' sohbete gönderildi':'Gönderildi');return}
+  if(e.target.closest('[data-send]')){const x=s.querySelector('#shx').value.trim(),to=[...sel];close(s);let ok=0;for(const cid of to){if(await sendTo(cid,{k:'post',p:p.id,x:''}))ok++;if(x)await sendTo(cid,{k:'t',x})}if(ok)toast(ok>1?ok+' sohbete gönderildi':'Gönderildi');return}
   const k=e.target.closest('[data-sh]')?.dataset.sh;if(!k)return;close(s);
   if(k==='copy')copyLink('#p-'+p.id);
   if(k==='native')navigator.share({title:'Kare',text:(p.cap||'').slice(0,80),url:location.href.split('#')[0]+'#p-'+p.id}).catch(()=>{});
@@ -1229,7 +1233,7 @@ function editProfile(){let nav=null;const me=S.me;const s=sheet('Profili düzenl
   const p={n:s.querySelector('#en').value.trim().slice(0,30),bio:s.querySelector('#eb').value.trim().slice(0,150),cat:s.querySelector('#ec').value.trim().slice(0,30),link:links[0]||'',links};
   if(nav==='rm')p.av='';else if(nav){b.textContent='Yükleniyor…';const c=document.createElement('canvas'),im=await fileImage(nav),m=Math.min(im.width,im.height);c.width=c.height=640;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,640,640);p.av=(await uploadBlob(await canvasBlob(c))).url}
   await S.api.updateMe(p);close(s);toast('Profil güncellendi')}catch(er){err(er);b.disabled=false;b.textContent='Bitti'}}}
-async function setPrivate(on){try{const patch={priv:on};if(on)patch.ok=[...new Set([...arr(S.me,'ok'),...followers(ME())])];await S.api.updateMe(patch);
+async function setPrivate(on){try{const patch={priv:on};if(on){const fl=S.api.followersOf?(await S.api.followersOf(ME())).map(x=>x.id).filter(x=>x!==ME()&&!blocked(x)):followers(ME());patch.ok=[...new Set([...arr(S.me,'ok'),...fl])]}await S.api.updateMe(patch);
  const mine=S.privPosts[ME()]||await S.api.userPosts(ME());await S.api.batchPosts(mine.map(p=>[p.id,on||p.arc?{pt:0,rt:0,pub:false}:{pt:p.t,rt:p.kind==='reel'?p.t:0,pub:true}]));toast(on?'Hesabın artık gizli':'Hesabın artık herkese açık')}catch(e){err(e)}}
 function confirmBlock(u){confirmSheet(esc(handle(u))+' engellensin mi?','Seni Kare\'de bulamaz, profilini, gönderilerini ve hikâyelerini göremez. Engellendiğine dair bildirim almaz.','Engelle',()=>block(u))}
 async function block(u){const blk=[...new Set([...arr(S.me,'blk'),u])],ok=arr(S.me,'ok').filter(x=>x!==u),fol=arr(S.me,'fol').filter(x=>x!==u);try{await S.api.updateMe({blk,ok,fol});if(S.cf.includes(u)){S.cf=S.cf.filter(x=>x!==u);S.api.setCF(S.cf).catch(()=>{})}toast(handle(u)+' engellendi')}catch(e){err(e)}}
@@ -1253,7 +1257,7 @@ async function deleteAccount(){const last=+new Date(S.au?.metadata?.lastSignInTi
 
 /* ---------- post actions ---------- */
 async function toggleLike(p,only){const me=ME(),y=!arr(p,'likes').includes(me);if(only&&!y)return;p.likes=y?[...arr(p,'likes'),me]:arr(p,'likes').filter(x=>x!==me);draw(true);if(y){haptic();document.querySelectorAll(`[data-id="${CSS.escape(p.id)}"] [data-like]`).forEach(b=>{b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')})}
- try{await S.api.like(p.id,y);if(y&&p.u!==me)S.api.notify(p.u,{k:'like',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){err(e)}}
+ try{await S.api.like(p.id,y);if(y&&p.u!==me)S.api.notify(p.u,{k:'like',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){p.likes=y?arr(p,'likes').filter(x=>x!==me):[...arr(p,'likes'),me];draw(true);err(e)}}
 async function toggleFollow(u){if(blockedMe(u))return toast('Bu kullanıcıyı takip edemezsin');const was=arr(S.me,'fol').includes(u);
  const doit=async()=>{const fol=was?arr(S.me,'fol').filter(x=>x!==u):[...arr(S.me,'fol'),u];S.me.fol=fol;draw(true);
   try{await S.api.updateMe({fol});if(!was){const pv=U(u).priv&&!arr(U(u),'ok').includes(ME());S.api.notify(u,{k:pv?'req':'follow'}).catch(()=>{});if(pv)toast('Takip isteği gönderildi')}}catch(e){err(e)}};
@@ -1267,10 +1271,10 @@ function editPost(p){const o={hl:!!p.hl,nc:!!p.nc};const s=sheet('Bilgileri düz
 async function archivePost(p,on){try{const patch=on?{arc:true,pt:0,rt:0,pub:false}:{arc:false,...visFor(p.t,p.kind)};await S.api.updatePost(p.id,patch);Object.assign(p,patch);toast(on?'Arşivlendi':'Profilde tekrar görünüyor',()=>archivePost(p,!on));if(cur.v==='post'&&on)back();else draw(true)}catch(e){err(e)}}
 async function flagPost(p,k){const v=!p[k];try{await S.api.updatePost(p.id,{[k]:v});p[k]=v;draw(true);toast(k==='hl'?(v?'Beğeni sayısı gizlendi':'Beğeni sayısı gösteriliyor'):(v?'Yorumlar kapatıldı':'Yorumlar açıldı'))}catch(e){err(e)}}
 function postMenu(p){const own=p.u===ME();
- if(own)return menuSheet([{t:p.top?'Profilden sabitlemeyi kaldır':'Profiline sabitle',ic:I.pin,f:()=>pinTop(p)},{t:'Düzenle',ic:I.edit,f:()=>editPost(p)},{t:p.arc?'Profilde göster':'Arşivle',ic:I.arch,f:()=>archivePost(p,!p.arc)},{t:p.hl?'Beğeni sayısını göster':'Beğeni sayısını gizle',ic:I.heart,f:()=>flagPost(p,'hl')},{t:p.nc?'Yorumları aç':'Yorumları kapat',ic:I.cm,f:()=>flagPost(p,'nc')},{t:'Hikâyene ekle',ic:I.plus,f:()=>shareToStory(p)},{t:'Bağlantıyı kopyala',ic:I.link,f:()=>copyLink('#p-'+p.id)},{t:'Sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Gönderi silinsin mi?','Bu işlem geri alınamaz. İstersen sadece arşivleyebilirsin.','Sil',async()=>{try{await S.api.deletePost(p.id);if(cur.v==='post')back();toast('Gönderi silindi')}catch(er){err(er)}})}]);
+ if(own)return menuSheet([{t:p.top?'Profilden sabitlemeyi kaldır':'Profiline sabitle',ic:I.pin,f:()=>pinTop(p)},{t:'Düzenle',ic:I.edit,f:()=>editPost(p)},{t:p.arc?'Profilde göster':'Arşivle',ic:I.arch,f:()=>archivePost(p,!p.arc)},{t:p.hl?'Beğeni sayısını göster':'Beğeni sayısını gizle',ic:I.heart,f:()=>flagPost(p,'hl')},{t:p.nc?'Yorumları aç':'Yorumları kapat',ic:I.cm,f:()=>flagPost(p,'nc')},{t:'Hikâyene ekle',ic:I.plus,f:()=>shareToStory(p)},{t:'Bağlantıyı kopyala',ic:I.link,f:()=>copyLink('#p-'+p.id)},{t:'Sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Gönderi silinsin mi?','Bu işlem geri alınamaz. İstersen sadece arşivleyebilirsin.','Sil',async()=>{try{await S.api.deletePost(p.id);const keep=x=>x.id!==p.id;S.older=S.older.filter(keep);Object.keys(S.cache).forEach(k=>S.cache[k]=S.cache[k].filter(keep));S.single[p.id]={gone:1};draw(true);if(cur.v==='post')back();toast('Gönderi silindi')}catch(er){err(er)}})}]);
  menuSheet([{t:S.saved[p.id]?'Kayıtlardan çıkar':'Kaydet',ic:I.save,f:()=>toggleSave(p)},S.saved[p.id]?{t:'Koleksiyona kaydet',ic:I.grid,f:()=>colSheet(p.id)}:null,!U(p.u).priv?{t:reposted(p.id)?'Yeniden paylaşımı kaldır':'Yeniden paylaş',ic:I.repost,f:()=>toggleRepost(p)}:null,{t:'Bağlantıyı kopyala',ic:I.link,f:()=>copyLink('#p-'+p.id)},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(p.u)},isFol(p.u)||pending(p.u)?{t:'Takibi bırak',ic:I.x,f:()=>toggleFollow(p.u)}:{t:'Takip et',ic:I.users,f:()=>toggleFollow(p.u)},{t:muted(p.u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(p.u)},{t:'İlgilenmiyorum',ic:I.eyeoff,f:()=>{S.hide=S.hide||new Set();S.hide.add(p.id);S.posts=S.posts.filter(x=>x.id!==p.id);S.older=S.older.filter(x=>x.id!==p.id);draw(true);toast('Bu gönderi gizlendi')}},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('post',p.id)}])}
 
-async function sendVoice(f,dur,cid=cur.a,retry=null){const loc=URL.createObjectURL(f);const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:'voice',url:loc,dur,x:'',t:Date.now()});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.05;ob.pending=1;ob.failed=0;
+async function sendVoice(f,dur,cid=cur.a,retry=null){const loc=URL.createObjectURL(f);const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:'voice',url:loc,dur,x:'',t:Date.now(),...((r=>r?{rp:r}:{})(takeReply(cid)))});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.05;ob.pending=1;ob.failed=0;
  try{const u=await upload(f,p=>{ob.prog=p;});let url=u.url;if(url.includes('/upload/'))url=url.replace(/\.[a-z0-9]+$/i,'.mp3');await sendTo(cid,{k:'voice',url,dur,x:'',...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}
 
 /* ---------- camera (Instagram-style, live WebGL effects) ---------- */
@@ -1432,7 +1436,7 @@ async function openCamera(mode,opts={}){
   await new Promise(res=>{const grab=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0,W,H);fr.push(c);if(performance.now()-t0<1000&&fr.length<40)requestAnimationFrame(grab);else res()};requestAnimationFrame(grab)});
   w.classList.remove('rec');busy(true,'Boomerang hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
   const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:4e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
-  const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;busy(false);
+  const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;r.stream.getTracks().forEach(t=>t.stop());busy(false);
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};
  const countdown=n=>new Promise(res=>{const el=$c('#ccount');w.classList.add('cnt');C.cd={cancel:()=>{clearTimeout(C.cd?.t);C.cd=null;el.textContent='';w.classList.remove('cnt');res(false)}};const step=()=>{if(C.dead||!C.cd)return;if(n===0){C.cd=null;el.textContent='';w.classList.remove('cnt');return res(true)}el.innerHTML=`<span>${n}</span>`;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');haptic();n--;C.cd.t=setTimeout(step,1000)};step()});
  const shoot=async()=>{try{await shoot0()}catch(e){console.warn(e);busy(false);toast('Çekim yapılamadı, tekrar dene')}};
@@ -1441,7 +1445,7 @@ async function openCamera(mode,opts={}){
   if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
 
  /* --- finish / close --- */
- const shut=()=>{if(C.dead)return;C.dead=true;AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);tg0?.g?.kill();tg0=null;removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua)C.mua.pause();G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap'))document.body.classList.remove('noscroll')};
+ const shut=()=>{if(C.dead)return;C.dead=true;AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);tg0?.g?.kill();tg0=null;removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua)C.mua.pause();G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
  const thumbOfFile=async f=>{try{if(f.type.startsWith('image/')){const im=await fileImage(f),c=document.createElement('canvas');c.width=c.height=96;const k=Math.max(96/im.width,96/im.height);c.getContext('2d').drawImage(im,(96-im.width*k)/2,(96-im.height*k)/2,im.width*k,im.height*k);S.camThumb=c.toDataURL('image/jpeg',.7)}}catch(e){}};
  const route=(files,mode,mu)=>{const back=()=>openCamera(mode,opts);if(mode==='story')return addStory({file:files[0],back,ov:opts.ov?opts.ov.map(o=>({...o})):undefined});if(mode==='post')return newPost(files);return newReel(files[0],mu)};
  async function finish(file){if(C.dead)return;if(file.size>95e6)return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(file);const m=C.mode,mu=C.mu;shut();route([file],m,mu)}
@@ -1538,7 +1542,7 @@ function colSheet(pid){const cs=colNames(),curC=S.saved[pid]?.c||'';const cover=
 /* chat pins + message edit */
 const chatPinned=c=>!!c?.pin?.[ME()];
 async function pinChat(cid){const c=S.chats.find(x=>x.id===cid);const on=!chatPinned(c);if(on&&S.chats.filter(chatPinned).length>=3)return toast('En fazla 3 sohbet sabitleyebilirsin');try{await S.api.chatFlag(cid,'pin',on?true:null);toast(on?'Sohbet sabitlendi':'Sabitleme kaldırıldı')}catch(e){err(e)}}
-function editMsg(m){promptSheet('Mesajı düzenle','Mesaj',1000,m.x||'').then(async x=>{x=(x||'').trim();if(!x||x===m.x)return;try{await S.api.editMsg(cur.a,m.id,x)}catch(e){err(e)}})}
+function editMsg(m){promptSheet('Mesajı düzenle','Mesaj',1000,m.x||'').then(async x=>{x=(x||'').trim();if(!x||x===m.x)return;const cid=cur.a;try{await S.api.editMsg(cid,m.id,x);const c=S.chats.find(y=>y.id===cid);if(c?.last&&c.last.t===m.t&&c.last.from===m.from)S.api.chatFlag2(cid,'last',{...c.last,x}).catch(()=>{})}catch(e){err(e)}})}
 
 document.addEventListener('click',e=>{const t=e.target;
  const nt=t.closest('[data-note]');if(nt)return noteView(nt.dataset.note);
@@ -1808,7 +1812,7 @@ function voBubble(m,me,c){const kind=m.k==='video'?'🎬 Video':'📷 Fotoğraf'
  return `<button class="bub vo" data-mid="${esc(m.id)}" data-voopen="${esc(m.id)}"><span class="voic">${m.vo===1?'①':'②'}</span><span class="vot"><b>${kind}</b><small>${n?'Tekrar oynatmak için dokun':'Görüntülemek için dokun'}</small></span></button>`}
 function openVo(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m||!okUrl(m.url))return;const cid=cur.a;const lb=document.createElement('div');lb.className='lightbox vobox';
  lb.innerHTML=`${m.k==='video'?`<video src="${esc(tf(m.url,'q_auto'))}" playsinline autoplay></video>`:`<img src="${esc(tf(m.url,'c_limit,w_1440,q_auto,f_auto'))}" alt="">`}<div class="votag">${m.vo===1?'Bir kez görüntüle':'Tekrar oynatmaya izin ver'}</div><button class="ib" aria-label="Kapat">${I.x}</button>`;document.body.appendChild(lb);haptic();
- const done=()=>{lb.remove();S.api.viewOnce(cid,mid).catch(()=>{})};lb.addEventListener('click',done);const v=lb.querySelector('video');if(v)v.onended=done}
+ const done=()=>{lb.remove();S.api.viewOnce(cid,mid).catch(()=>{})};lb.addEventListener('click',done);const v=lb.querySelector('video');if(v){v.onended=done;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-voopen]');if(b){e.stopPropagation();openVo(b.dataset.voopen)}},true);
 /* sender strips the media link once it has been fully viewed */
 function voSweep(){if(cur.v!=='chat')return;const c=S.chats.find(x=>x.id===cur.a);if(!c)return;const others=arr(c,'m').filter(x=>x!==ME());chatMsgs.filter(m=>m.vo&&m.from===ME()&&m.url&&others.every(o=>voCount(m,o)>=m.vo)).forEach(m=>S.api.stripMsg(cur.a,m.id).catch(()=>{}))}
@@ -1950,7 +1954,7 @@ function restrictSheet(u){if(isRst(u))return toggleRestrict(u);const s=sheet('',
 
 /* forward a message */
 function forwardMsg(m){const msg={k:m.k,x:m.x||''};if(m.url)msg.url=m.url;if(m.dur)msg.dur=m.dur;if(m.p)msg.p=m.p;if(m.k==='story')msg.k='img';
- pickUser('İlet',async u=>{if(u===ME())return;try{await sendDM(u,msg);toast(`${handle(u)} kişisine iletildi`)}catch(e){err(e)}},[ME()])}
+ pickUser('İlet',async u=>{if(u===ME())return;try{if(await sendDM(u,msg))toast(`${handle(u)} kişisine iletildi`)}catch(e){err(e)}},[ME()])}
 
 /* audio page: everything that uses the same sound + "Use this sound" */
 function audioPage(pid){const p=findP(pid);if(!p)return;const mu=p.mu,key=mu?.url||'orig:'+p.id;
@@ -2107,7 +2111,7 @@ function focusify(s,mid){const b=document.querySelector(`#main [data-mid="${CSS.
   if(e.cancelable)e.preventDefault();const now=performance.now();s.v=(t.clientX-s.lx)/Math.max(8,now-s.lt);s.lx=t.clientX;s.lt=now;s.dx=Math.max(0,dx);set(s.dx)},{passive:false});
  const end=()=>{if(!s||!s.lock){s=null;return}const d=s.dx,v=s.v;s=null;const W=innerWidth;
   if(d>W*COMMIT||(d>40&&v>.5)){set(W,'transform .2s cubic-bezier(.2,.9,.3,1)');haptic();
-   setTimeout(()=>{set(0);const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'',p.y||0)},190)}
+   setTimeout(()=>{const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;S.navAnim?.();S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');cur=p;draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(p.y||0));if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry;set(0)},190)}
   else{set(0.001,'transform .28s cubic-bezier(.32,.72,0,1)');setTimeout(()=>set(0),290)}};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
 
@@ -2121,7 +2125,7 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
  const paint=()=>{if(!T.d)return;const W=strip.clientWidth;sel.style.left=T.s/T.d*W+'px';sel.style.width=Math.max(8,(T.e-T.s)/T.d*W)+'px';
   const len=T.e-T.s,cut=T.s>.05||T.e<T.d-.05;lab.textContent=cut?`${fmt(T.s)} – ${fmt(T.e)} · ${len.toFixed(1)} sn`:`${len.toFixed(1)} sn · kırpmak için kenarları sürükle`;rst.hidden=!cut};
  /* önizleme seçilen aralıkta dönsün */
- if(preview){preview.loop=false;preview.addEventListener('timeupdate',()=>{if(!T.ready)return;if(preview.currentTime>=T.e-.05||preview.currentTime<T.s-.2){preview.currentTime=T.s;preview.play().catch(()=>{})}if(T.d)pl.style.left=preview.currentTime/T.d*strip.clientWidth+'px'});
+ if(preview){preview.loop=false;preview.addEventListener('timeupdate',()=>{if(!T.ready||drag)return;if(preview.currentTime>=T.e-.05||preview.currentTime<T.s-.2){preview.currentTime=T.s;preview.play().catch(()=>{})}if(T.d)pl.style.left=preview.currentTime/T.d*strip.clientWidth+'px'});
   preview.addEventListener('ended',()=>{preview.currentTime=T.s;preview.play().catch(()=>{})})}
  /* küçük resim şeridi: gizli video, sırayla seeked bekleyerek (iOS Safari'de güvenilir yol) */
  (async()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
@@ -2139,9 +2143,9 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
   if(preview)preview.currentTime=drag==='s'?T.s:T.e;paint()});
  const up=()=>{if(!drag)return;drag=null;if(preview){preview.currentTime=T.s;preview.play().catch(()=>{})}};sel.addEventListener('pointerup',up);sel.addEventListener('pointercancel',up);
  rst.addEventListener('click',()=>{T.s=0;T.e=Math.min(T.d,TRIM_MAX);paint();if(preview)preview.currentTime=0});
- addEventListener('resize',paint);return T}
+ const onRz=()=>{if(!box.isConnected)return removeEventListener('resize',onRz);paint()};addEventListener('resize',onRz);return T}
 /* yüklenen video adresine kırpma dönüşümünü ekle (gerekirse) */
-function trimUrl(url,T){if(!T||!T.d||!/\/video\/upload\//.test(url))return url;if(T.s<=.05&&T.e>=T.d-.05)return url;
+function trimUrl(url,T){if(!/\/video\/upload\//.test(url))return url;url=url.replace(/\.(webm|mov|m4v|mkv|3gp)$/i,'.mp4');if(!T||!T.d)return url;if(T.s<=.05&&T.e>=T.d-.05)return url;
  return url.replace('/video/upload/',`/video/upload/so_${T.s.toFixed(1)},eo_${T.e.toFixed(1)}/`)}
 
 /* ---------- Canlı yayın (GPT v1 + Claude v2) ----------
@@ -2306,8 +2310,8 @@ function kareOfflineSave(key,value){if(!ME()||!value)return;const data=kareOffli
 function kareOfflineSaveMessages(cid,messages){if(!ME()||!cid||!Array.isArray(messages))return;const data=kareOfflineSafe(messages.filter(m=>!m.vm&&!m.vo).slice(-50));if(!data)return;KOFF_MSGS.set(cid,data);kareOfflinePut('msgs',ME()+':'+cid,data).catch(e=>console.warn('KARE message cache:',e))}
 function kareOfflineMessages(cid){return KOFF_MSGS.get(cid)||[]}
 function kareOfflineSearch(query){const q=fold(query);if(q.length<2)return[];const out=[];for(const [cid,items] of KOFF_MSGS){const c=S.chats.find(x=>x.id===cid);if(!c)continue;const hid=c.hid?.[ME()]||0;const ci=chatInfo(cid);if(!ci.g&&hidden(ci.other))continue;for(const m of items){if(m.k!=='t'||!m.x||m.vm||m.vo||m.t<=hid||hidden(m.from)||hiddenWord(m.x))continue;if(fold(m.x).includes(q)){out.push({cid,msg:m,name:ci.g?(ci.name||'Grup'):(U(ci.other).n||handle(ci.other))});if(out.length>=40)return out}}}return out.sort((a,b)=>(b.msg.t||0)-(a.msg.t||0)).slice(0,40)}
-function kareOfflineBanner(){let b=document.getElementById('kare-offline-banner');if(!b){b=document.createElement('div');b.id='kare-offline-banner';b.setAttribute('role','status');b.setAttribute('aria-live','polite');document.body.appendChild(b)}const off=!navigator.onLine;b.textContent=off?'Çevrimdışısın · kayıtlı içerikler gösteriliyor':'Bağlantı yeniden kuruldu';b.classList.toggle('show',off||b.dataset.justOnline==='1');if(!off){b.dataset.justOnline='1';setTimeout(()=>{b.dataset.justOnline='0';b.classList.remove('show')},2200)}}
-async function kareOfflineInit(){if(!ME())return;KOFF_MSGS.clear();if(!window.__koffL){window.__koffL=1;window.addEventListener('online',()=>{kareOfflineBanner();setTimeout(()=>{S.outbox?.filter(x=>x.failed&&!x.pending).forEach(x=>document.querySelector('[data-retry="'+CSS.escape(x.id)+'"]')?.click())},500)});window.addEventListener('offline',kareOfflineBanner)}kareOfflineBanner();try{const uid=ME();const feed=await kareOfflineRead('snap',uid+':feed');const chats=await kareOfflineRead('snap',uid+':chats');const users=await kareOfflineRead('snap',uid+':users');if(ME()!==uid)return;if(!S.posts.length&&Array.isArray(feed)){S.posts=feed;S.postsReady=true}if(!S.chats.length&&Array.isArray(chats))S.chats=chats;if(users&&typeof users==='object'){usersPut(Object.entries(users).filter(([k])=>!USERS_RAW[k]).map(([k,v])=>({...v,id:k})));S.me=USERS_RAW[uid]||S.me}const db=await kareOfflineDB();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('msgs','readonly').objectStore('msgs').getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)});if(ME()!==uid)return;rows.filter(x=>x.uid===uid).forEach(x=>KOFF_MSGS.set(x.id.slice(uid.length+1),x.data||[]));KOFF_READY=true;if(feed||chats)draw(true,1)}catch(e){console.warn('KARE offline restore:',e)}}
+function kareOfflineBanner(){let b=document.getElementById('kare-offline-banner');if(!b){b=document.createElement('div');b.id='kare-offline-banner';b.setAttribute('role','status');b.setAttribute('aria-live','polite');document.body.appendChild(b)}const off=!navigator.onLine;b.textContent=off?'Çevrimdışısın · kayıtlı içerikler gösteriliyor':'Bağlantı yeniden kuruldu';const was=b.dataset.wasOff==='1';b.dataset.wasOff=off?'1':'0';b.classList.toggle('show',off||was);if(!off&&was){setTimeout(()=>{b.dataset.justOnline='0';b.classList.remove('show')},2200)}}
+async function kareOfflineInit(){if(!ME())return;KOFF_MSGS.clear();if(!window.__koffL){window.__koffL=1;window.addEventListener('online',()=>{kareOfflineBanner();setTimeout(()=>{S.outbox?.filter(x=>x.failed&&!x.pending).forEach(x=>{let b=document.querySelector('[data-retry="'+CSS.escape(x.id)+'"]');const tmp=!b;if(tmp){b=document.createElement('button');b.hidden=true;b.dataset.retry=x.id;document.body.append(b)}b.click();if(tmp)b.remove()})},500)});window.addEventListener('offline',kareOfflineBanner)}kareOfflineBanner();try{const uid=ME();const feed=await kareOfflineRead('snap',uid+':feed');const chats=await kareOfflineRead('snap',uid+':chats');const users=await kareOfflineRead('snap',uid+':users');if(ME()!==uid)return;if(!S.posts.length&&Array.isArray(feed)){S.posts=feed;S.postsReady=true}if(!S.chats.length&&Array.isArray(chats))S.chats=chats;if(users&&typeof users==='object'){usersPut(Object.entries(users).filter(([k])=>!USERS_RAW[k]).map(([k,v])=>({...v,id:k})));S.me=USERS_RAW[uid]||S.me}const db=await kareOfflineDB();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('msgs','readonly').objectStore('msgs').getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)});if(ME()!==uid)return;rows.filter(x=>x.uid===uid).forEach(x=>KOFF_MSGS.set(x.id.slice(uid.length+1),x.data||[]));KOFF_READY=true;if(feed||chats)draw(true,1)}catch(e){console.warn('KARE offline restore:',e)}}
 /* her anlık görüntüde değil, en fazla 4 sn'de bir kaydet (yazıyor… güncellemeleri sık gelir) */
 let KOFF_T=0;function kareOfflinePersist(){if(!ME()||KOFF_T)return;KOFF_T=setTimeout(()=>{KOFF_T=0;kareOfflinePersistNow()},4000)}
 function kareOfflinePersistNow(){if(!ME())return;kareOfflineSave('feed',(S.posts||[]).slice(0,150));kareOfflineSave('chats',(S.chats||[]).slice(0,100));const ids=new Set([...(S.chats||[]).flatMap(c=>c.m||[]),...(S.posts||[]).map(p=>p.u)]);const users={};[...ids].slice(0,250).forEach(id=>{const u=S.users[id];if(u)users[id]={h:u.h||'',n:u.n||'',av:u.av||'',priv:!!u.priv,fol:Array.isArray(u.fol)?u.fol.slice(0,500):[],ok:Array.isArray(u.ok)?u.ok.slice(0,500):[],as:u.as!==false}});if(S.me)users[ME()]=S.me;kareOfflineSave('users',users)}
@@ -2350,7 +2354,7 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
   for(let i=0;i<clips.length;i++){
    if(isCancelled())break;const c=clips[i],duration=c.e-c.s,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
    if(c.isV){const v=asset;v.pause();await mcSeek(v,c.s,1800);
-    if(isCancelled())break;await v.play().catch(()=>{});
+    if(isCancelled())break;await v.play().catch(()=>{v.muted=true;return v.play().catch(()=>{})});
     const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
      const t=Math.max(0,Math.min(duration,v.currentTime-c.s));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
     }v.pause();draw(v,1)
@@ -2360,7 +2364,7 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
   if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
   draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;
   const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
- }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV){c.asset.pause();c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
+ }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV&&c.asset){c.asset.pause();c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
 }
 function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div class="mc-preview"><video id="mc-preview" muted playsinline controls></video><img id="mc-image" alt="" hidden><span id="mc-count">${clips.length} klip</span></div>
@@ -2399,7 +2403,7 @@ async function newReelMulti(files,mu0){
  s.addEventListener('click',async e=>{
   const b=e.target.closest('[data-mc-select]');if(b){active=+b.dataset.mcSelect;paint();return}
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
-  if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
+  if((up||dn||rm||e.target.closest('[data-mc-add]'))&&(rendering||uploading))return;if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
   if(rm){const i=+rm.dataset.mcRemove;const [x]=clips.splice(i,1);mcReleaseClip(x);if(!clips.length){close(s);return}active=Math.min(active,clips.length-1);paint();return}
   if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(f.size>95e6){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
   if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(m)mu=m;return}
@@ -2459,7 +2463,7 @@ function arFxCreate(video,canvas){
  const map=(p,W,H,mirror,zoom=1)=>{
   const vw=video.videoWidth||1,vh=video.videoHeight||1,va=vw/vh,ca=W/H;let cw,ch;
   if(va>ca){ch=vh;cw=vh*ca}else{cw=vw;ch=vw/ca}
-  const z=Math.max(1,Math.min(4,Number(zoom)||1));cw/=z;ch/=z;
+  const z=Math.max(1,Math.min(5,Number(zoom)||1));cw/=z;ch/=z;
   let x=(p.x*vw-(vw-cw)/2)*(W/cw),y=(p.y*vh-(vh-ch)/2)*(H/ch);if(mirror)x=W-x;return{x,y}
  };
  const draw=(base,mirror,zoom=1)=>{
@@ -2525,7 +2529,7 @@ document.addEventListener('click',async e=>{
  if(c('#pav')){const [f]=await pick(false,'image/*');if(f){pAv=f;c('#pav').querySelector('.av').innerHTML=`<img src="${esc(URL.createObjectURL(f))}" alt="">`}return}
  /* chat bubbles */
  const mb=c('.chat [data-mid]');
- if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
+ if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);if(!m)return;S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
   if(c('[data-play]'))return playVoice(c('[data-play]').dataset.play);if(c('[data-view]')){const u=c('[data-view]').dataset.view;return viewImage(u)}return}
  if(c('[data-back]'))return back();
  if(c('[data-tab]'))return tab(c('[data-tab]').dataset.tab);
@@ -2607,7 +2611,7 @@ document.addEventListener('click',async e=>{
 });
 function viewImage(u){const s=document.createElement('div');s.className='lightbox';s.innerHTML=`<img src="${esc(tf(u,'c_limit,w_1600,q_auto,f_auto'))}" alt=""><button class="ib" aria-label="Kapat">${I.x}</button>`;s.onclick=()=>s.remove();document.body.appendChild(s)}
 document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();
- if(f.matches('[data-addc]')){const i=f.querySelector('input'),x=i.value.trim();if(!x)return;i.value='';i.blur();await addComment(f.closest('.post').dataset.id,x);return}
+ if(f.matches('[data-addc]')){const i=f.querySelector('input'),x=i.value.trim();if(!x)return;i.value='';i.blur();if(!await addComment(f.closest('.post').dataset.id,x)&&!i.value)i.value=x;return}
  if(f.id==='cform'){const i=$('#cin');if(!i)return;const x=i.value.trim();if(!x)return;i.value='';await sendTo(cur.a,{k:'t',x:x.slice(0,1000)});return}
  if(f.id==='hwf'){const w=$('#hwi').value.trim().slice(0,30);if(!w)return;try{await S.api.updateMe({hw:[...new Set([...arr(S.me,'hw'),w])].slice(0,200)})}catch(er){err(er)}return}
  const b=f.querySelector('button:not([type=button])');
@@ -2629,7 +2633,7 @@ document.addEventListener('focusin',e=>{if(e.target.id==='q'&&!cur.q&&!cur.focus
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!document.activeElement?.matches('input,textarea'))draw(true)},60));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(SV)closeStory();else{const s=[...document.querySelectorAll('.sheet')].pop();if(s)close(s);else if(cur.v==='explore'&&cur.focus){cur.focus=false;cur.q='';draw()}}}if(SV&&e.key==='ArrowRight')step(1);if(SV&&e.key==='ArrowLeft')step(-1)});
 function routeHash(){const h=decodeURIComponent(location.hash||'');let m;if((m=h.match(/^#p-([A-Za-z0-9]+)$/)))return{v:'post',a:m[1]};if((m=h.match(/^#u-([a-z0-9._]{3,24})$/))){const u=byHandle(m[1]);if(u)return u===ME()?{v:'me'}:{v:'user',a:u}}return null}
-addEventListener('hashchange',()=>{const r=routeHash();if(r&&S.me){history.replaceState(null,'',location.pathname);go(r.v,r.a)}});
+addEventListener('hashchange',()=>{if(!S.me)return;const r=routeHash(),h=decodeURIComponent(location.hash||'').match(/^#u-([a-z0-9._]{3,24})$/);if(r){history.replaceState(null,'',location.pathname);go(r.v,r.a)}else if(h){history.replaceState(null,'',location.pathname);uidOfHandle(h[1]).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)})}});
 /* pull to refresh */
 let ptr=null;document.addEventListener('touchstart',e=>{if(cur.v!=='home'||scrollY>0||document.querySelector('.sheet,.story'))return;ptr={y:e.touches[0].clientY,d:0}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!ptr)return;ptr.d=e.touches[0].clientY-ptr.y;const el=$('#ptr');if(el){el.style.height=Math.max(0,Math.min(70,ptr.d*.5))+'px';el.classList.toggle('ready',ptr.d>120)}},{passive:true});
@@ -2650,7 +2654,8 @@ function afterAuth(){
   else if(cur.v==='profile'&&S.me){startData()}else{if(S.me)syncPrivSubs();if(cur.v!=='chat'&&cur.v!=='reels')draw(true)}},e=>{console.warn('KARE user sync:',e);if(usersReady)return;const fail=()=>{if(usersReady)return;err(e);cur={v:'welcome'};draw()};kareOfflineInit().then(()=>{if(usersReady)return;if(S.me){usersReady=true;cur={v:'home'};startData()}else fail()}).catch(fail)}));
 }
 /* hikâye dinleyicisi takip listesi değişince yeniden kurulur */
-function watchStoriesFor(days){S.storyDays=days||S.storyDays;const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&S.storyDays)watchStoriesFor()});setInterval(()=>{if(S.me&&S.storyDays)watchStoriesFor()},300000);
+function watchStoriesFor(days){const n0=Date.now();S.storyDays=[dayKey(n0),dayKey(n0-DAY)];const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=S.storyDays.join(',')+'|'+people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
  S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
 function startData(){rememberAcct();watchCalls();kareOfflineInit();
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
@@ -2660,17 +2665,17 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();
  unsub.push(S.api.watchPosts(l=>{const top=S.posts[0]?.t||0;S.posts=l.filter(p=>!S.hide?.has(p.id));kareOfflinePersist();if(S.postsReady){const nw=l.filter(p=>p.t>top&&p.u!==ME());if(nw.length){S.fresh=S.fresh||new Set();nw.forEach(p=>S.fresh.add(p.id));if(scrollY>500&&cur.v==='home')S.newPill=true}}S.postsReady=true;if(cur.v!=='reels')draw(true)},e=>{console.warn(e);S.postsReady=true;draw(true)}));
  unsub.push(S.api.watchReels(l=>{S.reels=l;if(cur.v!=='reels')draw(true)},e=>console.warn(e)));
  unsub.push(S.api.watchSaved(l=>{S.saved=Object.fromEntries(l.map(x=>[x.id,x]));if(cur.v==='me')draw(true)}));
- unsub.push(S.api.watchNotifs(l=>{S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
+ let nt0=0;unsub.push(S.api.watchNotifs(l=>{const nt=nt0;nt0=Math.max(nt0,...l.map(n=>n.t||0));if(nt&&S.api.getUsers){const acc=[...new Set(l.filter(n=>n.k==='acc'&&n.t>nt).map(n=>n.from))].filter(x=>UID_OK.test(x));if(acc.length)S.api.getUsers(acc).then(x=>{usersPut(x);syncPrivSubs();drawSoon()}).catch(()=>{})}if(l.some(n=>(n.k==='req'||n.k==='follow')&&n.t>(FOLS[ME()]?.t||0)))folsNeed(ME(),true);S.notifs=l;if(!['chat','reels'].includes(cur.v))draw(true)}));
  S.storyKey='';watchStoriesFor([d0,d1]);
  unsub.push(S.api.watchChats(l=>{msgBanner(l);S.chats=l;kareOfflinePersist();if(S.chatStart&&chatFor&&l.some(c=>c.id===chatFor)){const f=S.chatStart;S.chatStart=null;f()}if(cur.v==='chat'){if(!l.some(c=>c.id===cur.a)&&chatFor===cur.a&&chatSub){chatSub();chatSub=null;chatFor=null;return tab('home')}const ci=chatInfo(cur.a);if(ci.c&&!ci.req&&$('.reqbar'))draw(true);else if(chatSig(ci)!==S.chatSig){if(!vanishOn(ci.c))$('.vanbar')?.remove();draw(true,1)}else renderChat()}else if(cur.v!=='reels')draw(true)},e=>{console.warn(e);toast('Mesajlar yüklenemedi, bağlantını kontrol et')}));
  {const me0=ME();S.api.getCF().then(l=>{if(ME()===me0)S.cf=l}).catch(()=>{})}
  syncPrivSubs();
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,90000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
- const r=routeHash();if(r)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();
+ const r=routeHash(),rh=!r&&/^#u-[a-z0-9._]{3,24}$/.test(decodeURIComponent(location.hash||''))?decodeURIComponent(location.hash).slice(3):'';if(r||rh)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();if(rh)uidOfHandle(rh).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)});
 }
 if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,10*60e3)}).catch(()=>{});
- navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}clearTimeout(toastT);const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
 (async()=>{
  try{if(window.KARE_MOCK)S.api=snapBatch(window.KARE_MOCK);else S.api=await firebaseApi(acctSlot())}
  catch(e){console.error(e);cur={v:'setup'};draw();return}

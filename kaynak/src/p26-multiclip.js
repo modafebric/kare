@@ -34,7 +34,7 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
   for(let i=0;i<clips.length;i++){
    if(isCancelled())break;const c=clips[i],duration=c.e-c.s,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
    if(c.isV){const v=asset;v.pause();await mcSeek(v,c.s,1800);
-    if(isCancelled())break;await v.play().catch(()=>{});
+    if(isCancelled())break;await v.play().catch(()=>{v.muted=true;return v.play().catch(()=>{})});
     const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
      const t=Math.max(0,Math.min(duration,v.currentTime-c.s));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
     }v.pause();draw(v,1)
@@ -44,7 +44,7 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
   if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
   draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;
   const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
- }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV){c.asset.pause();c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
+ }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV&&c.asset){c.asset.pause();c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
 }
 function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div class="mc-preview"><video id="mc-preview" muted playsinline controls></video><img id="mc-image" alt="" hidden><span id="mc-count">${clips.length} klip</span></div>
@@ -83,7 +83,7 @@ async function newReelMulti(files,mu0){
  s.addEventListener('click',async e=>{
   const b=e.target.closest('[data-mc-select]');if(b){active=+b.dataset.mcSelect;paint();return}
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
-  if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
+  if((up||dn||rm||e.target.closest('[data-mc-add]'))&&(rendering||uploading))return;if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
   if(rm){const i=+rm.dataset.mcRemove;const [x]=clips.splice(i,1);mcReleaseClip(x);if(!clips.length){close(s);return}active=Math.min(active,clips.length-1);paint();return}
   if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(f.size>95e6){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
   if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(m)mu=m;return}

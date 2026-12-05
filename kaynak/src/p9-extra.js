@@ -48,7 +48,7 @@ function colSheet(pid){const cs=colNames(),curC=S.saved[pid]?.c||'';const cover=
 /* chat pins + message edit */
 const chatPinned=c=>!!c?.pin?.[ME()];
 async function pinChat(cid){const c=S.chats.find(x=>x.id===cid);const on=!chatPinned(c);if(on&&S.chats.filter(chatPinned).length>=3)return toast('En fazla 3 sohbet sabitleyebilirsin');try{await S.api.chatFlag(cid,'pin',on?true:null);toast(on?'Sohbet sabitlendi':'Sabitleme kaldırıldı')}catch(e){err(e)}}
-function editMsg(m){promptSheet('Mesajı düzenle','Mesaj',1000,m.x||'').then(async x=>{x=(x||'').trim();if(!x||x===m.x)return;try{await S.api.editMsg(cur.a,m.id,x)}catch(e){err(e)}})}
+function editMsg(m){promptSheet('Mesajı düzenle','Mesaj',1000,m.x||'').then(async x=>{x=(x||'').trim();if(!x||x===m.x)return;const cid=cur.a;try{await S.api.editMsg(cid,m.id,x);const c=S.chats.find(y=>y.id===cid);if(c?.last&&c.last.t===m.t&&c.last.from===m.from)S.api.chatFlag2(cid,'last',{...c.last,x}).catch(()=>{})}catch(e){err(e)}})}
 
 document.addEventListener('click',e=>{const t=e.target;
  const nt=t.closest('[data-note]');if(nt)return noteView(nt.dataset.note);

@@ -203,6 +203,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .gate .or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:18px 0}.gate .or::before,.gate .or::after{content:"";flex:1;height:1px;background:var(--line)}
 .gate .alt{text-align:center;margin-top:22px;color:var(--mute)}.gate .alt button{color:var(--blue);font-weight:600}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border-radius:11px;border:1px solid var(--line);font-weight:600}
+.story~.sheet{z-index:70}.story img,.story video,.sted img,.sted video{-webkit-touch-callout:none;-webkit-user-drag:none}
 .story{position:fixed;inset:0;background:#000;z-index:50;color:#fff;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .sw{position:relative;width:100%;max-width:470px;height:100%}
 .sw>img,.sw>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
