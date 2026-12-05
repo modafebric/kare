@@ -1,0 +1,66 @@
+/* ---------- Yüz takipli AR kamera filtreleri ----------
+   MediaPipe Face Landmarker yalnızca kullanıcı bir AR filtresi seçtiğinde yüklenir.
+   Algılama video karesine göre en fazla ~30 FPS çalışır; çizim ayrı overlay canvas'ındadır. */
+let AR_VISION_PROMISE=null;
+async function arFxLoad(){
+ if(AR_VISION_PROMISE)return AR_VISION_PROMISE;
+ AR_VISION_PROMISE=(async()=>{
+  const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+  const wasm='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const files=await vision.FilesetResolver.forVisionTasks(wasm);
+  const model='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const opts={baseOptions:{modelAssetPath:model,delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:false,outputFacialTransformationMatrixes:false};
+  try{return await vision.FaceLandmarker.createFromOptions(files,opts)}
+  catch(e){console.warn('KARE AR GPU fallback:',e);opts.baseOptions.delegate='CPU';return vision.FaceLandmarker.createFromOptions(files,opts)}
+ })().catch(e=>{AR_VISION_PROMISE=null;throw e});
+ return AR_VISION_PROMISE
+}
+function arFxCreate(video,canvas){
+ let selected='',landmarker=null,loading=null,lastDetect=0,points=null,dead=false,ctx=canvas.getContext('2d');
+ const clear=()=>{const r=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.clearRect(0,0,w,h);return{w,h,d}};
+ const set=async key=>{
+  selected=key||'';points=null;lastDetect=0;if(!selected){clear();return}
+  if(landmarker)return;
+  if(loading)return loading;
+  loading=arFxLoad().then(x=>{if(dead){x.close?.();return null}landmarker=x;return x}).finally(()=>{loading=null});
+  return loading
+ };
+ const map=(p,W,H,mirror)=>{
+  const vw=video.videoWidth||1,vh=video.videoHeight||1,va=vw/vh,ca=W/H;let scale,cx=0,cy=0;
+  if(va>ca){scale=H/vh;cx=(vw-W/scale)/2}else{scale=W/vw;cy=(vh-H/scale)/2}
+  let x=(p.x*vw-cx)*scale,y=(p.y*vh-cy)*scale;if(mirror)x=W-x;return{x,y}
+ };
+ const draw=(base,mirror)=>{
+  const {w:W,h:H}=clear();if(!selected||!landmarker||video.readyState<2||!video.videoWidth)return;
+  const now=performance.now();
+  if(now-lastDetect>=33&&now>lastDetect){lastDetect=now;try{const res=landmarker.detectForVideo(video,now);points=res.faceLandmarks?.[0]||null}catch(e){console.warn('KARE face tracking:',e);points=null}}
+  if(!points)return;
+  const p=i=>map(points[i],W,H,mirror),a=p(33),b=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),eyeL=p(133),eyeR=p(362);
+  const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  if(selected==='glasses'){
+   const lensW=dist*.47,lensH=dist*.29;
+   [a,b].forEach(q=>{ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle);ctx.fillStyle='rgba(35,45,65,.35)';ctx.strokeStyle='#d9f4ff';ctx.lineWidth=Math.max(2,dist*.018);ctx.beginPath();ctx.ellipse(0,0,lensW/2,lensH/2,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()});
+   ctx.strokeStyle='#d9f4ff';ctx.lineWidth=Math.max(2,dist*.025);ctx.beginPath();ctx.moveTo(a.x+Math.cos(angle)*lensW*.48,a.y+Math.sin(angle)*lensW*.48);ctx.lineTo(b.x-Math.cos(angle)*lensW*.48,b.y-Math.sin(angle)*lensW*.48);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(a.x-lensW*.45*Math.cos(angle),a.y-lensW*.45*Math.sin(angle));ctx.lineTo(eyeL.x-dist*.48*Math.cos(angle),eyeL.y-dist*.48*Math.sin(angle));ctx.moveTo(b.x+lensW*.45*Math.cos(angle),b.y+lensW*.45*Math.sin(angle));ctx.lineTo(eyeR.x+dist*.48*Math.cos(angle),eyeR.y+dist*.48*Math.sin(angle));ctx.stroke()
+  }else if(selected==='dog'){
+   const size=Math.max(28,dist*.31);ctx.font=`\u{1F43E} ${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.save();ctx.translate(top.x-dist*.48,top.y-dist*.18);ctx.rotate(-.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
+   ctx.save();ctx.translate(top.x+dist*.48,top.y-dist*.18);ctx.rotate(.38+angle);ctx.fillText('🐶',0,0);ctx.restore();
+   ctx.font=`${Math.round(size*.52)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.fillText('🐽',nose.x,nose.y+size*.24)
+  }else if(selected==='hearts'){
+   const size=Math.max(26,dist*.28);ctx.font=`${Math.round(size)}px Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💖',a.x,a.y);ctx.fillText('💖',b.x,b.y)
+  }else if(selected==='beauty'){
+   const rx=Math.max(1,Math.hypot(right.x-left.x, right.y-left.y)*.58),ry=Math.max(1,Math.hypot(chin.y-top.y,chin.x-top.x)*.58),mx=(left.x+right.x)/2,my=(top.y+chin.y)/2;
+   ctx.beginPath();ctx.ellipse(mx,my,rx,ry,angle,0,Math.PI*2);ctx.clip();ctx.filter='blur(1.35px) saturate(1.13) brightness(1.025)';ctx.globalAlpha=.34;ctx.drawImage(base,0,0,W,H);ctx.filter='none';ctx.globalAlpha=1
+  }
+  ctx.restore()
+ };
+ const dispose=()=>{dead=true;selected='';points=null;try{landmarker?.close?.()}catch(_){}landmarker=null;clear()};
+ return{set,draw,dispose,get selected(){return selected}}
+}
+function arFxSheet(current,onPick){
+ const items=[['','Kapalı','×'],['glasses','Havalı gözlük','🕶️'],['dog','Köpek','🐶'],['hearts','Kalp gözler','💖'],['beauty','Yumuşak cilt','✨']];
+ const s=sheet('Yüz filtreleri',`<div class="arfx-grid">${items.map(([k,n,em])=>`<button type="button" data-ar-pick="${k}" class="${current===k?'on':''}"><span>${em}</span><b>${n}</b></button>`).join('')}</div><p class="hint">Yüz takibi, bir filtre seçtiğinde yüklenir. İlk açılışta internet bağlantısı gerekir.</p>`);
+ s.addEventListener('click',async e=>{const b=e.target.closest('[data-ar-pick]');if(!b)return;const key=b.dataset.arPick;close(s);try{await onPick(key)}catch(er){console.warn(er);toast('Yüz filtreleri yüklenemedi. İnternet bağlantını kontrol et.')}});
+}
