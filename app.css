@@ -813,7 +813,7 @@ body.notabs #main{padding-bottom:0}
 /* reels tam ekran, yüzen menü üstte */
 .reels{height:100vh!important;height:100dvh!important}
 body.dark-tabs #main{padding-bottom:0!important}
-.rbot{bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.rbot{bottom:calc(106px + env(safe-area-inset-bottom))!important}
 .rside{bottom:calc(150px + env(safe-area-inset-bottom))!important}
 .rprog{bottom:calc(84px + env(safe-area-inset-bottom))!important;left:14px!important;right:14px!important;border-radius:2px}
 .rseek{bottom:calc(72px + env(safe-area-inset-bottom))!important}
