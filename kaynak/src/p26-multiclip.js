@@ -31,9 +31,9 @@ async function mcRender(clips,canvas,text,transition,onProgress,isCancelled){
    if(c.isV){const v=asset;v.pause();try{v.currentTime=c.s}catch(_){}await new Promise(resolve=>{let settled=false;const fin=()=>{if(settled)return;settled=true;v.removeEventListener('seeked',fin);resolve()};v.addEventListener('seeked',fin,{once:true});setTimeout(fin,1800)});
     if(isCancelled())break;await v.play().catch(()=>{});
     const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
-     const t=Math.max(0,Math.min(duration,v.currentTime-c.s));let alpha=1;if(fade&&t<fade)alpha=t/fade;if(fade&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
+     const t=Math.max(0,Math.min(duration,v.currentTime-c.s));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
     }v.pause();draw(v,1)
-   }else{const start=performance.now();while(!isCancelled()&&(performance.now()-start)<duration*1000){const t=(performance.now()-start)/1000;let alpha=1;if(fade&&t<fade)alpha=t/fade;if(fade&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(asset,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(asset,alpha);onProgress((done+t)/total);await waitFrame()}}
+   }else{const start=performance.now();while(!isCancelled()&&(performance.now()-start)<duration*1000){const t=(performance.now()-start)/1000;let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(asset,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(asset,alpha);onProgress((done+t)/total);await waitFrame()}}
    done+=duration;onProgress(done/total)
   }
   if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
