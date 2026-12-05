@@ -22,7 +22,7 @@ function arFxCreate(video,canvas){
   selected=key||'';points=null;lastDetect=0;if(!selected){clear();return}
   if(landmarker)return;
   if(loading)return loading;
-  loading=arFxLoad().then(x=>{if(dead){x.close?.();return null}landmarker=x;return x}).finally(()=>{loading=null});
+  loading=arFxLoad().then(x=>{if(dead)return null;landmarker=x;return x}).finally(()=>{loading=null});
   return loading
  };
  const map=(p,W,H,mirror)=>{
@@ -35,7 +35,7 @@ function arFxCreate(video,canvas){
   const now=performance.now();
   if(now-lastDetect>=33&&now>lastDetect){lastDetect=now;try{const res=landmarker.detectForVideo(video,now);points=res.faceLandmarks?.[0]||null}catch(e){console.warn('KARE face tracking:',e);points=null}}
   if(!points)return;
-  const p=i=>map(points[i],W,H,mirror),a=p(33),b=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),eyeL=p(133),eyeR=p(362);
+  const p=i=>map(points[i],W,H,mirror),outerL=p(33),outerR=p(263),nose=p(1),top=p(10),chin=p(152),left=p(234),right=p(454),innerL=p(133),innerR=p(362),a={x:(outerL.x+innerL.x)/2,y:(outerL.y+innerL.y)/2},b={x:(outerR.x+innerR.x)/2,y:(outerR.y+innerR.y)/2},eyeL=innerL,eyeR=innerR;
   const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   if(selected==='glasses'){
