@@ -129,8 +129,9 @@ const byHandle=h=>Object.keys(S.users).find(u=>S.users[u].h===h);
 
 /* media urls */
 const okUrl=u=>typeof u==='string'&&(/^https:\/\/res\.cloudinary\.com\//.test(u)||/^blob:/.test(u)||/^data:image\//.test(u));
-const tf=(u,t)=>okUrl(u)&&u.includes('/upload/')?u.replace('/upload/','/upload/'+t+'/'):u;
-const poster=u=>okUrl(u)&&u.includes('/upload/')?u.replace('/upload/','/upload/so_0,w_600,q_auto/').replace(/\.[a-z0-9]+$/i,'.jpg'):'';
+const TRIM_RE=/\/upload\/so_([\d.]+),eo_[\d.]+\//;
+const tf=(u,t)=>okUrl(u)&&u.includes('/upload/')?u.replace(/\/upload\/((?:so_[\d.]+,eo_[\d.]+\/)?)/,'/upload/$1'+t+'/'):u;
+const poster=u=>{if(!okUrl(u)||!u.includes('/upload/'))return '';const m=u.match(TRIM_RE),b=m?u.replace(m[0],'/upload/'):u;return b.replace('/upload/','/upload/so_'+(m?m[1]:'0')+',w_600,q_auto/').replace(/\.[a-z0-9]+$/i,'.jpg')};
 const arCss=ar=>({'1:1':'1/1','4:5':'4/5','16:9':'16/9','9:16':'9/16'}[ar]||(/^\d+(\.\d+)?$/.test(String(ar))?String(Math.min(1.91,Math.max(.8,+ar))):'1/1'));
 const imgTag=(u,size=1080,cls='gimg',f='',crop='')=>okUrl(u)?`<img class="${cls}" src="${esc(tf(u,`${crop?crop+',':''}w_${size},q_auto,f_auto`))}" loading="lazy" decoding="async" alt=""${f?` style="filter:${esc(f)}"`:''} onload="this.classList.add('ld')">`:`<div class="${cls}" style="background:var(--soft)"></div>`;
 const thumb=(m,size=420,ar='1:1')=>m?(m.type==='video'?(okUrl(m.url)&&m.url.includes('/upload/')?`<img class="gimg" src="${esc(poster(m.url).replace('w_600',`c_fill,ar_${ar},w_${size}`))}" loading="lazy" alt="" onload="this.classList.add('ld')">`:`<video class="gimg" src="${esc(m.url)}" muted playsinline preload="metadata"></video>`):imgTag(m.url,size,'gimg','',`c_fill,ar_${ar}`)):'';
@@ -544,7 +545,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -776,16 +777,16 @@ function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.ur
 
 /* ---------- reels ---------- */
 async function newReel(pre,mu0){const [file]=pre?[pre]:await pick(false,'video/*');if(!file)return;if(file.size>95e6)return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
- const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div>
+ const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>
  <div class="prog"><i></i></div><button class="btn pri big w" data-share>Paylaş</button>`);
- bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));s.onclose=()=>URL.revokeObjectURL(u);if(mu)s.querySelector('#mut').textContent=mu.n+(mu.ar?' · '+mu.ar:'');
+ bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));const TR=trimUI(s.querySelector('#trimbox'),u,s.querySelector('.sthumb video'));s.onclose=()=>URL.revokeObjectURL(u);if(mu)s.querySelector('#mut').textContent=mu.n+(mu.ar?' · '+mu.ar:'');
  s.addEventListener('click',async e=>{const r0=e.target.closest('[data-ro]');if(r0){const k=r0.dataset.ro;o[k]=!o[k];r0.classList.toggle('on',o[k]);return}
   if(e.target.closest('[data-addmu]')){const m=await musicSheet();if(m){mu=m;s.querySelector('#mut').textContent=m.n+(m.ar?' · '+m.ar:'')}return}
   const sh=e.target.closest('[data-share]');if(!sh||sh.disabled)return;sh.disabled=true;const bar=s.querySelector('.prog i');
   try{sh.textContent='Video yükleniyor…';const r=await upload(file,f=>{bar.style.width=f*100*(mu?.85:1)+'%';sh.textContent='Yükleniyor %'+Math.round(f*100)});if(r.type!=='video')throw new Error('video');if(mu)sh.textContent='Müzik yükleniyor…';const m=await uploadMusic(mu);const cap=s.querySelector('#ncap').value.trim().slice(0,2200),t2=Date.now();
-   const id=await S.api.createPost({kind:'reel',media:[{url:r.url,type:'video'}],f:'',cap,loc:'',t:t2,...visFor(t2,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:o.hl,nc:o.nc,...(m?{mu:m}:{})});notifyNew(cap,id,{url:r.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Reels paylaşıldı')}
+   const vurl=trimUrl(r.url,TR);const id=await S.api.createPost({kind:'reel',media:[{url:vurl,type:'video'}],f:'',cap,loc:'',t:t2,...visFor(t2,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:o.hl,nc:o.nc,...(m?{mu:m}:{})});notifyNew(cap,id,{url:vurl,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Reels paylaşıldı')}
   catch(er){err(er);sh.disabled=false;sh.textContent='Paylaş'}})}
 
 /* ===================== Hikâyeler: düzenleyici ve izleyici ===================== */
@@ -2024,6 +2025,39 @@ function focusify(s,mid){const b=document.querySelector(`#main [data-mid="${CSS.
    setTimeout(()=>{set(0);const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'',p.y||0)},190)}
   else{set(0.001,'transform .28s cubic-bezier(.32,.72,0,1)');setTimeout(()=>set(0),290)}};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
+
+/* ---------- Reels kırpma (Gemini ile planlandı, GitHub konu #2) ----------
+   Video telefonda yeniden kodlanmaz: seçilen aralık Cloudinary adres dönüşümüyle uygulanır
+   (/video/upload/so_<s>,eo_<e>/...). Böylece akış, reels ve kapak resmi kırpılmış hali kullanır. */
+const TRIM_MIN=1,TRIM_MAX=90;
+function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>`${Math.floor(x/60)}:${(x%60).toFixed(1).padStart(4,'0')}`;
+ box.innerHTML=`<div class="trim"><div class="trs" id="trs"></div><div class="trsel" id="trsel"><span class="trh l" data-h="s"></span><span class="trh r" data-h="e"></span></div><i class="trpl" id="trpl"></i></div><div class="trinfo"><span id="trlab">Video yükleniyor…</span><button type="button" class="trrst" id="trrst" hidden>Sıfırla</button></div>`;
+ const strip=box.querySelector('#trs'),sel=box.querySelector('#trsel'),lab=box.querySelector('#trlab'),pl=box.querySelector('#trpl'),rst=box.querySelector('#trrst');
+ const paint=()=>{if(!T.d)return;const W=strip.clientWidth;sel.style.left=T.s/T.d*W+'px';sel.style.width=Math.max(8,(T.e-T.s)/T.d*W)+'px';
+  const len=T.e-T.s,cut=T.s>.05||T.e<T.d-.05;lab.textContent=cut?`${fmt(T.s)} – ${fmt(T.e)} · ${len.toFixed(1)} sn`:`${len.toFixed(1)} sn · kırpmak için kenarları sürükle`;rst.hidden=!cut};
+ /* önizleme seçilen aralıkta dönsün */
+ if(preview){preview.loop=false;preview.addEventListener('timeupdate',()=>{if(!T.ready)return;if(preview.currentTime>=T.e-.05||preview.currentTime<T.s-.2){preview.currentTime=T.s;preview.play().catch(()=>{})}if(T.d)pl.style.left=preview.currentTime/T.d*strip.clientWidth+'px'});
+  preview.addEventListener('ended',()=>{preview.currentTime=T.s;preview.play().catch(()=>{})})}
+ /* küçük resim şeridi: gizli video, sırayla seeked bekleyerek (iOS Safari'de güvenilir yol) */
+ (async()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
+  await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r;setTimeout(r,8000)});const d=isFinite(v.duration)?v.duration:0;if(!d){lab.textContent='Video süresi okunamadı, kırpmadan paylaşılacak.';return}
+  T.d=d;T.s=0;T.e=Math.min(d,TRIM_MAX);T.ready=true;paint();if(d>TRIM_MAX)toast(`Reels en fazla ${TRIM_MAX} saniye olabilir, ilk ${TRIM_MAX} saniye seçildi`);
+  try{await v.play();v.pause()}catch(_){}
+  const N=8,H=56,W=Math.round(H*9/16)*2;for(let i=0;i<N;i++){const c=document.createElement('canvas');c.width=W;c.height=H*2;strip.appendChild(c)}
+  const cs=[...strip.children],span=Math.min(d,TRIM_MAX*2);for(let i=0;i<N;i++){if(!box.isConnected)break;v.currentTime=Math.min(d-.05,(i+.5)*span/N);
+   await new Promise(r=>{const t=setTimeout(r,2500);v.onseeked=()=>{clearTimeout(t);r()}});const c=cs[i],g=c.getContext('2d'),vw=v.videoWidth||9,vh=v.videoHeight||16,k=Math.max(c.width/vw,c.height/vh);
+   try{g.drawImage(v,(c.width-vw*k)/2,(c.height-vh*k)/2,vw*k,vh*k)}catch(_){}}v.removeAttribute('src');v.load()})();
+ /* tutamaçlar */
+ let drag=null;sel.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(!h||!T.d)return;e.preventDefault();e.stopPropagation();drag=h.dataset.h;try{h.setPointerCapture(e.pointerId)}catch(_){}preview?.pause();haptic()});
+ sel.addEventListener('pointermove',e=>{if(!drag)return;const b=strip.getBoundingClientRect(),t=Math.min(T.d,Math.max(0,(e.clientX-b.left)/b.width*T.d));
+  if(drag==='s'){T.s=Math.min(t,T.e-TRIM_MIN);T.s=Math.max(T.s,T.e-TRIM_MAX,0)}else{T.e=Math.max(t,T.s+TRIM_MIN);T.e=Math.min(T.e,T.s+TRIM_MAX,T.d)}
+  if(preview)preview.currentTime=drag==='s'?T.s:T.e;paint()});
+ const up=()=>{if(!drag)return;drag=null;if(preview){preview.currentTime=T.s;preview.play().catch(()=>{})}};sel.addEventListener('pointerup',up);sel.addEventListener('pointercancel',up);
+ rst.addEventListener('click',()=>{T.s=0;T.e=Math.min(T.d,TRIM_MAX);paint();if(preview)preview.currentTime=0});
+ addEventListener('resize',paint);return T}
+/* yüklenen video adresine kırpma dönüşümünü ekle (gerekirse) */
+function trimUrl(url,T){if(!T||!T.d||!/\/video\/upload\//.test(url))return url;if(T.s<=.05&&T.e>=T.d-.05)return url;
+ return url.replace('/video/upload/',`/video/upload/so_${T.s.toFixed(1)},eo_${T.e.toFixed(1)}/`)}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

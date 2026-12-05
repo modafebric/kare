@@ -15,7 +15,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
 - [x] Claude + Gemini — **"Yeni gönderiler" düğmesi:** "Senin için" akışı puana göre sıralandığı için düğmeye basınca
       yeni gönderi en üstte görünmeyebiliyor. Düğmeye basınca yeni gönderiler en üste alınsın.
       (`p3-views.js` akış kısmı)
-- [ ] **ZOR — Reels videosu kırpma:** reels/video düzenleyicisine (`p4-create.js`) Instagram'daki gibi
+- [x] Claude + Gemini — **ZOR — Reels videosu kırpma:** reels/video düzenleyicisine (`p4-create.js`) Instagram'daki gibi
       kırpma çubuğu ekle: videonun karelerinden küçük resim şeridi, başlangıç/bitiş tutamaçları, önizleme
       seçilen aralıkta dönsün. Videoyu telefonda yeniden kodlama; Cloudinary adres dönüşümü kullan
       (`so_<başlangıç>,eo_<bitiş>` — ör. `/video/upload/so_2.5,eo_9/...`). Gönderiye `trim:{s,e}` alanı ekle,

@@ -924,3 +924,14 @@ body.kb .tmodal{padding-bottom:10px}
 .qri{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.qri>div{flex:1;min-width:0}.qri b{display:block;font-size:14px}.qri span{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrs{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;margin:0 0 6px;overflow:hidden;box-shadow:0 8px 24px -12px rgba(0,0,0,.3)}
 .qrs button{display:flex;gap:8px;align-items:baseline;text-align:left;padding:10px 14px;font:inherit;color:inherit;min-width:0}.qrs button+button{border-top:1px solid var(--line)}.qrs b{flex:none;color:var(--blue)}.qrs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:14px}
+/* reels kırpma */
+#trimbox{margin:14px 0 2px}
+.trim{position:relative;height:56px;border-radius:10px;overflow:hidden;background:var(--soft);touch-action:none}
+.trs{display:flex;height:100%;opacity:.55}.trs canvas{flex:1;min-width:0;height:100%;object-fit:cover}
+.trsel{position:absolute;top:0;bottom:0;border:3px solid #fff;border-left-width:14px;border-right-width:14px;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);box-sizing:border-box;background:transparent}
+.trsel::before{content:'';position:absolute;inset:0;background:transparent}
+.trh{position:absolute;top:-3px;bottom:-3px;width:34px;z-index:2;touch-action:none}.trh.l{left:-24px}.trh.r{right:-24px}
+.trh::after{content:'';position:absolute;top:50%;left:50%;width:3px;height:18px;margin:-9px 0 0 -1.5px;border-radius:2px;background:#888}
+.trpl{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.trinfo{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--mute);margin-top:6px}
+.trrst{color:var(--blue);font-weight:600;font-size:12.5px}
