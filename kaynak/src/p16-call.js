@@ -42,8 +42,9 @@ async function connectPeer(u,id,role,offer){const c=CALL;if(!c||c.peers.has(u))r
  const p={u,id,pc,remote:new MediaStream(),state:role==='caller'?'ring':'conn',unsubs:[]};c.peers.set(u,p);
  pc.ontrack=e=>{(e.streams[0]?.getTracks()||[e.track]).forEach(t=>{if(!p.remote.getTracks().includes(t)){p.remote.addTrack(t);p.nt=1}});callUI()};
  pc.onicecandidate=e=>{if(e.candidate)S.api.callCand(id,me,e.candidate.toJSON()).catch(()=>{})};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'&&p.state!=='live'){p.state='live';clearTimeout(p.to);if(CALL&&CALL.state!=='live'){CALL.state='live';CALL.t0=Date.now();ringTone(false)}haptic();callUI()}
-  if(s==='failed'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'){clearTimeout(p.dc);if(p.state!=='live'){p.state='live';clearTimeout(p.to);if(CALL&&CALL.state!=='live'){CALL.state='live';CALL.t0=Date.now();ringTone(false)}haptic();callUI()}}
+  if(s==='disconnected'){clearTimeout(p.dc);p.dc=setTimeout(()=>{if(CALL?.peers.get(u)===p&&pc.connectionState==='disconnected'){toast(`${handle(u)} ile bağlantı kesildi`);dropPeer(u,true)}},10000)}
+  if(s==='failed'){clearTimeout(p.dc);toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}};
  /* candidates can arrive before the offer/answer is applied: queue them until the remote description is set */
  const iceQ=[];let rdOk=false;const setRemote=async d=>{await pc.setRemoteDescription(d);rdOk=true;iceQ.splice(0).forEach(x=>pc.addIceCandidate(x).catch(()=>{}))};
  p.unsubs.push(S.api.callCands(id,them,x=>rdOk?pc.addIceCandidate(x).catch(()=>{}):iceQ.push(x)));
@@ -56,7 +57,7 @@ async function connectPeer(u,id,role,offer){const c=CALL;if(!c||c.peers.has(u))r
  else{await setRemote(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);if(gone())return;await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'})}
  }catch(e){console.warn(e);if(!gone()){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}return}
  callUI()}
-function dropPeer(u,notify){const c=CALL;const p=c?.peers.get(u);if(!p)return;if(notify)S.api.callUpdate(p.id,{st:'end'}).catch(()=>{});clearTimeout(p.to);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}c.peers.delete(u);
+function dropPeer(u,notify){const c=CALL;const p=c?.peers.get(u);if(!p)return;if(notify)S.api.callUpdate(p.id,{st:'end'}).catch(()=>{});clearTimeout(p.to);clearTimeout(p.dc);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}c.peers.delete(u);
  if(!c.peers.size){if(c.state==='live'||c.state==='conn')toast('Arama sona erdi');endCall(false)}else callUI()}
 /* ---------- start / accept / invite ---------- */
 async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)return toast('Grup sohbetinden arama yakında; aramaya kişi ekleyebilirsin');const other=ci.other;if(!other||blocked(other)||blockedMe(other))return toast('Bu kişiyi arayamazsın');
@@ -82,7 +83,7 @@ function logCall(kind){const c=CALL;if(!c||!c.cid||c.logged||!c.starter)return;c
  const x=kind==='miss'?(c.type==='video'?'Cevapsız görüntülü arama':'Cevapsız sesli arama'):(c.type==='video'?'Görüntülü arama':'Sesli arama')+(d?' · '+fmtT(d):'');S.api.sendMsg?.(c.cid,[ME(),c.first].sort(),{k:'call',x,ct:c.type,cd:d,t:Date.now(),from:ME()},{}).catch(()=>{})}
 function endCall(notify){const c=CALL;if(!c)return;if(c.starter)logCall(c.t0?'done':'miss');if(notify)peersArr().forEach(p=>S.api.callUpdate(p.id,{st:'end'}).catch(()=>{}));/* hung up while still accepting (no peer connection yet): stop the caller's ringing */
  if(notify&&c.inv&&!c.peers.has(c.inv.from))S.api.callUpdate(c.inv.id,{st:c.state==='in'?'rej':'end'}).catch(()=>{});
- ringTone(false);clearInterval(c.ti);peersArr().forEach(p=>{clearTimeout(p.to);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}});(c.unsubs||[]).forEach(f=>{try{f()}catch(e){}});
+ ringTone(false);clearInterval(c.ti);peersArr().forEach(p=>{clearTimeout(p.to);clearTimeout(p.dc);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}});(c.unsubs||[]).forEach(f=>{try{f()}catch(e){}});
  c.local?.getTracks().forEach(t=>t.stop());CALL=null;const w=document.querySelector('.callw');if(w){w.classList.add('out');setTimeout(()=>w.remove(),250)}if(!document.querySelector('.sheet:not(.out),.camwrap,.story'))document.body.classList.remove('noscroll')}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-call]');if(b){e.stopPropagation();haptic();return startCall(b.dataset.call)}
  const k=e.target.closest('[data-cl]')?.dataset.cl;if(!k||!CALL)return;e.stopPropagation();haptic();const c=CALL;
