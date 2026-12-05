@@ -693,3 +693,116 @@ button.blink{background:none;padding:0}.lkrow{display:flex;align-items:center;ga
 .msgw.swr{position:relative;will-change:transform}.swri{position:absolute;left:-36px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:15px;opacity:0;pointer-events:none}
 .msgw.me .swri{left:-36px}
 .popt{margin-top:8px}
+
+/* ================= KARE UI — kendine has tasarım dili =================
+   Kare motifi (yuvarlatılmış kareler), sıcak kâğıt zemin, mürekkep siyahı,
+   Kare turuncusu vurgu, yüzen kapsül menü, kart gönderiler. */
+:root{
+ --k-or:#ff5a1f;--k-pk:#ff2d6b;--k-vi:#7b5cff;
+ --bg:light-dark(#f5f1ea,#0f0e0c);--card:light-dark(#fffdf9,#1a1815);
+ --ink:light-dark(#17130f,#f4efe7);--mute:light-dark(#7a7268,#9c948a);
+ --line:light-dark(#e7e0d5,#2a2622);--soft:light-dark(#ece6dc,#24211d);
+ --blue:var(--k-or);--ring:linear-gradient(135deg,#ff5a1f,#ff2d6b 55%,#7b5cff);
+ --sq:34%;--disp:'Bricolage Grotesque',Inter,-apple-system,system-ui,sans-serif;
+ --shadow:0 1px 0 light-dark(#e9e2d7,#24211d),0 14px 30px -22px light-dark(rgba(60,40,20,.45),rgba(0,0,0,.8));
+}
+body{background:var(--bg);font-family:-apple-system,'SF Pro Text',Inter,system-ui,sans-serif;letter-spacing:-.1px}
+::selection{background:color-mix(in srgb,var(--k-or) 30%,transparent)}
+
+/* --- kare motifi: avatarlar ve hikâye halkaları --- */
+.av{border-radius:var(--sq)!important}
+.rg{border-radius:calc(var(--sq) + 4%)!important}
+.rg.cf{background:linear-gradient(135deg,#1fc05a,#a6e22e)}
+.st .rg,.pr1 .rg{transition:transform .25s var(--spring)}
+.st:active .rg{transform:scale(.92) rotate(-3deg)}
+.plus{border-radius:30%!important;background:var(--k-or)!important;color:#fff!important}
+
+/* --- başlıklar ve logo --- */
+.logo{font:800 28px/1 var(--disp)!important;letter-spacing:-1.6px;text-transform:lowercase;font-style:normal!important}
+.hdr{background:color-mix(in srgb,var(--bg) 86%,transparent);border-bottom:0}
+.hdr b,.hdr h1,.hdr .ttl{font-family:var(--disp);font-weight:700;letter-spacing:-.4px}
+.empty b,.lock b,.sechd b,.pname,.sheet h3 span,.sugg h4{font-family:var(--disp);letter-spacing:-.5px}
+.empty b{font-size:22px;font-weight:800}
+.pname{font-size:19px;font-weight:800}
+
+/* --- yüzen kapsül menü --- */
+.tabs{bottom:calc(10px + env(safe-area-inset-bottom))!important;width:calc(100% - 28px)!important;max-width:420px!important;height:64px;padding:0 6px!important;border:0!important;border-radius:26px;background:light-dark(#17130f,#26221e)!important;color:#f4efe7!important;box-shadow:0 18px 40px -12px rgba(20,12,4,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.tabs button{height:64px!important;position:relative;isolation:isolate;color:#f4efe7}
+.tabs button::after{content:'';position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:16px;background:var(--k-or);z-index:-1;transform:scale(.4) rotate(-20deg);opacity:0;transition:transform .38s var(--spring),opacity .2s}
+.tabs button.on::after{transform:none;opacity:1}
+.tabs button[data-tab=me]::after{display:none}
+.tabs button.on .i{stroke-width:2.4!important;color:#fff}
+.tabs [data-act=create] .i{background:#f4efe7;color:#17130f;border-radius:14px;padding:9px;width:42px!important;height:42px!important;box-sizing:border-box;stroke-width:2.4}
+.tabs [data-act=create] .i rect{display:none}
+.tabs .av{outline:2px solid transparent!important;outline-offset:2px}
+.tabs button.on .av{outline-color:var(--k-or)!important}
+body.tabhide .tabs{transform:translateX(-50%) translateY(150%)!important}
+#main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body.notabs #main{padding-bottom:0}
+
+/* --- gönderiler: kartlar --- */
+.post{--bg:var(--card);background:var(--card);margin:10px 10px 16px;border-radius:28px;overflow:hidden;box-shadow:var(--shadow);padding-bottom:12px}
+.post .ph{padding:12px 8px 10px 14px}
+.post .media{margin:0 8px;border-radius:22px;overflow:hidden;background:var(--soft)}
+.post .acts{padding:6px 6px 0}
+.post .ib.liked .i{color:var(--k-pk);fill:var(--k-pk)}
+.post .fl,.lnk2,.blink,.mutual b{color:var(--k-or)}
+.post .when{font-size:11px;letter-spacing:.4px;text-transform:uppercase;opacity:.75}
+.addc{background:var(--soft);border-radius:999px;padding:4px 6px 4px 4px!important;margin:8px 2px 0}
+.rph{padding:10px 14px 0}
+
+/* --- hikâye şeridi --- */
+.stories{border-bottom:0!important;padding:12px 12px 6px!important}
+.st{font-size:11.5px;font-weight:500}
+
+/* --- düğmeler, çipler, sekmeler --- */
+.btn{border-radius:999px!important;font-weight:650}
+.btn.pri{background:var(--ink)!important;color:var(--bg)!important}
+.post .btn.pri,.sheet .btn.pri{color:var(--card)!important}
+.btn.big{height:48px}
+.chip,.stabs button,.cchips button,.ecchips button{border-radius:999px}
+.ptabs{border-top:0!important;gap:6px;padding:6px 10px;background:var(--bg)}
+.ptabs button{height:40px!important;border-radius:14px;border-bottom:0!important;transition:background .2s,color .2s}
+.ptabs button.on{background:var(--ink)!important;color:var(--bg)!important}
+.ptabs button.on .i{color:var(--bg)}
+
+/* --- arama --- */
+.search label{border-radius:999px!important;background:var(--card)!important;box-shadow:var(--shadow);height:44px!important}
+
+/* --- ızgaralar: yuvarlak köşeli kareler --- */
+.grid{gap:4px!important;padding:0 6px}
+.grid>*{border-radius:14px;overflow:hidden}
+
+/* --- profil: kahraman kartı --- */
+.prof{margin:8px 10px 6px;background:var(--card);border-radius:30px;padding:18px 16px 16px!important;box-shadow:var(--shadow);--bg:var(--card)}
+.pr1 .nums{gap:6px}
+.pr1 .nums>*{background:var(--soft);border-radius:16px;padding:8px 10px;align-items:flex-start}
+.pr1 .nums b{font:800 18px/1.1 var(--disp)!important;letter-spacing:-.4px}
+.pr1 .nums span{font-size:11.5px!important;color:var(--mute)}
+.pbtn{gap:6px}
+
+/* --- listeler ve sayfalar --- */
+.ul>div,.ul>button{border-radius:18px}
+.sugg .scard,.scard{border-radius:24px!important;background:var(--card)!important;box-shadow:var(--shadow);border:0!important}
+.sechd b{font-size:17px;font-weight:800}
+
+/* --- sohbet --- */
+.bub{border-radius:22px;background:var(--card);box-shadow:0 1px 0 var(--line)}
+.bub.me{background:linear-gradient(135deg,var(--k-or),var(--k-pk));color:#fff;box-shadow:0 6px 16px -10px var(--k-pk)}
+.bub.big{background:none!important;box-shadow:none!important}
+#cform{border-radius:999px!important;background:var(--card)!important;box-shadow:var(--shadow)}
+.camb{background:var(--k-or)!important;border-radius:40%!important}
+.callmsg,.msgstory .bub{border-radius:20px}
+.bub.poll,.bub.poll.me{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+
+/* --- alt sayfalar (sheet) --- */
+.sheet .card{--bg:var(--card);background:var(--card)!important;border-radius:30px 30px 0 0!important}
+.sheet .grab{width:44px;height:5px;border-radius:3px}
+.menu button{border-radius:16px}
+.toast{border-radius:18px!important;background:var(--ink)!important;color:var(--bg)!important}
+
+/* --- reels koyu kalsın --- */
+body.dark-tabs{--card:#1a1815}
+.hl .c,.hl .c>*{border-radius:var(--sq)!important}.hlc{border-radius:30%!important}
+.hl .c{background:var(--card)!important;border:0!important;box-shadow:var(--shadow)}
+.nbub{border-radius:16px!important}
