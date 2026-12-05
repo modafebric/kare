@@ -19,7 +19,11 @@ async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg
  msg.t=Number.isFinite(+msg.t)&&+msg.t>0?+msg.t:Date.now();
  if(ob0){ob0.t=msg.t;ob0.pending=1;ob0.failed=0}
  if(replyTo&&cur.v==='chat'&&cur.a===cid){msg.rp={id:replyTo.id,x:rpText(replyTo).slice(0,80),from:replyTo.from};replyTo=null;paintReply()}
- const ob=ob0||outboxAdd(cid,msg);try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
+ const ob=ob0||outboxAdd(cid,msg);
+ /* If a previous attempt reached Firestore but its acknowledgement was lost, don't send the same visible message twice. */
+ const already=chatMsgs.some(m=>m.from===ME()&&m.t===msg.t&&m.k===msg.k&&(msg.k==='t'||msg.k==='sys'?m.x===msg.x:m.url===msg.url));
+ if(already){outboxDone(ob);return}
+ try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
 const sendDM=(u,msg)=>sendTo(cidOf(u),msg);
 let rec=null,recT=null,recBusy=false;
 async function startRec(hold){if(rec||recBusy)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
