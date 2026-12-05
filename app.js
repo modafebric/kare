@@ -276,7 +276,7 @@ async function firebaseApi(slot=0){
  watchIncoming:cb=>on(q(col(db,'calls'),w('to','==',uid()),w('st','==','ring')),s=>cb(list(s)),e=>console.warn(e)),
  viewOnce:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['vw.'+uid()]:increment(1)}),
  stripMsg:(cid,mid)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{url:''}),
- react:(cid,mid,e)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['re.'+uid()]:e||deleteField()}),
+ pollVote:(cid,mid,i)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['pv.'+uid()]:i==null?deleteField():i}),react:(cid,mid,e)=>updateDoc(doc(db,'chats',cid,'msgs',mid),{['re.'+uid()]:e||deleteField()}),
   unsend:(cid,mid)=>deleteDoc(doc(db,'chats',cid,'msgs',mid)),
   /* account deletion */
   deleteAccount:async(h)=>{const me=uid();const ps=list(await getDocs(q(col(db,'posts'),w('u','==',me))));const st=list(await getDocs(q(col(db,'stories'),w('u','==',me))));const hl=list(await getDocs(q(col(db,'highlights'),w('u','==',me))));
@@ -507,13 +507,13 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 6.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
 function chatInfo(cid){const c=S.chats.find(x=>x.id===cid);if(c)return{id:cid,c,g:!!c.g,m:arr(c,'m'),name:c.name,adm:c.adm,other:c.g?null:arr(c,'m').find(x=>x!==ME()),req:chatReq(c)};const m=String(cid).split('_');return{id:cid,c:null,g:false,m,other:m.find(x=>x!==ME())||m[0],req:false}}
 const groupAv=(ci,s)=>{const o=ci.m.filter(x=>x!==ME()).slice(0,2);return o.length<2?av(o[0]||ME(),s,'no'):`<span class="gav" style="width:${s+6}px;height:${s+6}px">${av(o[0],s*.72,'no')}${av(o[1],s*.72,'no')}</span>`};
-function msgPreview(l,g){const who=g&&l.from!==ME()&&l.k!=='sys'?esc(handle(l.from))+': ':l.from===ME()&&l.k!=='sys'?'Sen: ':'';const t=l.k==='img'?'📷 Fotoğraf':l.k==='video'?'🎬 Video':l.k==='voice'?'🎤 Sesli mesaj':l.k==='post'?'Bir gönderi paylaştı':l.k==='story'?'Hikâyeye yanıt verdi':l.k==='call'?'📞 '+esc(l.x||'Arama'):esc(String(l.x||'').slice(0,40));return who+t}
+function msgPreview(l,g){const who=g&&l.from!==ME()&&l.k!=='sys'?esc(handle(l.from))+': ':l.from===ME()&&l.k!=='sys'?'Sen: ':'';const t=l.k==='img'?'📷 Fotoğraf':l.k==='video'?'🎬 Video':l.k==='voice'?'🎤 Sesli mesaj':l.k==='poll'?'📊 '+esc(String(l.x||'Anket').slice(0,36)):l.k==='post'?'Bir gönderi paylaştı':l.k==='story'?'Hikâyeye yanıt verdi':l.k==='call'?'📞 '+esc(l.x||'Arama'):esc(String(l.x||'').slice(0,40));return who+t}
 function vDms(){const t=cur.a||'inbox',all=S.chats.filter(c=>c.last&&!((c.hid?.[ME()]||0)>=c.last.t)&&(c.g||S.users[arr(c,'m').find(x=>x!==ME())])&&!(!c.g&&hidden(arr(c,'m').find(x=>x!==ME())))),reqs=all.filter(c=>chatReq(c)&&!hiddenWord(c.last?.x)),inbox=all.filter(c=>!chatReq(c));
  const list=(t==='req'?reqs:inbox).sort((a,b)=>(chatPinned(b)?1:0)-(chatPinned(a)?1:0)||(b.last?.t||0)-(a.last?.t||0)),q=(cur.q3||'').toLocaleLowerCase('tr');
  const people=[...new Set([...inbox.filter(c=>!c.g).map(c=>arr(c,'m').find(x=>x!==ME())),...following(ME())])].filter(u=>S.users[u]&&!hidden(u)).sort((a,b)=>online(b)-online(a)).slice(0,20);
@@ -545,6 +545,7 @@ function chatBody(){const ci=chatInfo(cur.a),c=ci.c,hid=c?.hid?.[ME()]||0;let la
   else if(m.k==='img'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}" data-view="${esc(m.url)}">${imgTag(m.url,600,'','','c_limit')}</div>`;
   else if(m.k==='video'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}"><video src="${esc(tf(m.url,'q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} playsinline controls preload="metadata"></video></div>`;
   else if(m.k==='voice'&&okUrl(m.url))b=`<button class="bub vb ${me?'me':''}" data-mid="${esc(m.id)}" data-play="${esc(m.url)}">${vAu.dataset.src===m.url&&!vAu.paused?I.pause:I.play}<span class="wv"></span><span>${fmtT(num(m.dur,0,600,0))}</span></button>`;
+  else if(m.k==='poll')b=pollBubble(m,me);
   else if(m.k==='post'){const p=findP(m.p);b=`<button class="bub card" data-mid="${esc(m.id)}" data-go="post" data-a="${esc(m.p)}"><div class="cardh">${p?av(p.u,24,'no')+'<b>'+esc(handle(p.u))+'</b>':'<b>Gönderi</b>'}</div>${p?thumb(p.media?.[0],440):'<div class="sk" style="aspect-ratio:1"></div>'}${p?.cap?`<div class="cardc">${esc(p.cap.slice(0,80))}</div>`:''}</button>`}
   else if(m.k==='story')b=`<div class="msgstory" data-mid="${esc(m.id)}">${okUrl(m.url)?`<img src="${esc(tf(m.url,'c_fill,ar_9:16,w_200'))}" alt="">`:''}<small>${me?'Hikâyesine yanıt verdin':'Hikâyene yanıt verdi'}</small><div class="bub ${me?'me':''}">${esc(m.x)}</div></div>`;
   else b=`<div class="bub ${me?'me':''}${/^\p{Extended_Pictographic}{1,3}$/u.test(m.x||'')?' big':''}" data-mid="${esc(m.id)}">${esc(m.x)}</div>`+(m.ed?'<small class="edl">Düzenlendi</small>':'');
@@ -918,8 +919,19 @@ function openStory(uid,hl,single){loadStoryFonts();const hlRef=hl||null;
  const g0=list[0],firstUnseen=g0.hl?0:Math.max(0,g0.items.findIndex(s=>!S.seenIds.has(s.id)));
  SV={hlRef,el,list,ui:0,i:g0.u===ME()?0:firstUnseen,t0:performance.now(),e:0,paused:false};showSeg();
  let p0=null;el.addEventListener('pointerdown',e=>{if(e.target.closest('input,button,form,a,.stk'))return;p0={x:e.clientX,y:e.clientY,t:performance.now()};pause(true)});
- el.addEventListener('pointermove',e=>{if(!p0)return;const dy=e.clientY-p0.y;if(dy>0)el.querySelector('.sw').style.transform=`translateY(${dy*.6}px) scale(${1-Math.min(.15,dy/2000)})`});
- el.addEventListener('pointerup',e=>{if(!SV||!p0)return;const dx=e.clientX-p0.x,dy=e.clientY-p0.y,dt=performance.now()-p0.t;p0=null;el.querySelector('.sw').style.transform='';
+ el.addEventListener('pointermove',e=>{if(!p0)return;const dx=e.clientX-p0.x,dy=e.clientY-p0.y,sw=el.querySelector('.sw');
+  if(!p0.ax){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;p0.ax=Math.abs(dx)>Math.abs(dy)?'x':'y'}
+  if(p0.ax==='y'){if(dy>0)sw.style.transform=`translateY(${dy*.6}px) scale(${1-Math.min(.15,dy/2000)})`;return}
+  const W=innerWidth,edge=(dx<0&&SV.ui>=SV.list.length-1)||(dx>0&&SV.ui<=0),pr=Math.min(1,Math.abs(dx)/W)*(edge?.35:1);
+  sw.style.transition='none';sw.style.transformOrigin=dx<0?'100% 50%':'0 50%';sw.style.transform=`translateX(${Math.sign(dx)*pr*W}px) rotateY(${(dx<0?85:-85)*pr}deg)`;sw.style.filter=`brightness(${1-pr*.45})`;p0.lx=e.clientX;p0.lt=performance.now()});
+ el.addEventListener('pointerup',e=>{if(!SV||!p0)return;const dx=e.clientX-p0.x,dy=e.clientY-p0.y,dt=performance.now()-p0.t,ax=p0.ax,vel=p0.lt?(e.clientX-p0.lx)/Math.max(8,performance.now()-p0.lt):0;p0=null;const sw=el.querySelector('.sw');
+  if(ax==='x'){const W=innerWidth,d=dx<0?1:-1,nx=SV.ui+d,ok=nx>=0&&nx<SV.list.length,go=Math.abs(dx)>W*.28||(Math.abs(dx)>30&&Math.abs(vel)>.45&&Math.sign(vel)===Math.sign(dx));
+   const cur0=sw.style.transform;sw.style.filter='';
+   if(go&&ok){const a=sw.animate([{transform:cur0,filter:sw.style.filter||'brightness(1)'},{transform:`translateX(${-d*W}px) rotateY(${d*85}deg)`,filter:'brightness(.5)'}],{duration:Math.max(120,260*(1-Math.abs(dx)/W)),easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+    a.onfinish=()=>{a.cancel();sw.style.transform='';sw.style.transformOrigin='';sw.style.transition='';pause(false);jumpUser(d);haptic()};return}
+   if(go&&!ok&&d>0){sw.style.transform='';return closeStory()}
+   sw.animate([{transform:cur0},{transform:'none'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});sw.style.transform='';sw.style.transformOrigin='';sw.style.transition='';pause(false);return}
+  sw.style.transform='';
   if(dy>100&&Math.abs(dy)>Math.abs(dx))return closeStory();if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)){pause(false);return jumpUser(dx<0?1:-1)}
   pause(false);if(dt<250)e.clientX<innerWidth/3?step(-1):step(1)});
  requestAnimationFrame(tick)}
@@ -1040,10 +1052,10 @@ function newChatSheet(){const sel=new Set();const s=sheet('Yeni mesaj',`<div cla
   if(sel.size===1){close(s);return go('chat',cidOf([...sel][0]))}
   st.disabled=true;try{const name=(s.querySelector('#gname').value.trim()||[...sel].slice(0,3).map(handle).join(', ')).slice(0,40);const id=await S.api.newGroup([ME(),...sel].slice(0,32),name);close(s);go('chat',id)}catch(er){err(er);st.disabled=false}})}
 function chatInfoSheet(){const ci=chatInfo(cur.a),c=ci.c,mu=!!c?.mu?.[ME()];
- if(!ci.g)return menuSheet([{t:'Profili gör',ic:I.users,f:()=>go('user',ci.other)},c?{t:chatPinned(c)?'Sabitlemeyi kaldır':'Sohbeti sabitle',ic:I.pin,f:()=>pinChat(ci.id)}:null,c?{t:vanishOn(c)?'Kaybolan mesaj modunu kapat':'Kaybolan mesaj modu 👻',ic:I.eyeoff,f:()=>toggleVanish(ci.id)}:null,{t:'Fotoğraflar ve videolar',ic:I.grid,f:mediaSheet},{t:'Sohbette ara',ic:I.search||I.eye,f:chatSearch},c?{t:'Tema',ic:I.smile,f:()=>themeSheet(ci.id)}:null,c?{t:mu?'Mesaj bildirimlerini aç':'Sessize al',ic:I.bellOff,f:()=>S.api.chatFlag(ci.id,'mu',mu?null:true).then(()=>toast(mu?'Sesi açıldı':'Sohbet sessize alındı'),err)}:null,c?{t:'Sohbeti sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Sohbet silinsin mi?','Mesajlar sadece senden silinir, karşı taraf görmeye devam eder.','Sil',()=>S.api.chatFlag(ci.id,'hid',Date.now()).then(()=>{back();toast('Sohbet silindi')},err))}:null,{t:blocked(ci.other)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(ci.other)?unblock(ci.other):confirmBlock(ci.other)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',ci.other)}]);
+ if(!ci.g)return menuSheet([{t:'Profili gör',ic:I.users,f:()=>go('user',ci.other)},c?{t:chatPinned(c)?'Sabitlemeyi kaldır':'Sohbeti sabitle',ic:I.pin,f:()=>pinChat(ci.id)}:null,c?{t:vanishOn(c)?'Kaybolan mesaj modunu kapat':'Kaybolan mesaj modu 👻',ic:I.eyeoff,f:()=>toggleVanish(ci.id)}:null,{t:'Fotoğraflar ve videolar',ic:I.grid,f:mediaSheet},{t:'Anket oluştur',ic:I.grid,f:pollSheet},{t:'Sohbette ara',ic:I.search||I.eye,f:chatSearch},c?{t:'Tema',ic:I.smile,f:()=>themeSheet(ci.id)}:null,c?{t:mu?'Mesaj bildirimlerini aç':'Sessize al',ic:I.bellOff,f:()=>S.api.chatFlag(ci.id,'mu',mu?null:true).then(()=>toast(mu?'Sesi açıldı':'Sohbet sessize alındı'),err)}:null,c?{t:'Sohbeti sil',ic:I.trash,cls:'red',f:()=>confirmSheet('Sohbet silinsin mi?','Mesajlar sadece senden silinir, karşı taraf görmeye devam eder.','Sil',()=>S.api.chatFlag(ci.id,'hid',Date.now()).then(()=>{back();toast('Sohbet silindi')},err))}:null,{t:blocked(ci.other)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(ci.other)?unblock(ci.other):confirmBlock(ci.other)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',ci.other)}]);
  const adm=ci.adm===ME();
- const s=sheet(esc(ci.name||'Grup'),`<div style="text-align:center;margin-bottom:12px">${groupAv(ci,70)}</div>${adm?'<button class="btn w" data-ren>Grup adını değiştir</button>':''}<div class="srow"><span class="sic">${I.bellOff}</span><span class="st1">Mesajları sessize al</span>${tgl(mu,'data-gmu')}</div><p class="sec" style="padding:8px 0">${ci.m.length} üye</p><div class="ul" style="margin:0 -16px">${ci.m.map(u=>`<div><button data-gou="${esc(u)}">${avOn(u,44)}</button><div class="tx"><b>${esc(handle(u))}</b><small>${u===ci.adm?'Yönetici':esc(U(u).n||'')}</small></div>${adm&&u!==ME()?`<button class="btn sm" data-kick="${esc(u)}">Çıkar</button>`:''}</div>`).join('')}</div>${adm?'<button class="btn w" data-addm>Kişi ekle</button>':''}<button class="btn w" data-gmedia>Fotoğraflar ve videolar</button><button class="btn w" data-gdel style="color:var(--red)">Sohbeti sil</button><button class="btn w" data-leave style="color:var(--red)">Gruptan ayrıl</button>`);
- s.addEventListener('click',async e=>{const t=e.target,cc=x=>t.closest(x);if(cc('[data-gmedia]')){close(s);return mediaSheet()}
+ const s=sheet(esc(ci.name||'Grup'),`<div style="text-align:center;margin-bottom:12px">${groupAv(ci,70)}</div><button class="btn w" data-gpoll>📊 Anket oluştur</button>${adm?'<button class="btn w" data-ren>Grup adını değiştir</button>':''}<div class="srow"><span class="sic">${I.bellOff}</span><span class="st1">Mesajları sessize al</span>${tgl(mu,'data-gmu')}</div><p class="sec" style="padding:8px 0">${ci.m.length} üye</p><div class="ul" style="margin:0 -16px">${ci.m.map(u=>`<div><button data-gou="${esc(u)}">${avOn(u,44)}</button><div class="tx"><b>${esc(handle(u))}</b><small>${u===ci.adm?'Yönetici':esc(U(u).n||'')}</small></div>${adm&&u!==ME()?`<button class="btn sm" data-kick="${esc(u)}">Çıkar</button>`:''}</div>`).join('')}</div>${adm?'<button class="btn w" data-addm>Kişi ekle</button>':''}<button class="btn w" data-gmedia>Fotoğraflar ve videolar</button><button class="btn w" data-gdel style="color:var(--red)">Sohbeti sil</button><button class="btn w" data-leave style="color:var(--red)">Gruptan ayrıl</button>`);
+ s.addEventListener('click',async e=>{const t=e.target,cc=x=>t.closest(x);if(cc('[data-gmedia]')){close(s);return mediaSheet()}if(cc('[data-gpoll]')){close(s);return pollSheet()}
   if(cc('[data-gou]')){close(s);const u=cc('[data-gou]').dataset.gou;return u===ME()?tab('me'):go('user',u)}
   if(cc('[data-gmu]')){S.api.chatFlag(ci.id,'mu',mu?null:true).catch(err);close(s);return toast(mu?'Sesi açıldı':'Sessize alındı')}
   if(cc('[data-ren]')){close(s);const n=await promptSheet('Grup adı','Grup adı',40,ci.name||'');if(n)S.api.renameGroup(ci.id,n).catch(err);return}
@@ -1782,6 +1794,31 @@ function chatSearch(){const s=sheet('Sohbette ara','<div class="search" style="p
  out.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;close(s);const el=document.querySelector(`#chat [data-k="${CSS.escape(b.dataset.jump)}"]`);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}})}
 /* hide the bottom tab bar while scrolling down (like Instagram) */
 {let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,d=y-ly;ly=y;if(['chat'].includes(cur?.v)||document.querySelector('.sheet:not(.out)'))return document.body.classList.remove('tabhide');if(y<80||d<-6)document.body.classList.remove('tabhide');else if(d>8)document.body.classList.add('tabhide')},{passive:true})}
+
+/* ---------- polls in chats ---------- */
+function pollSheet(){const cid=cur.a;let n=2;
+ const opt=i=>`<input class="pin1 popt" maxlength="40" placeholder="Seçenek ${i+1}">`;
+ const s=sheet('Anket',`<input class="pin1" id="pollq" maxlength="120" placeholder="Bir soru sor…"><div id="pops">${opt(0)}${opt(1)}</div><button class="btn w" data-padd>+ Seçenek ekle</button><button class="btn pri big w" data-pok style="margin-top:10px">Gönder</button>`);
+ setTimeout(()=>s.querySelector('#pollq')?.focus(),300);
+ s.addEventListener('click',e=>{if(e.target.closest('[data-padd]')){if(n>=4)return toast('En fazla 4 seçenek');s.querySelector('#pops').insertAdjacentHTML('beforeend',opt(n++));s.querySelector('.popt:last-child').focus();if(n>=4)e.target.closest('[data-padd]').remove();return}
+  if(e.target.closest('[data-pok]')){const q=s.querySelector('#pollq').value.trim(),po=[...s.querySelectorAll('.popt')].map(i=>i.value.trim()).filter(Boolean);if(!q)return toast('Bir soru yaz');if(po.length<2)return toast('En az 2 seçenek gerekli');close(s);haptic();sendTo(cid,{k:'poll',x:q.slice(0,120),po:po.slice(0,4).map(x=>x.slice(0,40))})}})}
+function pollBubble(m,me){const po=Array.isArray(m.po)?m.po.slice(0,4):[],pv=m.pv&&typeof m.pv==='object'?m.pv:{},votes=Object.entries(pv).filter(([,v])=>Number.isInteger(v)&&v>=0&&v<po.length),tot=votes.length,mine=pv[ME()];
+ return `<div class="bub poll ${me?'me':''}" data-mid="${esc(m.id)}"><div class="pq">📊 ${esc(m.x||'')}</div>${po.map((o,i)=>{const vs=votes.filter(([,v])=>v===i).map(([u])=>u),pc=tot?Math.round(vs.length*100/tot):0;
+  return `<button class="popt2 ${mine===i?'on':''}" data-pv="${esc(m.id)}" data-i="${i}"><i style="width:${mine!=null&&mine!==undefined||tot?pc:0}%"></i><span class="pt">${mine===i?'✓ ':''}${esc(o)}</span><span class="pavs">${vs.slice(0,3).map(u=>av(u,18,'no')).join('')}</span><b>${tot?pc+'%':''}</b></button>`}).join('')}<small class="pft">${tot?`${tot} oy`:'Henüz oy yok'} · Oy vermek için dokun</small></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(!b||cur.v!=='chat')return;e.stopPropagation();const mid=b.dataset.pv,i=+b.dataset.i,m=chatMsgs.find(x=>x.id===mid);if(!m)return;const was=m.pv?.[ME()];haptic();
+ m.pv={...(m.pv||{})};if(was===i)delete m.pv[ME()];else m.pv[ME()]=i;softChat();S.api.pollVote(cur.a,mid,was===i?null:i).catch(e=>{toast('Oy verilemedi');console.warn(e)})},true);
+function softChat(){if(cur.v==='chat'&&typeof renderChat==='function')renderChat()}
+
+/* ---------- swipe right on a message to reply ---------- */
+(()=>{let st=null;
+ document.addEventListener('touchstart',e=>{if(cur.v!=='chat'||e.touches.length!==1)return;const w=e.target.closest('#main .msgw');if(!w||e.target.closest('input,video,[data-pv]'))return;const t=e.touches[0];if(t.clientX<28)return;st={w,x:t.clientX,y:t.clientY,lock:0,dx:0,hit:false}},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+  if(!st.lock){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;st.lock=Math.abs(dx)>Math.abs(dy)*1.2&&dx>0?1:-1;if(st.lock===1){st.w.classList.add('swr');st.w.insertAdjacentHTML('afterbegin','<span class="swri">↩︎</span>')}}
+  if(st.lock!==1)return;e.preventDefault();st.dx=Math.max(0,dx);const d=st.dx<70?st.dx:70+(st.dx-70)*.25;st.w.style.transform=`translateX(${d}px)`;const ic=st.w.querySelector('.swri');if(ic){ic.style.opacity=Math.min(1,st.dx/60);ic.style.transform=`translateX(${-30+Math.min(d,60)*.4}px) scale(${.6+Math.min(1,st.dx/60)*.4})`}
+  if(st.dx>60&&!st.hit){st.hit=true;haptic()}else if(st.dx<55)st.hit=false},{passive:false});
+ const end=()=>{if(!st)return;const s=st;st=null;if(s.lock!==1)return;const w=s.w;w.style.transition='transform .28s cubic-bezier(.32,.72,0,1)';w.style.transform='';setTimeout(()=>{w.style.transition='';w.classList.remove('swr');w.querySelector('.swri')?.remove()},300);
+  if(s.dx>60){const [from,t]=(w.dataset.k||'').split(/_(?=\d+$)/),m=chatMsgs.find(x=>x.from===from&&String(x.t)===t);if(m&&m.k!=='sys'&&m.k!=='call'){replyTo=m;const b=$('#cbar');if(b)b.innerHTML=barHTML();$('#cin')?.focus()}}};
+ document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false;
