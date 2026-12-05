@@ -72,7 +72,7 @@ function score(p,aff){const age=(Date.now()-p.t)/H,eng=Math.log1p(arr(p,'likes')
 function feedPosts0(){const all=allKnownPosts().filter(p=>p.kind!=='reel'||p.u===ME()||isFol(p.u)).filter(visiblePost).filter(p=>!muted(p.u)||p.u===ME());
  if(S.feedMode==='fl')return all.filter(p=>p.u===ME()||isFol(p.u)).sort((a,b)=>b.t-a.t);
  if(S.feedMode==='fav'){const f=favs();return all.filter(p=>f.includes(p.u)).sort((a,b)=>b.t-a.t)}
- const aff=affinity();return all.sort((a,b)=>score(b,aff)-score(a,aff))}
+ if(S.feedFresh)return all.sort((a,b)=>(b.t||0)-(a.t||0));const aff=affinity();return all.sort((a,b)=>score(b,aff)-score(a,aff))}
 function syncPrivSubs(){
  const want=new Set([ME(),...arr(S.me,'fol').filter(u=>S.users[u]?.priv&&approved(u,ME()))]);
  for(const u of Object.keys(S.privSubs))if(!want.has(u)){S.privSubs[u]();delete S.privSubs[u];delete S.privPosts[u]}
@@ -111,7 +111,7 @@ function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?
  return `<div class="greet"><small>${esc(d)}</small><h2>${esc(g)}${n?`, <em>${esc(n)}</em>`:''}<i class="gsq"></i></h2></div>`}
 function vHome(){
  const list=feedPosts();let h=greetHTML()+storyRow()+instHTML();
- if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;
+ if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;else if(S.feedFresh)h+=`<button class="newpill" data-act="freshmodeoff">${I.check} En yeni sıralaması · Kapat</button>`;
  if(!S.postsReady)return h+skelPosts(2);
  if(!list.length&&S.feedMode==='fav')return h+`<div class="empty">${I.star}<b>${favs().length?'Favorilerinden gönderi yok':'Favori listen boş'}</b>Favorilere eklediğin kişilerin gönderileri burada, en yeniden eskiye görünür.<br><button class="btn pri" style="margin-top:14px" data-act="favedit">Favorileri düzenle</button></div>`;
  if(!list.length)return h+(S.feedMode==='fl'?`<div class="empty">${I.users}<b>Takip ettiklerinden gönderi yok</b>Kişileri takip et ya da “Senin için” akışına geç.<br><button class="btn pri" style="margin-top:14px" data-act="fymode">Senin için</button></div>`:'')+suggHTML()+(S.feedMode==='fy'?`<div class="empty">${I.cam}<b>Henüz paylaşım yok</b>İlk fotoğrafı sen paylaş, arkadaşlarına uygulamanın linkini gönder.<br><button class="btn pri" style="margin-top:14px" data-act="create">Paylaş</button></div>`:'');
