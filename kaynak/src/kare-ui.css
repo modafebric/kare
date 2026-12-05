@@ -239,3 +239,7 @@ body.kb .tmodal{padding-bottom:10px}
 .trpl{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;box-shadow:0 0 4px rgba(0,0,0,.5)}
 .trinfo{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--mute);margin-top:6px}
 .trrst{color:var(--blue);font-weight:600;font-size:12.5px}
+/* sohbet: silinmiş gönderi ve sabit boyutlu fotoğraf (sonradan uzayıp kaydırmayı bozmasın) */
+.bub.gonep{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);font-style:italic;background:var(--soft)!important}
+.bub.gonep.me{color:var(--mute)!important}
+.bub.pic img{width:220px;max-width:62vw;aspect-ratio:3/4;object-fit:cover;display:block}

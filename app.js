@@ -330,7 +330,7 @@ function draw(soft,force){
  const m=$('#main'),sameV=soft&&S.lastV===v+'|'+JSON.stringify(cur.a??'');S.lastV=v+'|'+JSON.stringify(cur.a??'');if(sameV)morph(m,(V[v]||vHome)());else m.innerHTML=(V[v]||vHome)();
  if(!soft&&S.dir&&S.vt)S.dir='';if(!soft&&S.dir){m.classList.remove('slide-fwd','slide-back');void m.offsetWidth;m.classList.add(S.dir==='back'?'slide-back':'slide-fwd');S.dir=''}
  bindCar();observeMedia();if(v==='reels')bindReels();if(v==='home')bindMore();
- if(v==='chat'){S.chatSig=chatSig(ci);if(!sameV)scrollTo(0,document.body.scrollHeight)}else if(soft&&!sameV)scrollTo(0,y);
+ if(v==='chat'){S.chatSig=chatSig(ci);if(!sameV){scrollTo(0,document.body.scrollHeight);S.chatStick=Date.now()+4000}}else if(soft&&!sameV)scrollTo(0,y);
  if(S.openC)renderComments();
 }
 
@@ -545,7 +545,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -588,6 +588,7 @@ function chatBody(){const ci=chatInfo(cur.a),c=ci.c,hid=c?.hid?.[ME()]||0;let la
   else if(m.k==='video'&&okUrl(m.url))b=`<div class="bub pic ${me?'me':''}" data-mid="${esc(m.id)}"><video src="${esc(tf(m.url,'q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} playsinline controls preload="metadata"></video></div>`;
   else if(m.k==='voice'&&okUrl(m.url))b=`<button class="bub vb ${me?'me':''}" data-mid="${esc(m.id)}" data-play="${esc(m.url)}">${vAu.dataset.src===m.url&&!vAu.paused?I.pause:I.play}<span class="wv"></span><span>${fmtT(num(m.dur,0,600,0))}</span></button>`;
   else if(m.k==='poll')b=pollBubble(m,me);
+  else if(m.k==='post'&&(()=>{const p=findP(m.p);if(!p&&!(m.p in S.single))needPost(m.p,'chat');return p?.gone||S.single[m.p]?.gone||(p&&p.u&&!visiblePost(p))})())b=`<div class="bub gonep ${me?'me':''}" data-mid="${esc(m.id)}">${I.eyeoff.replace('class="i"','class="i" style="width:16px;height:16px"')} Bu gönderi artık kullanılamıyor</div>`;
   else if(m.k==='post'){const p=findP(m.p);b=`<button class="bub card" data-mid="${esc(m.id)}" data-go="post" data-a="${esc(m.p)}"><div class="cardh">${p?av(p.u,24,'no')+'<b>'+esc(handle(p.u))+'</b>':'<b>Gönderi</b>'}</div>${p?thumb(p.media?.[0],440):'<div class="sk" style="aspect-ratio:1"></div>'}${p?.cap?`<div class="cardc">${esc(p.cap.slice(0,80))}</div>`:''}</button>`}
   else if(m.k==='story')b=`<div class="msgstory" data-mid="${esc(m.id)}">${okUrl(m.url)?`<img src="${esc(tf(m.url,'c_fill,ar_9:16,w_200'))}" alt="">`:''}<small>${me?'Hikâyesine yanıt verdin':'Hikâyene yanıt verdi'}</small><div class="bub ${me?'me':''}">${esc(m.x)}</div></div>`;
   else b=`<div class="bub ${me?'me':''}${/^\p{Extended_Pictographic}{1,3}$/u.test(m.x||'')?' big':''}" data-mid="${esc(m.id)}">${esc(m.x)}</div>`+(m.ed?'<small class="edl">Düzenlendi</small>':'');
@@ -1949,6 +1950,13 @@ document.addEventListener('input',e=>{if(e.target.id!=='cin')return;const v=e.ta
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="qrset"]')){e.stopPropagation();return qrSet()}
  const b=e.target.closest('[data-qrx]');if(!b)return;e.preventDefault();const q=qrList().find(x=>x.k===b.dataset.qrx),i=$('#cin');if(q&&i){i.value=q.x;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}$('#qrs')?.remove()},true);
 document.addEventListener('submit',e=>{if(e.target.id==='cform')$('#qrs')?.remove()},true);
+
+/* sohbet açılınca son mesajda kal: fotoğraflar/önizlemeler sonradan yüklenip sayfayı uzatsa da en alta in.
+   Kullanıcı kendisi kaydırırsa bırak. */
+{const stick=()=>{if(cur.v==='chat'&&S.chatStick>Date.now())scrollTo(0,document.body.scrollHeight)};
+ document.addEventListener('load',e=>{if(e.target.closest?.('#chat'))stick()},true);
+ const stop=()=>{S.chatStick=0};addEventListener('touchmove',stop,{passive:true});addEventListener('wheel',stop,{passive:true});
+ new ResizeObserver(stick).observe(document.body)}
 
 /* ---------- polls in chats ---------- */
 function pollSheet(){const cid=cur.a;let n=2;

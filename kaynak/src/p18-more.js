@@ -53,3 +53,10 @@ document.addEventListener('input',e=>{if(e.target.id!=='cin')return;const v=e.ta
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="qrset"]')){e.stopPropagation();return qrSet()}
  const b=e.target.closest('[data-qrx]');if(!b)return;e.preventDefault();const q=qrList().find(x=>x.k===b.dataset.qrx),i=$('#cin');if(q&&i){i.value=q.x;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}$('#qrs')?.remove()},true);
 document.addEventListener('submit',e=>{if(e.target.id==='cform')$('#qrs')?.remove()},true);
+
+/* sohbet açılınca son mesajda kal: fotoğraflar/önizlemeler sonradan yüklenip sayfayı uzatsa da en alta in.
+   Kullanıcı kendisi kaydırırsa bırak. */
+{const stick=()=>{if(cur.v==='chat'&&S.chatStick>Date.now())scrollTo(0,document.body.scrollHeight)};
+ document.addEventListener('load',e=>{if(e.target.closest?.('#chat'))stick()},true);
+ const stop=()=>{S.chatStick=0};addEventListener('touchmove',stop,{passive:true});addEventListener('wheel',stop,{passive:true});
+ new ResizeObserver(stick).observe(document.body)}
