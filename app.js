@@ -268,7 +268,7 @@ async function firebaseApi(slot=0){
   /* chats */
   watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
   watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  sendMsg:async(cid,m,msg,extra={})=>{await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  sendMsg:async(cid,m,msg,extra={},mid)=>{await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */mid?await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()}):await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
   newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
   setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
   renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),
@@ -545,7 +545,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 8.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1072,7 +1072,8 @@ async function sendTo(cid,msg,ob0){const ci=chatInfo(cid);if(vanishOn(ci.c)&&msg
  /* If a previous attempt reached Firestore but its acknowledgement was lost, don't send the same visible message twice. */
  const already=!!ob0&&chatMsgs.some(m=>m.from===ME()&&m.t===msg.t&&m.k===msg.k&&(msg.k==='t'||msg.k==='sys'?m.x===msg.x:m.url===msg.url));
  if(already){outboxDone(ob);return}
- try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()});outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
+ ob.mid=ob.mid||`${ME()}_${msg.t}_${Math.random().toString(36).slice(2,8)}`;
+ try{await S.api.sendMsg(cid,ci.g?ci.m:[ME(),ci.other].sort(),{...msg},ci.c?{}:{by:ME()},ob.mid);outboxDone(ob);if(!chatSub&&chatFor===cid){const f=S.chatStart;S.chatStart=null;f?f():(chatFor=null,cur.v==='chat'&&cur.a===cid&&openChat(cid))}}catch(e){outboxFail(ob,e)}}
 const sendDM=(u,msg)=>sendTo(cidOf(u),msg);
 let rec=null,recT=null,recBusy=false;
 async function startRec(hold){if(rec||recBusy)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Bu tarayıcı ses kaydını desteklemiyor');
