@@ -77,7 +77,11 @@ service cloud.firestore {
           && (request.resource.data.get('pt', 0) == 0 || (request.resource.data.pt == resource.data.t && !isPrivate()))
           && (request.resource.data.get('rt', 0) == 0 || (request.resource.data.rt == resource.data.t && resource.data.kind == 'reel' && !isPrivate())))
         || (onlyToggledSelf('likes') && !blockedBy(resource.data.u))
-        || (changed().hasOnly(['cc']) && (request.resource.data.cc - resource.data.cc) in [1, -1])
+        || (changed().hasOnly(['cc', 'lc']) && request.resource.data.lc is string && (
+             (request.resource.data.cc == resource.data.cc + 1 && !exists(/databases/$(database)/documents/posts/$(pid)/comments/$(request.resource.data.lc))
+               && existsAfter(/databases/$(database)/documents/posts/$(pid)/comments/$(request.resource.data.lc)))
+          || (request.resource.data.cc == resource.data.cc - 1 && exists(/databases/$(database)/documents/posts/$(pid)/comments/$(request.resource.data.lc))
+               && !existsAfter(/databases/$(database)/documents/posts/$(pid)/comments/$(request.resource.data.lc)))))
         || (resource.data.get('co', '') == me() && changed().hasOnly(['coOk', 'co']) && ((request.resource.data.get('coOk', false) == true && request.resource.data.get('co', '') == me()) || request.resource.data.get('co', '') == ''))
       );
       match /comments/{cid} {
@@ -85,8 +89,10 @@ service cloud.firestore {
         allow create: if signed() && request.resource.data.u == me() && shortText(request.resource.data.x, 500) && postVisible(postDoc(pid))
           && request.resource.data.likes.size() == 0
           && !blockedBy(get(/databases/$(database)/documents/posts/$(pid)).data.u)
-          && get(/databases/$(database)/documents/posts/$(pid)).data.get('nc', false) != true;
-        allow delete: if signed() && (resource.data.u == me() || get(/databases/$(database)/documents/posts/$(pid)).data.u == me());
+          && get(/databases/$(database)/documents/posts/$(pid)).data.get('nc', false) != true
+          && getAfter(/databases/$(database)/documents/posts/$(pid)).data.cc == get(/databases/$(database)/documents/posts/$(pid)).data.cc + 1;
+        allow delete: if signed() && (resource.data.u == me() || get(/databases/$(database)/documents/posts/$(pid)).data.u == me())
+          && getAfter(/databases/$(database)/documents/posts/$(pid)).data.cc == get(/databases/$(database)/documents/posts/$(pid)).data.cc - 1;
         allow update: if signed() && onlyToggledSelf('likes');
       }
     }
