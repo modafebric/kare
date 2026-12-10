@@ -6,7 +6,7 @@ open(OUT+'/app.css','w').write(css)
 names=[(1,'core'),(2,'api'),(3,'views'),(4,'create'),(5,'story'),(6,'actions'),(8,'camera'),(9,'extra'),(10,'polish'),(11,'dm'),(12,'more'),(13,'accounts'),(14,'time'),(15,'media'),(16,'call'),(17,'ig'),(18,'more'),(19,'poll'),(20,'tiktok'),(21,'swipeback'),(22,'trim'),(24,'live'),(25,'offline'),(26,'multiclip'),(27,'arfx'),(28,'store'),(29,'push'),(7,'events')]
 js='\n'.join(open(f'src/p{i}-{n}.js').read() for i,n in names)
 js=js.replace("S.seen.has(uid)?'seen'","allSeen(uid)?'seen'").replace("S.seen.has(a)-S.seen.has(b)","allSeen(a)-allSeen(b)")
-js=js.replace("const list=feedPosts();let h=greetHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();","const list=feedPosts();let h='<div id=\"ptr\" class=\"ptr\"><i></i></div>'+greetHTML()+liveStrip()+storyRow()+instHTML();")
+js=js.replace("const list=feedPosts();let h=greetHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();","const list=feedPosts();let h='<div id=\"ptr\" class=\"ptr\"><i></i></div>'+greetHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();")
 js=js.replace("if(u===ME()){const l=c('[data-hl]');if(e.detail===0)return;return menuSheet(","if(u===ME()){return menuSheet(")
 assert 'S.seen.has' not in js and 'id="ptr"' in js
 open(OUT+'/app.js','w').write(js)

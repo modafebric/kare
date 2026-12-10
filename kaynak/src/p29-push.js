@@ -35,8 +35,10 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
   await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
  catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp(e);toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
 const wpAbort=e=>e?.name==='AbortError'||e?.code===20||/push service|Registration failed|AbortError/i.test(String(e?.message||e));
+const KARE_APK='https://github.com/modafebric/kare/releases/download/android-son/Kare.apk';
+const androidWeb=()=>!NATIVE&&/Android/.test(navigator.userAgent);
 function wpHelp(err){const ua=navigator.userAgent,an=/Android/.test(ua),xi=/Redmi|Xiaomi|POCO|MIUI|HyperOS|\bM\d{4}[A-Z]\d*[A-Z]*\b|\b2\d{6,8}[A-Z]{1,3}\b/i.test(ua);
- const APK='https://github.com/modafebric/kare/releases/download/android-son/Kare.apk';
+ const APK=KARE_APK;
  const apk=an?`<div style="margin:14px 0 4px;padding:12px;border-radius:14px;background:var(--soft,rgba(127,127,127,.12))"><b>En kolay çözüm: Kare uygulamasını kur</b><br>Uygulama, bildirimleri tarayıcı yerine telefonun kendi sistemiyle alır. İndirdikten sonra dosyayı aç, "Bilinmeyen kaynaklara izin ver" de ve kur.<br><button class="btn pri" style="width:100%;margin-top:10px" data-ext="${APK}">Kare uygulamasını indir (APK)</button></div>`:'';
  const how=navigator.brave?'Brave kullanıyorsun: Brave Ayarlar → Gizlilik ve güvenlik → <b>"Anlık mesajlar için Google hizmetlerini kullan"</b> seçeneğini aç, Brave\'i kapatıp aç ve tekrar dene.'
   :/SamsungBrowser|OPR\/|Opera|MiuiBrowser|XiaoMi\/|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser/.test(ua)?'Bu tarayıcı bildirim sunucusuna bağlanamıyor. Kare\'yi <b>Chrome</b>\'da aç (modafebric.github.io/kare) ve bildirimleri oradan aç.'
@@ -53,8 +55,8 @@ let WP_SYNC={u:null,t:0};
 const wpSync=()=>{try{if(!ME()||!webPushOk()||Notification.permission!=='granted')return;const n=Date.now();if(WP_SYNC.u===ME()&&n-WP_SYNC.t<6*3600e3)return;WP_SYNC={u:ME(),t:n};webPushEnable(true)}catch(e){}};
 setTimeout(wpSync,5000);setInterval(wpSync,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){WP_SYNC.t=0;setTimeout(wpSync,1500)}});
-function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
- return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
+function pushRow(){if(NATIVE)return'';const st=webPushState();const apk=androidWeb()?srow(I.down||I.save||I.info,'Kare uygulamasını indir (Android)',`data-ext="${KARE_APK}"`,'<span class="sval">APK</span>'):'';if(st==='yok')return apk;
+ return apk+srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
   +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
 /* deneme: sunucu bu hesabın kayıtlı cihazlarına bildirim yollar, sonucu söyler */
 async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
@@ -73,6 +75,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ana sayfa kartı: bildirimleri kapalı olan herkese tek dokunuşla açma (iPhone Safari'de önce Ana Ekrana Ekle) */
 const pbKey=()=>'kare-pb-'+ME();
 function pushBanner(){if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
+ if(androidWeb()&&st!=='acik'){if(Date.now()-(+(localStorage.getItem(pbKey())||0))<864e5)return'';
+  return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Kare uygulamasını indir</b><span>Bildirimler uygulamada daha sağlam çalışır. İndir → dosyayı aç → kur.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button><button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
  const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
  if(st==='acik'||st==='engelli'||(st==='yok'&&!iosSafari))return'';
  const hid=+(localStorage.getItem(pbKey())||0);if(Date.now()-hid<3*864e5)return'';

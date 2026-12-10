@@ -508,7 +508,7 @@ function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?
  const d=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});const nu=S.notifs?.filter?.(x=>!x.r&&x.t>(S.me?.nr||0)).length||0;
  return `<div class="greet"><small>${esc(d)}</small><h2>${esc(g)}${n?`, <em>${esc(n)}</em>`:''}<i class="gsq"></i></h2></div>`}
 function vHome(){
- const list=feedPosts();let h='<div id="ptr" class="ptr"><i></i></div>'+greetHTML()+liveStrip()+storyRow()+instHTML();
+ const list=feedPosts();let h='<div id="ptr" class="ptr"><i></i></div>'+greetHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();
  if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;
  if(!S.postsReady)return h+skelPosts(2);
  if(!list.length&&S.feedMode==='fav')return h+`<div class="empty">${I.star}<b>${favs().length?'Favorilerinden gönderi yok':'Favori listen boş'}</b>Favorilere eklediğin kişilerin gönderileri burada, en yeniden eskiye görünür.<br><button class="btn pri" style="margin-top:14px" data-act="favedit">Favorileri düzenle</button></div>`;
@@ -646,7 +646,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2723,8 +2723,10 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
   await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
  catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp(e);toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
 const wpAbort=e=>e?.name==='AbortError'||e?.code===20||/push service|Registration failed|AbortError/i.test(String(e?.message||e));
+const KARE_APK='https://github.com/modafebric/kare/releases/download/android-son/Kare.apk';
+const androidWeb=()=>!NATIVE&&/Android/.test(navigator.userAgent);
 function wpHelp(err){const ua=navigator.userAgent,an=/Android/.test(ua),xi=/Redmi|Xiaomi|POCO|MIUI|HyperOS|\bM\d{4}[A-Z]\d*[A-Z]*\b|\b2\d{6,8}[A-Z]{1,3}\b/i.test(ua);
- const APK='https://github.com/modafebric/kare/releases/download/android-son/Kare.apk';
+ const APK=KARE_APK;
  const apk=an?`<div style="margin:14px 0 4px;padding:12px;border-radius:14px;background:var(--soft,rgba(127,127,127,.12))"><b>En kolay çözüm: Kare uygulamasını kur</b><br>Uygulama, bildirimleri tarayıcı yerine telefonun kendi sistemiyle alır. İndirdikten sonra dosyayı aç, "Bilinmeyen kaynaklara izin ver" de ve kur.<br><button class="btn pri" style="width:100%;margin-top:10px" data-ext="${APK}">Kare uygulamasını indir (APK)</button></div>`:'';
  const how=navigator.brave?'Brave kullanıyorsun: Brave Ayarlar → Gizlilik ve güvenlik → <b>"Anlık mesajlar için Google hizmetlerini kullan"</b> seçeneğini aç, Brave\'i kapatıp aç ve tekrar dene.'
   :/SamsungBrowser|OPR\/|Opera|MiuiBrowser|XiaoMi\/|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser/.test(ua)?'Bu tarayıcı bildirim sunucusuna bağlanamıyor. Kare\'yi <b>Chrome</b>\'da aç (modafebric.github.io/kare) ve bildirimleri oradan aç.'
@@ -2741,8 +2743,8 @@ let WP_SYNC={u:null,t:0};
 const wpSync=()=>{try{if(!ME()||!webPushOk()||Notification.permission!=='granted')return;const n=Date.now();if(WP_SYNC.u===ME()&&n-WP_SYNC.t<6*3600e3)return;WP_SYNC={u:ME(),t:n};webPushEnable(true)}catch(e){}};
 setTimeout(wpSync,5000);setInterval(wpSync,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){WP_SYNC.t=0;setTimeout(wpSync,1500)}});
-function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
- return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
+function pushRow(){if(NATIVE)return'';const st=webPushState();const apk=androidWeb()?srow(I.down||I.save||I.info,'Kare uygulamasını indir (Android)',`data-ext="${KARE_APK}"`,'<span class="sval">APK</span>'):'';if(st==='yok')return apk;
+ return apk+srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
   +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
 /* deneme: sunucu bu hesabın kayıtlı cihazlarına bildirim yollar, sonucu söyler */
 async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
@@ -2761,6 +2763,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ana sayfa kartı: bildirimleri kapalı olan herkese tek dokunuşla açma (iPhone Safari'de önce Ana Ekrana Ekle) */
 const pbKey=()=>'kare-pb-'+ME();
 function pushBanner(){if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
+ if(androidWeb()&&st!=='acik'){if(Date.now()-(+(localStorage.getItem(pbKey())||0))<864e5)return'';
+  return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Kare uygulamasını indir</b><span>Bildirimler uygulamada daha sağlam çalışır. İndir → dosyayı aç → kur.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button><button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
  const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
  if(st==='acik'||st==='engelli'||(st==='yok'&&!iosSafari))return'';
  const hid=+(localStorage.getItem(pbKey())||0);if(Date.now()-hid<3*864e5)return'';
