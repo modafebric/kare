@@ -25,7 +25,7 @@ document.addEventListener('click',async e=>{
  if(act==='verified'){const b=c('[data-act]');b.disabled=true;try{const u=await S.api.reload();if(u.emailVerified){S.au=u;afterAuth()}else toast('Henüz doğrulanmamış. Gmail\'indeki bağlantıya dokundun mu?')}catch(er){err(er)}b.disabled=false;return}
  if(act==='resend'){try{await S.api.sendVerify();toast('Doğrulama bağlantısı tekrar gönderildi')}catch(er){err(er)}return}
  if(act==='logout')return confirmSheet('Çıkış yapılsın mı?',accts().length>1?'Bu hesaptan çıkacaksın, diğer hesabına geçilecek.':'','Çıkış yap',logoutCurrent);
- if(c('#pav')){const [f]=await pick(false,'image/*');if(f){if(pAvUrl)URL.revokeObjectURL(pAvUrl);pAv=f;pAvUrl=URL.createObjectURL(f);c('#pav').querySelector('.av').innerHTML=`<img src="${esc(pAvUrl)}" alt="">`}return}
+ if(c('#pav')){const pav=c('#pav'),[f]=await pick(false,'image/*');if(f&&pav.isConnected){if(pAvUrl)URL.revokeObjectURL(pAvUrl);pAv=f;pAvUrl=URL.createObjectURL(f);pav.querySelector('.av').innerHTML=`<img src="${esc(pAvUrl)}" alt="">`}return}
  /* chat bubbles */
  const mb=c('.chat [data-mid]');
  if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);if(!m)return;S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
