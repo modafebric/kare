@@ -81,7 +81,8 @@ async function newReelMulti(files,mu0){
   count.textContent=clips.length+' klip';const t=mcTotal(clips);totalEl.textContent='Toplam süre: '+t.toFixed(1)+' / '+MC_MAX_TOTAL+' saniye';totalEl.classList.toggle('bad',t>MC_MAX_TOTAL);preview()};
  paint();bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));
  const textInput=s.querySelector('#mc-text'),textPosition=s.querySelector('#mc-text-position'),textPreview=s.querySelector('#mc-text-preview');
- const paintTextPreview=()=>{const value=textInput.value.trim();textPreview.textContent=value;textPreview.hidden=!value;textPreview.className='mc-text-preview '+textPosition.value};\n textInput.addEventListener('input',paintTextPreview);textPosition.addEventListener('change',paintTextPreview);paintTextPreview();
+ const paintTextPreview=()=>{const value=textInput.value.trim();textPreview.textContent=value;textPreview.hidden=!value;textPreview.className='mc-text-preview '+textPosition.value};
+ textInput.addEventListener('input',paintTextPreview);textPosition.addEventListener('change',paintTextPreview);paintTextPreview();
  s.addEventListener('click',async e=>{
   const b=e.target.closest('[data-mc-select]');if(b){active=+b.dataset.mcSelect;paint();return}
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
