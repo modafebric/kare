@@ -11,7 +11,7 @@ async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plog
  const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
 const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
 function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
- const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme'};
+ const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme',react:'Mesaj tepkisi'};
  sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wplog"]'))return;e.preventDefault();e.stopPropagation();pushLogSheet()},true);
 function pushApi(api){if(!api.idToken)return api;
@@ -19,6 +19,7 @@ function pushApi(api){if(!api.idToken)return api;
  wrap('notify',(ref,to)=>ref?.id&&to?{t:'notif',to,id:ref.id}:null);
  wrap('sendMsg',(mid,cid)=>typeof mid==='string'&&cid?{t:'msg',c:cid,m:mid}:null);
  wrap('callCreate',id=>typeof id==='string'?{t:'call',id}:null);
+ wrap('react',(r,cid,mid,em)=>em&&cid&&mid?{t:'react',c:cid,m:mid}:null);
  return api}
 
 /* ---------- web anlık bildirimleri (iPhone'da Ana Ekran'a eklenmiş Kare, Android/masaüstü tarayıcı) ---------- */

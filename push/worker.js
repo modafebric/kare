@@ -211,6 +211,21 @@ async function handle(env, uid, b) {
     LAST_N = tot;
     return R(n, why);
   }
+  if (b.t === 'react') {
+    if (!okId(b.c) || !okId(b.m)) return R(0, 'istek');
+    const [m, c] = await Promise.all([getDoc(env, `chats/${b.c}/msgs/${b.m}`), getDoc(env, `chats/${b.c}`)]);
+    if (!m || !c) return R(0, 'belge-yok');
+    const em = m.re?.[uid];
+    if (!em || !arr(c, 'm').includes(uid) || !m.from || m.from === uid) return R(0, 'tur');
+    if (!once('r/' + b.c + '/' + b.m + '/' + uid + '/' + em)) return R(0, 'tekrar');
+    if (c.mu?.[m.from]) return R(0, 'sessiz');
+    if (!(await allowed(env, m.from, uid))) return R(0, 'engel');
+    const f = await user(env, uid);
+    const h = f?.h ? '@' + f.h : 'Biri';
+    const prev = m.vo || m.vm ? '' : !m.k || m.k === 't' ? `: "${String(m.x || '').slice(0, 60)}"` : '';
+    const n = await send(env, m.from, arr(c, 'm').length > 2 ? c.gn || 'Grup' : h, `${h} mesajına ${String(em).slice(0, 8)} bıraktı${prev}`, { c: b.c }, '', b.c);
+    return R(n, LAST_SKIP);
+  }
   if (b.t === 'call') {
     if (!okId(b.id)) return R(0, 'istek');
     if (!once('c/' + b.id)) return R(0, 'tekrar');
