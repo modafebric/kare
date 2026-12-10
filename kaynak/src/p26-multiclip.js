@@ -23,8 +23,8 @@ function mcAudio(clips,stream){try{const AC=window.AudioContext||window.webkitAu
  ctx.resume?.().catch(()=>{});dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));return{close(){clips.forEach(c=>{try{c.asset?._mcSrc?.disconnect()}catch(_){}});dest.stream.getTracks().forEach(t=>t.stop())}}}catch(e){console.warn('KARE multi-clip audio:',e);return null}}
 async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isCancelled){
  const W=720,H=1280,ctx=canvas.getContext('2d',{alpha:false});canvas.width=W;canvas.height=H;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
- const stream=canvas.captureStream(MC_FPS),mime=mcMime();const AU=mcAudio(clips,stream);if(!window.MediaRecorder||!stream)throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');
- let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000})}catch(e){stream.getTracks().forEach(t=>t.stop());throw new Error('Bu cihazda video kaydı başlatılamadı.')}
+ if(!window.MediaRecorder||typeof canvas.captureStream!=='function')throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');const stream=canvas.captureStream(MC_FPS);if(!stream)throw new Error('Bu tarayıcı video akışı oluşturamadı.');const mime=mcMime(),AU=mcAudio(clips,stream);
+ let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000})}catch(e){AU?.close();stream.getTracks().forEach(t=>t.stop());throw new Error('Bu cihazda video kaydı başlatılamadı.')}
  const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
  const stopped=new Promise((resolve,reject)=>{rec.onstop=resolve;rec.onerror=()=>reject(new Error('Video kaydı sırasında hata oluştu'))});
  const total=mcTotal(clips),fade=(transition==='fade'||transition==='cross')?.35:0,cross=transition==='cross';let done=0,raf=0;
@@ -75,7 +75,7 @@ async function newReelMulti(files,mu0){
  let active=0;pv.addEventListener('timeupdate',()=>{const c=clips[active];if(c?.isV&&pv.currentTime>=c.e-.06){try{pv.currentTime=c.s;pv.play().catch(()=>{})}catch(_){}}});
  const paint=()=>{list.innerHTML=clips.map((c,i)=>`<div class="mc-row ${i===active?'on':''}" data-mc-row="${i}" draggable="true">
   <button type="button" class="mc-drag" data-mc-drag="${i}" aria-label="Sürükleyerek sırala">⋮⋮</button><button type="button" class="mc-thumb" data-mc-select="${i}">${c.isV?'<span>▶</span>':`<img src="${c.url}" alt="">`}<small>${i+1}</small></button>
-  <div class="mc-detail"><b>${esc(c.f.name||('Klip '+(i+1)))}</b><small>${c.isV?'Video':'Fotoğraf'} · ${(c.e-c.s).toFixed(1)} sn</small>
+  <div class="mc-detail"><b>${esc(c.f.name||('Klip '+(i+1)))}</b><small>${c.isV?'Video':'Fotoğraf'} · ${(c.e-c.s).toFixed(1)} sn${c.isV?' · '+(c.speed||1)+'x':''}</small>
    ${c.isV?`<div class="mc-range"><label>Başlangıç <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.s.toFixed(1)}" data-mc-start="${i}"></label><label>Bitiş <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.e.toFixed(1)}" data-mc-end="${i}"></label></div><label class="mc-speed">Hız <select data-mc-speed="${i}" aria-label="${i+1}. klip hızı"><option value="0.5" ${c.speed===.5?'selected':''}>0.5x</option><option value="1" ${c.speed===1?'selected':''}>1x</option><option value="2" ${c.speed===2?'selected':''}>2x</option></select></label>`:'<small>Fotoğraf süresi: 3 sn</small>'}
   </div><div class="mc-row-actions"><button type="button" data-mc-up="${i}" aria-label="Yukarı">↑</button><button type="button" data-mc-down="${i}" aria-label="Aşağı">↓</button><button type="button" data-mc-remove="${i}" aria-label="Kaldır">×</button></div></div>`).join('');
   count.textContent=clips.length+' klip';const t=mcTotal(clips);totalEl.textContent='Toplam süre: '+t.toFixed(1)+' / '+MC_MAX_TOTAL+' saniye';totalEl.classList.toggle('bad',t>MC_MAX_TOTAL);preview()};
