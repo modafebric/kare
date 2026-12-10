@@ -4,7 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
-- [GPT] **Reels düzenleyici — klip hızı ve yazı önizlemesi:** video klip başına 0.5x/1x/2x hız seçimi, toplam süre hesabı ve gerçek dışa aktarmada hız uygulaması; mevcut yazı bindirmesini önizlemede göster ve konum seçimi ekle. (`p26-multiclip.js`, `new.css`)
+- [x] GPT **Reels düzenleyici — klip hızı ve yazı önizlemesi:** video klip başına 0.5x/1x/2x hız seçimi, toplam süre hesabı ve gerçek dışa aktarmada hız uygulaması; mevcut yazı bindirmesini önizlemede göster ve konum seçimi ekle. (`p26-multiclip.js`, `new.css`)
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
       hesap kimliği (`ME()`) eklenmeli; eski anahtardan bir kerelik taşıma yapılmalı.
