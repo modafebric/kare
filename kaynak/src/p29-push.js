@@ -9,7 +9,7 @@ function plogAdd(o){try{const l=JSON.parse(localStorage.getItem(PLOG_K)||'[]');l
 async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plogAdd({b:body,r:{neden:'adres-yok'}});if(!S.api.idToken)return;const t=await S.api.idToken();if(!t)return plogAdd({b:body,r:{neden:'oturum-yok'}});
  const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
  const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
-const PLOG_TXT={ok:'Gönderildi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
+const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
 function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
  const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme'};
  sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
@@ -46,6 +46,11 @@ async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildir
  catch(e){toast('Deneme başarısız: '+(e.message||e))}}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wptest"]'))return;e.preventDefault();e.stopPropagation();pushTest()},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wpon"],[data-act="wpoff"]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.act==='wpon'?webPushEnable():confirmSheet('Bildirimler kapatılsın mı?','Bu cihaza artık bildirim gelmez.','Kapat',webPushDisable)},true);
+/* sohbetteyken bildirim gelmesin: açık ve görünür sohbeti sunucuya bildir (45 sn'de bir tazelenir, çıkınca silinir) */
+let PRES={c:null,t:0};
+setInterval(()=>{try{if(!ME()||!S.api?.setChatPresence)return;const c=cur?.v==='chat'&&document.visibilityState==='visible'?cur.a:null,n=Date.now();
+ if(c!==PRES.c||(c&&n-PRES.t>45000)){PRES={c,t:n};S.api.setChatPresence(c).catch(()=>{})}}catch(e){}},2500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&PRES.c&&S.api?.setChatPresence){PRES={c:null,t:Date.now()};S.api.setChatPresence(null).catch(()=>{})}});
 /* ana sayfa kartı: bildirimleri kapalı olan herkese tek dokunuşla açma (iPhone Safari'de önce Ana Ekrana Ekle) */
 const pbKey=()=>'kare-pb-'+ME();
 function pushBanner(){if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}

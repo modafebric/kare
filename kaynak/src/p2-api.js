@@ -85,6 +85,7 @@ async function firebaseApi(slot=0){
   getStory:async id=>{const s=await getDoc(doc(db,'stories',id));return s.exists()?{id,...s.data()}:null},
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
+  setChatPresence:c=>setDoc(doc(db,'users',uid(),'priv','push'),{in:c?{c:String(c).slice(0,128),t:Date.now()}:deleteField()},{merge:true}),
   dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
   idToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(null),
   /* web anlık bildirim (Ana Ekran'a eklenmiş Kare / tarayıcı): Firebase Cloud Messaging belirteci */

@@ -110,9 +110,11 @@ async function allowed(env, to, from) {
   return true;
 }
 
-let LAST_ERR = '', LAST_N = 0;
-async function send(env, to, title, body, data, link) {
+let LAST_ERR = '', LAST_N = 0, LAST_SKIP = '';
+async function send(env, to, title, body, data, link, chat) {
   const push = await getDoc(env, `users/${to}/priv/push`);
+  /* alıcı şu an bu sohbetin içindeyse bildirim gönderme */
+  if (chat && push?.in?.c === chat && Date.now() - (push.in.t || 0) < 90e3) { LAST_SKIP = 'sohbette'; return 0; }
   const tokens = arr(push, 'tokens').slice(-10);
   LAST_N = tokens.length;
   if (!tokens.length) return 0;
@@ -158,7 +160,7 @@ const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
 
 const R = (n, why) => ({ gonderilen: n, cihaz: LAST_N, neden: n ? 'ok' : why || (LAST_N ? 'fcm' : 'cihaz-yok'), hata: n ? '' : LAST_ERR });
 async function handle(env, uid, b) {
-  LAST_ERR = ''; LAST_N = 0;
+  LAST_ERR = ''; LAST_N = 0; LAST_SKIP = '';
   if (b.t === 'test') {
     if (!once('t/' + uid + '/' + Math.floor(Date.now() / 20e3))) return { gonderilen: 0, neden: 'bekle' };
     const push = await getDoc(env, `users/${uid}/priv/push`);
@@ -200,7 +202,8 @@ async function handle(env, uid, b) {
       if (!(await allowed(env, to, uid))) { why = 'engel'; continue; }
       const req = !group && c.acc && c.acc[to] !== true;
       const title = req ? 'Mesaj isteği' : group ? c.gn || 'Grup' : h;
-      n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '');
+      n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '', b.c);
+      if (LAST_SKIP) why = LAST_SKIP;
       tot += LAST_N;
     }
     LAST_N = tot;
