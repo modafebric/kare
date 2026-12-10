@@ -127,9 +127,10 @@ async function send(env, to, title, body, data, link, chat) {
       token,
       notification: { title: String(title).slice(0, 80), body: String(body).slice(0, 180) },
       data: d,
-      android: { priority: 'high', notification: { sound: 'default' } },
-      apns: { payload: { aps: { sound: 'default' } } },
-      webpush: { notification: { icon: APP + 'icon-192.png', badge: APP + 'icon-192.png' }, fcm_options: { link: APP + (link || '') } },
+      android: { priority: 'high', ttl: '86400s', notification: { sound: 'default' } },
+      apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+      /* Urgency high: telefon uykudayken / uygulama kapalıyken de hemen iletilsin (varsayılan "normal" bekletilebiliyor) */
+      webpush: { headers: { Urgency: 'high', TTL: '86400' }, notification: { icon: APP + 'icon-192.png', badge: APP + 'icon-192.png' }, fcm_options: { link: APP + (link || '') } },
     };
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
     if (r.ok) { sent++; return; }
@@ -161,13 +162,15 @@ const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 600e3;
 const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
 
 const R = (n, why) => ({ gonderilen: n, cihaz: LAST_N, neden: n ? 'ok' : why || (LAST_N ? 'fcm' : 'cihaz-yok'), hata: n ? '' : LAST_ERR });
-async function handle(env, uid, b) {
+async function handle(env, uid, b, ctx) {
   LAST_ERR = ''; LAST_N = 0; LAST_SKIP = '';
   if (b.t === 'test') {
     if (!once('t/' + uid + '/' + Math.floor(Date.now() / 20e3))) return { gonderilen: 0, neden: 'bekle' };
     const push = await getDoc(env, `users/${uid}/priv/push`);
     const n = arr(push, 'tokens').length;
     if (!n) return { gonderilen: 0, neden: 'cihaz-yok' };
+    /* gecikmeli deneme: kullanıcı uygulamayı kapatsın, 12 sn sonra gelsin (kapalıyken de geliyor mu?) */
+    if (b.d && ctx?.waitUntil) { ctx.waitUntil(new Promise((r) => setTimeout(r, 12000)).then(() => send(env, uid, 'Kare', 'Uygulama kapalıyken de bildirim geliyor ✅', {}, '')).catch(() => {})); return { gonderilen: n, cihaz: n, neden: 'gecikmeli' }; }
     const sent = await send(env, uid, 'Kare', 'Bildirimler çalışıyor 🎉', {}, '');
     return { gonderilen: sent, cihaz: n, neden: sent ? 'ok' : 'fcm', hata: sent ? '' : LAST_ERR };
   }
@@ -241,7 +244,7 @@ async function handle(env, uid, b) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const origin = req.headers.get('origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(req.url);
@@ -251,6 +254,6 @@ export default {
     try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
     let b;
     try { b = await req.json(); } catch (e) { return json({ hata: 'istek' }, 400, origin); }
-    try { const r = await handle(env, uid, b); return json(typeof r === 'object' ? { ok: true, ...r } : { ok: true, gonderilen: r }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
+    try { const r = await handle(env, uid, b, ctx); return json(typeof r === 'object' ? { ok: true, ...r } : { ok: true, gonderilen: r }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
   },
 };

@@ -40,7 +40,7 @@ for (const u of users) {
   withTok++;
   const res = [];
   for (const t of toks) {
-    const m = { validate_only: true, message: { token: t, notification: { title: 'tanı', body: 'tanı' } } };
+    const m = { validate_only: true, message: { token: t, notification: { title: 'tanı', body: 'tanı' }, data: { c: 'x' }, android: { priority: 'high', ttl: '86400s', notification: { sound: 'default' } }, apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } }, webpush: { headers: { Urgency: 'high', TTL: '86400' }, notification: { icon: 'https://modafebric.github.io/kare/icon-192.png' }, fcm_options: { link: 'https://modafebric.github.io/kare/' } } } };
     const x = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(m) });
     if (x.ok) { okTok++; res.push('geçerli'); } else { badTok++; const e = await x.json().catch(() => ({})); res.push('HATA ' + (e?.error?.status || x.status) + ' ' + String(e?.error?.message || '').slice(0, 60)); }
   }

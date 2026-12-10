@@ -57,15 +57,15 @@ setTimeout(wpSync,5000);setInterval(wpSync,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){WP_SYNC.t=0;setTimeout(wpSync,1500)}});
 function pushRow(){if(NATIVE)return'';const st=webPushState();const apk=androidWeb()?srow(I.down||I.save||I.info,'Kare uygulamasını indir (Android)',`data-ext="${KARE_APK}"`,'<span class="sval">APK</span>'):'';if(st==='yok')return apk;
  return apk+srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
-  +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
+  +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"')+srow(I.bell||I.info,'Uygulama kapalıyken dene','data-act="wptestd"','<span class="sval">12 sn</span>'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
 /* deneme: sunucu bu hesabın kayıtlı cihazlarına bildirim yollar, sonucu söyler */
-async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
+async function pushTest(delay){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
  if(webPushState()==='acik')await webPushEnable(true);
- const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify({t:'test'})});const j=await r.json().catch(()=>({}));
+ const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(delay?{t:'test',d:1}:{t:'test'})});const j=await r.json().catch(()=>({}));
  if(!r.ok)return toast('Sunucu hatası: '+(j.hata||r.status));
- toast({ok:`Gönderildi (${j.gonderilen}/${j.cihaz} cihaz). Birkaç saniye içinde gelmeli.`,'cihaz-yok':'Bu hesapta kayıtlı cihaz yok. Bildirimleri kapatıp yeniden aç.',bekle:'Biraz bekleyip tekrar dene',fcm:'Gönderilemedi: '+(j.hata||'bilinmeyen hata')}[j.neden]||JSON.stringify(j))}
+ if(j.neden==='gecikmeli')return sheet('Şimdi uygulamayı kapat',`<div style="padding:4px 18px 18px;line-height:1.5">12 saniye içinde ana ekrana dön ya da Kare'yi son uygulamalardan kaydırıp kapat.<br><br>Bildirim gelirse her şey çalışıyor demek ✅<br>Gelmezse telefonun Kare'yi arka planda engelliyor demektir: <b>iPhone</b>'da Ayarlar → Bildirimler → Kare açık mı, Odak/Rahatsız Etme kapalı mı bak. <b>Android</b>'de Chrome'un pil ayarını <b>Kısıtlanmamış</b> yap.</div>`);toast({ok:`Gönderildi (${j.gonderilen}/${j.cihaz} cihaz). Birkaç saniye içinde gelmeli.`,'cihaz-yok':'Bu hesapta kayıtlı cihaz yok. Bildirimleri kapatıp yeniden aç.',bekle:'Biraz bekleyip tekrar dene',fcm:'Gönderilemedi: '+(j.hata||'bilinmeyen hata')}[j.neden]||JSON.stringify(j))}
  catch(e){toast('Deneme başarısız: '+(e.message||e))}}
-document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wptest"]'))return;e.preventDefault();e.stopPropagation();pushTest()},true);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wptest"],[data-act="wptestd"]');if(!a)return;e.preventDefault();e.stopPropagation();pushTest(a.dataset.act==='wptestd')},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wpon"],[data-act="wpoff"]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.act==='wpon'?webPushEnable():confirmSheet('Bildirimler kapatılsın mı?','Bu cihaza artık bildirim gelmez.','Kapat',webPushDisable)},true);
 /* sohbetteyken bildirim gelmesin: açık ve görünür sohbeti sunucuya bildir (45 sn'de bir tazelenir, çıkınca silinir) */
 let PRES={c:null,t:0};
