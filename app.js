@@ -190,7 +190,9 @@ async function upload(file,onp){
   x.onload=()=>{try{const j=JSON.parse(x.responseText);if(x.status>=300||!j.secure_url)return rej(new Error(j.error?.message||'upload'));res({url:j.secure_url,type:j.resource_type==='video'?(j.is_audio?'audio':'video'):'image',dur:j.duration||0,w:j.width||0,h:j.height||0})}catch(e){rej(e)}};
   x.onerror=()=>rej(new Error('network'));x.send(body)})}
 const uploadBlob=(blob,onp)=>{blob.preprocessed=true;return upload(blob,onp)};
-function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.onchange=()=>res([...i.files]);i.click()})}
+/* iPhone: a file input that is not in the page can be garbage-collected while the photo picker is open, so the chosen photo never arrives. Keep it attached until it answers. */
+let PICK_I=null;
+function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{PICK_I?.remove();const i=document.createElement('input');PICK_I=i;i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';i.setAttribute('aria-hidden','true');i.tabIndex=-1;let done=false;const fin=fs=>{if(done)return;done=true;res(fs);setTimeout(()=>{i.remove();if(PICK_I===i)PICK_I=null},1000)};i.addEventListener('change',()=>fin([...(i.files||[])]));i.addEventListener('input',()=>{if(i.files?.length)fin([...i.files])});i.addEventListener('cancel',()=>fin([]));document.body.appendChild(i);i.click()})}
 
 /* ---------- photo pipeline: adjustments baked into pixels ---------- */
 const ADJ=[['b','Parlaklık'],['c','Kontrast'],['s','Doygunluk'],['w','Sıcaklık'],['f','Solgunluk'],['h','Vurgular'],['v','Vinyet'],['sh','Netlik']];
@@ -644,7 +646,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');

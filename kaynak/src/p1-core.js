@@ -190,7 +190,9 @@ async function upload(file,onp){
   x.onload=()=>{try{const j=JSON.parse(x.responseText);if(x.status>=300||!j.secure_url)return rej(new Error(j.error?.message||'upload'));res({url:j.secure_url,type:j.resource_type==='video'?(j.is_audio?'audio':'video'):'image',dur:j.duration||0,w:j.width||0,h:j.height||0})}catch(e){rej(e)}};
   x.onerror=()=>rej(new Error('network'));x.send(body)})}
 const uploadBlob=(blob,onp)=>{blob.preprocessed=true;return upload(blob,onp)};
-function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.onchange=()=>res([...i.files]);i.click()})}
+/* iPhone: a file input that is not in the page can be garbage-collected while the photo picker is open, so the chosen photo never arrives. Keep it attached until it answers. */
+let PICK_I=null;
+function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{PICK_I?.remove();const i=document.createElement('input');PICK_I=i;i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';i.setAttribute('aria-hidden','true');i.tabIndex=-1;let done=false;const fin=fs=>{if(done)return;done=true;res(fs);setTimeout(()=>{i.remove();if(PICK_I===i)PICK_I=null},1000)};i.addEventListener('change',()=>fin([...(i.files||[])]));i.addEventListener('input',()=>{if(i.files?.length)fin([...i.files])});i.addEventListener('cancel',()=>fin([]));document.body.appendChild(i);i.click()})}
 
 /* ---------- photo pipeline: adjustments baked into pixels ---------- */
 const ADJ=[['b','Parlaklık'],['c','Kontrast'],['s','Doygunluk'],['w','Sıcaklık'],['f','Solgunluk'],['h','Vurgular'],['v','Vinyet'],['sh','Netlik']];
