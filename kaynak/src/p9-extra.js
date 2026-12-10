@@ -8,13 +8,13 @@ function needPost(id,view){if(findP(id)||id in S.single)return;S.single[id]=null
 function feedPosts(){const list=feedPosts0(),ids=new Set(list.map(p=>p.id)),add=[];
  for(const u of following(ME())){if(hidden(u)||muted(u)||!S.users[u]||(S.feedMode==='fav'&&!isFav(u)))continue;
   for(const r of arr(U(u),'rp').slice(0,8)){if(!r?.p||ids.has(r.p)||Date.now()-(r.t||0)>7*DAY)continue;const p=findP(r.p);if(!p){needPost(r.p,'home');continue}
-   if(p.gone||p.u===u||!visiblePost(p)||(S.hide&&S.hide.has(p.id)))continue;ids.add(r.p);add.push({...p,_by:u,_rt:r.t})}}
+   if(p.gone||!visiblePost(p)||(S.hide&&S.hide.has(p.id)))continue;ids.add(r.p);add.push({...p,_by:u,_rt:r.t})}}
  if(!add.length)return list;add.sort((a,b)=>b._rt-a._rt);const out=[...list];
  for(const x of add){let i=out.findIndex(p=>(p._rt||p.t)<x._rt);if(i<0)i=out.length;out.splice(i,0,x)}return out}
 function repostsFor(uid){return arr(U(uid),'rp').map(r=>{const p=r?.p&&findP(r.p);if(!p&&r?.p)needPost(r.p,'user');return p}).filter(p=>p&&!p.gone&&visiblePost(p))}
-async function toggleRepost(p){if(p.u===ME())return;if(U(p.u).priv)return toast('Gizli hesapların gönderileri yeniden paylaşılamaz');
+async function toggleRepost(p){if(p.u!==ME()&&U(p.u).priv)return toast('Gizli hesapların gönderileri yeniden paylaşılamaz');
  const l=myRp(),on=l.some(r=>r.p===p.id),nl=on?l.filter(r=>r.p!==p.id):[{p:p.id,t:Date.now()},...l].slice(0,100);
- S.me.rp=nl;draw(true);try{await S.api.updateMe({rp:nl});toast(on?'Yeniden paylaşım kaldırıldı':'Yeniden paylaştın · takipçilerin akışında görecek');if(!on)S.api.notify(p.u,{k:'repost',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){S.me.rp=l;draw(true);err(e)}}
+ S.me.rp=nl;draw(true);try{await S.api.updateMe({rp:nl});toast(on?'Yeniden paylaşım kaldırıldı':'Yeniden paylaştın · takipçilerin akışında görecek');if(!on&&p.u!==ME())S.api.notify(p.u,{k:'repost',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){S.me.rp=l;draw(true);err(e)}}
 
 /* pin posts to profile (max 3) */
 function ownPosts(){const m=new Map();[...allKnownPosts(),...(S.cache[ME()]||[]),...(S.privPosts[ME()]||[])].forEach(x=>x.u===ME()&&m.set(x.id,x));return[...m.values()]}
