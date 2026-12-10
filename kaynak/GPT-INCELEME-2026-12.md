@@ -6,9 +6,8 @@
 
 ## Bu PR'da düzeltilen bulgular
 
-1. **Profil sahibinde canlı yayın başlatma girişi eksikti.** p24-live.js tıklama dinleyicisi hazırdı ancak p3-views.js kendi profilindeki düğmeyi üretmiyordu. Profil sahibine düğme geri eklendi.
-2. **Kamera kapanırken yerel müzik Object URL'si sızabiliyordu.** Kayıt normal yoldan durdurulursa URL serbest bırakılıyordu; kamera penceresi erken kapatılırsa yalnızca Audio duraklatılıyordu. URL açıkça izlenip hem normal durdurmada hem kapatmada serbest bırakılıyor.
-3. **Canlı yayın sayfası pagehide olduğunda WebRTC/medya temizliği eksikti.** Oda sonlandırma/ayrılma isteğinden sonra ortak liveCleanup() çağrılıyor; listener'lar, peer bağlantıları ve yerel kamera/mikrofon track'leri kapatılıyor.
+1. **Kamera kapanırken yerel müzik Object URL'si sızabiliyordu.** Kayıt normal yoldan durdurulursa URL serbest bırakılıyordu; kamera penceresi erken kapatılırsa yalnızca Audio duraklatılıyordu. URL açıkça izlenip hem normal durdurmada hem kapatmada serbest bırakılıyor.
+2. **Canlı yayın sayfası pagehide olduğunda WebRTC/medya temizliği eksikti.** Oda sonlandırma/ayrılma isteğinden sonra ortak liveCleanup() çağrılıyor; listener'lar, peer bağlantıları ve yerel kamera/mikrofon track'leri kapatılıyor.
 
 ## Bulunan, ancak bu PR'da güvenle tamamlanamayan önemli konular
 
@@ -17,6 +16,8 @@
 3. **TURN sunucusu yapılandırılmamış.** Canlı yayın ve arama yalnızca STUN sunucuları kullanıyor. Bazı mobil operatör/Wi-Fi/NAT koşullarında eşler arası bağlantı kurulamayabilir. Güvenilir TURN servisi/kimlik bilgisi ve gerçek ağ testi gerekiyor.
 4. **Firestore kuralları için emulator regresyon testleri mevcut iş akışında görünmüyor.** rules.yml, main dalına kurallar değişikliği geldiğinde kuralları Firebase'e dağıtıyor; dağıtımdan önce emulator izin/ret test adımı eklenmeli.
 5. **Gerçek cihaz doğrulaması yok.** Özellikle iPhone Safari/PWA kamera-mikrofon izinleri, arka plana geçiş, canlı ses, yeniden bağlanma ve çoklu klip dışa aktarma gerçek cihazda sınanmalı.
+
+Profil satırındaki canlı yayın başlatma düğmesinin bulunmaması hata olarak değerlendirilmedi: Claude bu düğmeyi dar ekranlarda profil satırının taşmaması için bilinçli kaldırmış; yayın kamera CANLI modu ve + menüsünden başlatılıyor.
 
 ## Kontrol edilenler
 
