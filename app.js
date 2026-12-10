@@ -650,7 +650,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -932,7 +932,7 @@ async function addStory(preset){loadStoryFonts();let file=preset?.file||null;con
  const isV=file?file.type.startsWith('video/'):false,url=file?URL.createObjectURL(file):null;let im=null;if(file&&!isV){try{im=await loadImage(url)}catch(e){return toast('Fotoğraf açılamadı')}}
  const E={ov:preset?.ov||[],strokes:[],mode:'',col:'#ffffff',font:0,bg:false,pen:6,mu:null,sel:-1};
  const s=sheet('',`<div class="sedit"><div class="sted" id="sted">${bgp?`<div class="pbg" style="background:${bgp.bg}"></div>`:isV?`<video src="${url}" muted playsinline autoplay loop></video>`:`<img src="${url}" alt="">`}<canvas id="drw"></canvas><div class="ovl edit" id="ovl"></div><div class="trash" id="trash">${I.trash}</div>
-  <div class="stop2"><button class="ib" data-se="close" aria-label="Kapat">${I.x}</button><span class="sp"></span><button class="ib" data-se="text" aria-label="Yazı">${I.text}</button><button class="ib" data-se="stk" aria-label="Çıkartma">${I.smile}</button><button class="ib" data-se="draw" aria-label="Çiz">${I.pen}</button><button class="ib" data-se="music" aria-label="Müzik">${I.note}</button></div>
+  <div class="stop2"><button class="ib" data-se="close" aria-label="Kapat">${I.x}</button><span class="sp"></span><button class="ib" data-se="text" aria-label="Yazı">${I.text}</button><button class="ib" data-se="stk" aria-label="Çıkartma">${I.smile}</button><button class="ib" data-se="draw" aria-label="Çiz">${I.pen}</button><button class="ib" data-se="music" aria-label="Müzik">${I.note}</button><button class="ib" data-se="save" aria-label="Telefona kaydet"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button></div>
   <div class="dbar" id="dbar"></div><div class="mtagS" id="mtagS"></div></div>
   <div class="sbot"><button class="sbtn" data-se="post" data-cf="0"><span>${av(ME(),26,'no')}</span>Hikâyen</button><button class="sbtn cf" data-se="post" data-cf="1"><span class="star">★</span>Yakın Arkadaşlar</button></div><div class="prog" style="margin:0 16px"><i></i></div>${ROT_HTML('Hikâyeni düzenlemek için telefonunu dik tut')}</div>`,{full:true,pad:0});
  const onRs=()=>requestAnimationFrame(()=>{if(box.isConnected&&box.clientWidth)fit()});addEventListener('resize',onRs);
@@ -1009,6 +1009,14 @@ async function addStory(preset){loadStoryFonts();let file=preset?.file||null;con
   if(se==='music'){edAudio(null);const m=await musicSheet();if(m){E.mu=m;paint()}if(E.mu)edAudio(E.mu);return}
   if(se==='mudel'){E.mu=null;edAudio(null);paint();return}
   if(se==='stk')return stickerSheet(E,paint);
+  /* Instagram gibi: hikâyeyi yazı, çıkartma ve çizimle birlikte telefona kaydet */
+  if(se==='save'){const sb=t.closest('[data-se]');if(sb.disabled)return;sb.disabled=true;try{let blob,name;
+    if(bgp||!isV){const W=1080,H2=1920,c=document.createElement('canvas');c.width=W;c.height=H2;const x=c.getContext('2d');const flat=E.ov.filter(o=>['t','e'].includes(o.k));
+     if(bgp){const gr=x.createLinearGradient(0,0,W,H2);(bgp.cols||['#ff5a36','#e0246b']).forEach((cc,j,a)=>gr.addColorStop(j/(a.length-1||1),cc));x.fillStyle=gr;x.fillRect(0,0,W,H2)}
+     else{const r=Math.max(W/im.width,H2/im.height),w=im.width*r,h=im.height*r;x.fillStyle='#000';x.fillRect(0,0,W,H2);x.drawImage(im,(W-w)/2,(H2-h)/2,w,h)}
+     await fontsReady(flat);if(E.strokes.length)x.drawImage(dc,0,0,W,H2);drawOverlays(x,W,H2,flat);blob=await canvasBlob(c,'image/jpeg',.92);name='kare-hikaye-'+Date.now()+'.jpg'}
+    else{blob=file;name='kare-hikaye-'+Date.now()+'.'+((file.type||'').includes('mp4')?'mp4':(file.type||'').includes('quicktime')?'mov':'webm')}
+    await saveToDevice(blob,name);haptic()}catch(e){if(e?.name!=='AbortError')toast('Kaydedilemedi')}finally{sb.disabled=false}return}
   if(se==='post'){const cf=t.closest('[data-se]').dataset.cf==='1';if(cf&&!S.cf.length)return confirmSheet('Yakın arkadaş listen boş','Önce listene kişi eklemen gerekiyor.','Listeyi düzenle',()=>{close(s);go('cf')},false);
    s.querySelectorAll('[data-se=post]').forEach(b=>b.disabled=true);const bar=s.querySelector('.prog i');
    try{const t2=Date.now(),restricted=cf||!!S.me.priv,aud=cf?S.cf:arr(S.me,'ok');let main,dr='';
@@ -1208,10 +1216,11 @@ async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.s
   try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{}),...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
  const s=sheet('',`<div class="rxbar">${['❤️','😂','😮','😢','😡','👍'].map(e=>`<button data-rx="${e}" class="${m.re?.[ME()]===e?'on':''}">${e}</button>`).join('')}<button data-rxp class="rxp" aria-label="Diğer emojiler">${I.plus}</button></div><div class="menu">
-  <button data-mm="rp">${I.reply} Yanıtla</button>${['t','img','video','post','voice'].includes(m.k)&&!m.vo&&(m.x||m.url||m.p)?`<button data-mm="fw">${I.fwd} İlet</button>`:''}${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});focusify(s,mid);
+  <button data-mm="rp">${I.reply} Yanıtla</button>${['t','img','video','post','voice'].includes(m.k)&&!m.vo&&(m.x||m.url||m.p)?`<button data-mm="fw">${I.fwd} İlet</button>`:''}${m.x?`<button data-mm="cp">${I.copy} Kopyala</button>`:''}${['img','video'].includes(m.k)&&!m.vo&&okUrl(m.url)&&!String(m.url).startsWith('blob:')?`<button data-mm="dl"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg> Telefona kaydet</button>`:''}${m.re?.[ME()]?`<button data-mm="ur">Tepkiyi kaldır</button>`:''}${mine&&m.k==='t'&&m.x&&Date.now()-m.t<15*60e3?`<button data-mm="ed">${I.edit} Düzenle</button>`:''}${mine?`<button class="red" data-mm="un">${I.undo} Gönderimi geri al</button>`:`<button class="red" data-mm="rep">${I.flag} Şikâyet et</button>`}<button data-x>İptal</button></div>`,{pad:0});focusify(s,mid);
  s.addEventListener('click',e=>{if(e.target.closest('[data-rxp]')){close(s);return emojiPicker('Tepki ver',em=>S.api.react(cur.a,mid,em).catch(err))}const r=e.target.closest('[data-rx]');if(r){close(s);S.api.react(cur.a,mid,m.re?.[ME()]===r.dataset.rx?null:r.dataset.rx).catch(err);return}
   const k=e.target.closest('[data-mm]')?.dataset.mm;if(!k)return;close(s);
   if(k==='rp')setReply(m);
+  if(k==='dl'){toast('Kaydediliyor…');fetch(m.url).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>saveToDevice(b,'kare-'+mid+(m.k==='video'?'.mp4':'.jpg'))).catch(e=>{if(e?.name!=='AbortError')toast('Kaydedilemedi')})}
   if(k==='ed')editMsg(m);
   if(k==='fw')forwardMsg(m);
   if(k==='cp')navigator.clipboard?.writeText(m.x).then(()=>toast('Kopyalandı'),()=>{});
@@ -1814,6 +1823,11 @@ function reelsRanked(rs){const k=(S.reelMode||'')+'|'+(S.rVisit||0)+'|'+ME();
  if(RSO.k!==k){RSO={k,ids:rank(rs).map(p=>p.id)}}
  const by=new Map(rs.map(p=>[p.id,p])),out=RSO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(RSO.ids),extra=rank(rs.filter(p=>!known.has(p.id)));
  if(extra.length){RSO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
+/* dosyayı telefona kaydet: iPhone'da paylaşım menüsü ("Görüntüyü Kaydet"), diğerlerinde indirme */
+async function saveToDevice(blob,name){if(!blob)throw new Error('yok');const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+ const ios=/iPhone|iPad/.test(navigator.userAgent);
+ if((ios||NATIVE)&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e?.name==='AbortError')throw e}}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Telefona kaydedildi')}
 
 /* ---------- v6.3: multiple accounts (each signed in on its own Firebase app slot) ---------- */
 const acctSlot=()=>+(ls.get('kare-slot')||0);

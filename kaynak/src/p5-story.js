@@ -29,7 +29,7 @@ async function addStory(preset){loadStoryFonts();let file=preset?.file||null;con
  const isV=file?file.type.startsWith('video/'):false,url=file?URL.createObjectURL(file):null;let im=null;if(file&&!isV){try{im=await loadImage(url)}catch(e){return toast('Fotoğraf açılamadı')}}
  const E={ov:preset?.ov||[],strokes:[],mode:'',col:'#ffffff',font:0,bg:false,pen:6,mu:null,sel:-1};
  const s=sheet('',`<div class="sedit"><div class="sted" id="sted">${bgp?`<div class="pbg" style="background:${bgp.bg}"></div>`:isV?`<video src="${url}" muted playsinline autoplay loop></video>`:`<img src="${url}" alt="">`}<canvas id="drw"></canvas><div class="ovl edit" id="ovl"></div><div class="trash" id="trash">${I.trash}</div>
-  <div class="stop2"><button class="ib" data-se="close" aria-label="Kapat">${I.x}</button><span class="sp"></span><button class="ib" data-se="text" aria-label="Yazı">${I.text}</button><button class="ib" data-se="stk" aria-label="Çıkartma">${I.smile}</button><button class="ib" data-se="draw" aria-label="Çiz">${I.pen}</button><button class="ib" data-se="music" aria-label="Müzik">${I.note}</button></div>
+  <div class="stop2"><button class="ib" data-se="close" aria-label="Kapat">${I.x}</button><span class="sp"></span><button class="ib" data-se="text" aria-label="Yazı">${I.text}</button><button class="ib" data-se="stk" aria-label="Çıkartma">${I.smile}</button><button class="ib" data-se="draw" aria-label="Çiz">${I.pen}</button><button class="ib" data-se="music" aria-label="Müzik">${I.note}</button><button class="ib" data-se="save" aria-label="Telefona kaydet"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button></div>
   <div class="dbar" id="dbar"></div><div class="mtagS" id="mtagS"></div></div>
   <div class="sbot"><button class="sbtn" data-se="post" data-cf="0"><span>${av(ME(),26,'no')}</span>Hikâyen</button><button class="sbtn cf" data-se="post" data-cf="1"><span class="star">★</span>Yakın Arkadaşlar</button></div><div class="prog" style="margin:0 16px"><i></i></div>${ROT_HTML('Hikâyeni düzenlemek için telefonunu dik tut')}</div>`,{full:true,pad:0});
  const onRs=()=>requestAnimationFrame(()=>{if(box.isConnected&&box.clientWidth)fit()});addEventListener('resize',onRs);
@@ -106,6 +106,14 @@ async function addStory(preset){loadStoryFonts();let file=preset?.file||null;con
   if(se==='music'){edAudio(null);const m=await musicSheet();if(m){E.mu=m;paint()}if(E.mu)edAudio(E.mu);return}
   if(se==='mudel'){E.mu=null;edAudio(null);paint();return}
   if(se==='stk')return stickerSheet(E,paint);
+  /* Instagram gibi: hikâyeyi yazı, çıkartma ve çizimle birlikte telefona kaydet */
+  if(se==='save'){const sb=t.closest('[data-se]');if(sb.disabled)return;sb.disabled=true;try{let blob,name;
+    if(bgp||!isV){const W=1080,H2=1920,c=document.createElement('canvas');c.width=W;c.height=H2;const x=c.getContext('2d');const flat=E.ov.filter(o=>['t','e'].includes(o.k));
+     if(bgp){const gr=x.createLinearGradient(0,0,W,H2);(bgp.cols||['#ff5a36','#e0246b']).forEach((cc,j,a)=>gr.addColorStop(j/(a.length-1||1),cc));x.fillStyle=gr;x.fillRect(0,0,W,H2)}
+     else{const r=Math.max(W/im.width,H2/im.height),w=im.width*r,h=im.height*r;x.fillStyle='#000';x.fillRect(0,0,W,H2);x.drawImage(im,(W-w)/2,(H2-h)/2,w,h)}
+     await fontsReady(flat);if(E.strokes.length)x.drawImage(dc,0,0,W,H2);drawOverlays(x,W,H2,flat);blob=await canvasBlob(c,'image/jpeg',.92);name='kare-hikaye-'+Date.now()+'.jpg'}
+    else{blob=file;name='kare-hikaye-'+Date.now()+'.'+((file.type||'').includes('mp4')?'mp4':(file.type||'').includes('quicktime')?'mov':'webm')}
+    await saveToDevice(blob,name);haptic()}catch(e){if(e?.name!=='AbortError')toast('Kaydedilemedi')}finally{sb.disabled=false}return}
   if(se==='post'){const cf=t.closest('[data-se]').dataset.cf==='1';if(cf&&!S.cf.length)return confirmSheet('Yakın arkadaş listen boş','Önce listene kişi eklemen gerekiyor.','Listeyi düzenle',()=>{close(s);go('cf')},false);
    s.querySelectorAll('[data-se=post]').forEach(b=>b.disabled=true);const bar=s.querySelector('.prog i');
    try{const t2=Date.now(),restricted=cf||!!S.me.priv,aud=cf?S.cf:arr(S.me,'ok');let main,dr='';

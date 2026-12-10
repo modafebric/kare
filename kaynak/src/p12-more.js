@@ -65,3 +65,8 @@ function reelsRanked(rs){const k=(S.reelMode||'')+'|'+(S.rVisit||0)+'|'+ME();
  if(RSO.k!==k){RSO={k,ids:rank(rs).map(p=>p.id)}}
  const by=new Map(rs.map(p=>[p.id,p])),out=RSO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(RSO.ids),extra=rank(rs.filter(p=>!known.has(p.id)));
  if(extra.length){RSO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
+/* dosyayı telefona kaydet: iPhone'da paylaşım menüsü ("Görüntüyü Kaydet"), diğerlerinde indirme */
+async function saveToDevice(blob,name){if(!blob)throw new Error('yok');const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+ const ios=/iPhone|iPad/.test(navigator.userAgent);
+ if((ios||NATIVE)&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e?.name==='AbortError')throw e}}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Telefona kaydedildi')}
