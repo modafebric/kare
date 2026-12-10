@@ -110,10 +110,11 @@ async function allowed(env, to, from) {
   return true;
 }
 
-let LAST_ERR = '';
+let LAST_ERR = '', LAST_N = 0;
 async function send(env, to, title, body, data, link) {
   const push = await getDoc(env, `users/${to}/priv/push`);
   const tokens = arr(push, 'tokens').slice(-10);
+  LAST_N = tokens.length;
   if (!tokens.length) return 0;
   const at = await accessToken(env);
   const d = Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]));
@@ -152,10 +153,12 @@ function once(key) {
   if (seen.has(key)) return false;
   seen.set(key, n); return true;
 }
-const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 180e3;
+const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 600e3;
 const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
 
+const R = (n, why) => ({ gonderilen: n, cihaz: LAST_N, neden: n ? 'ok' : why || (LAST_N ? 'fcm' : 'cihaz-yok'), hata: n ? '' : LAST_ERR });
 async function handle(env, uid, b) {
+  LAST_ERR = ''; LAST_N = 0;
   if (b.t === 'test') {
     if (!once('t/' + uid + '/' + Math.floor(Date.now() / 20e3))) return { gonderilen: 0, neden: 'bekle' };
     const push = await getDoc(env, `users/${uid}/priv/push`);
@@ -165,45 +168,56 @@ async function handle(env, uid, b) {
     return { gonderilen: sent, cihaz: n, neden: sent ? 'ok' : 'fcm', hata: sent ? '' : LAST_ERR };
   }
   if (b.t === 'notif') {
-    if (!okId(b.to) || !okId(b.id) || !once('n/' + b.to + '/' + b.id)) return 0;
+    if (!okId(b.to) || !okId(b.id)) return R(0, 'istek');
+    if (!once('n/' + b.to + '/' + b.id)) return R(0, 'tekrar');
     const n = await getDoc(env, `users/${b.to}/notifs/${b.id}`);
-    if (!n || n.from !== uid || !NOTIF[n.k] || n.from === b.to || !fresh(n.t)) return 0;
-    if (!(await allowed(env, b.to, uid))) return 0;
+    if (!n) return R(0, 'belge-yok');
+    if (n.from !== uid || !NOTIF[n.k] || n.from === b.to) return R(0, 'tur');
+    if (!fresh(n.t)) return R(0, 'saat');
+    if (!(await allowed(env, b.to, uid))) return R(0, 'engel');
     const f = await user(env, uid);
     const h = f?.h ? '@' + f.h : 'Biri';
     const x = n.x && ['comment', 'reply', 'mention', 'ans'].includes(n.k) ? `: ${String(n.x).slice(0, 100)}` : '';
     const prof = ['follow', 'req', 'acc'].includes(n.k);
-    return send(env, b.to, 'Kare', `${h} ${NOTIF[n.k]}${x}`, { p: n.p, u: prof ? uid : null }, n.p ? `#p-${n.p}` : prof && f?.h ? `#u-${f.h}` : '');
+    return R(await send(env, b.to, 'Kare', `${h} ${NOTIF[n.k]}${x}`, { p: n.p, u: prof ? uid : null }, n.p ? `#p-${n.p}` : prof && f?.h ? `#u-${f.h}` : ''));
   }
   if (b.t === 'msg') {
-    if (!okId(b.c) || !okId(b.m) || !once('m/' + b.c + '/' + b.m)) return 0;
+    if (!okId(b.c) || !okId(b.m)) return R(0, 'istek');
+    if (!once('m/' + b.c + '/' + b.m)) return R(0, 'tekrar');
     const [m, c] = await Promise.all([getDoc(env, `chats/${b.c}/msgs/${b.m}`), getDoc(env, `chats/${b.c}`)]);
-    if (!m || !c || m.from !== uid || !arr(c, 'm').includes(uid) || !fresh(m.t)) return 0;
+    if (!m || !c) return R(0, 'belge-yok');
+    if (m.from !== uid || !arr(c, 'm').includes(uid)) return R(0, 'tur');
+    if (!fresh(m.t)) return R(0, 'saat');
     const f = await user(env, uid);
     const h = f?.h ? '@' + f.h : 'Biri';
     const members = arr(c, 'm');
     const group = members.length > 2;
     const secret = m.vo || m.vm; // tek seferlik / kaybolan mesaj içeriği gösterilmez
     const body = secret ? 'Yeni mesaj' : !m.k || m.k === 't' ? String(m.x || '').slice(0, 150) || 'Yeni mesaj' : MSG[m.k] || 'Yeni mesaj';
-    let n = 0;
+    let n = 0, why = '', tot = 0;
     for (const to of members.filter((u) => u !== uid).slice(0, 32)) {
-      if (c.mu?.[to]) continue; // sohbeti sessize almış
-      if (!(await allowed(env, to, uid))) continue;
+      if (c.mu?.[to]) { why = 'sessiz'; continue; } // sohbeti sessize almış
+      if (!(await allowed(env, to, uid))) { why = 'engel'; continue; }
       const req = !group && c.acc && c.acc[to] !== true;
       const title = req ? 'Mesaj isteği' : group ? c.gn || 'Grup' : h;
       n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '');
+      tot += LAST_N;
     }
-    return n;
+    LAST_N = tot;
+    return R(n, why);
   }
   if (b.t === 'call') {
-    if (!okId(b.id) || !once('c/' + b.id)) return 0;
+    if (!okId(b.id)) return R(0, 'istek');
+    if (!once('c/' + b.id)) return R(0, 'tekrar');
     const k = await getDoc(env, `calls/${b.id}`);
-    if (!k || k.from !== uid || k.st !== 'ring' || !okId(k.to) || k.auto || !fresh(k.t)) return 0;
-    if (!(await allowed(env, k.to, uid))) return 0;
+    if (!k) return R(0, 'belge-yok');
+    if (k.from !== uid || k.st !== 'ring' || !okId(k.to) || k.auto) return R(0, 'tur');
+    if (!fresh(k.t)) return R(0, 'saat');
+    if (!(await allowed(env, k.to, uid))) return R(0, 'engel');
     const f = await user(env, uid);
-    return send(env, k.to, f?.h ? '@' + f.h : 'Kare', k.type === 'video' ? '📹 Görüntülü arıyor…' : '📞 Sesli arıyor…', { u: uid }, '');
+    return R(await send(env, k.to, f?.h ? '@' + f.h : 'Kare', k.type === 'video' ? '📹 Görüntülü arıyor…' : '📞 Sesli arıyor…', { u: uid }, ''));
   }
-  return 0;
+  return R(0, 'tur');
 }
 
 export default {

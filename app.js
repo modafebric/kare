@@ -643,7 +643,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2675,8 +2675,17 @@ async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)ret
    kendisi doğrulayıp alıcının telefonlarına gönderir. Sunucu adresi push.json'dan okunur. */
 let PUSH_URL=null,PUSH_URL_P=null;
 const pushUrl=()=>PUSH_URL_P||(PUSH_URL_P=fetch((NATIVE?'https://modafebric.github.io/kare/':'')+'push.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>PUSH_URL=/^https:\/\/[a-z0-9.-]+\/?$/.test(j?.url||'')?j.url.replace(/\/$/,''):null).catch(()=>null));
-async function pushPing(body){try{const u=await pushUrl();if(!u||!S.api.idToken)return;const t=await S.api.idToken();if(!t)return;
- fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true}).catch(()=>{})}catch(e){}}
+/* son gönderimlerin sonucu (tanılama için, yalnızca bu cihazda) */
+const PLOG_K='kare-pushlog';
+function plogAdd(o){try{const l=JSON.parse(localStorage.getItem(PLOG_K)||'[]');l.unshift({...o,at:Date.now()});localStorage.setItem(PLOG_K,JSON.stringify(l.slice(0,15)))}catch(e){}}
+async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plogAdd({b:body,r:{neden:'adres-yok'}});if(!S.api.idToken)return;const t=await S.api.idToken();if(!t)return plogAdd({b:body,r:{neden:'oturum-yok'}});
+ const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
+ const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
+const PLOG_TXT={ok:'Gönderildi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
+function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
+ const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme'};
+ sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wplog"]'))return;e.preventDefault();e.stopPropagation();pushLogSheet()},true);
 function pushApi(api){if(!api.idToken)return api;
  const wrap=(k,after)=>{const f=api[k];if(typeof f!=='function')return;api[k]=(...a)=>{const p=f(...a);Promise.resolve(p).then(r=>{try{const b=after(r,...a);if(b)pushPing(b)}catch(e){}},()=>{});return p}};
  wrap('notify',(ref,to)=>ref?.id&&to?{t:'notif',to,id:ref.id}:null);
@@ -2699,7 +2708,7 @@ async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.p
 setTimeout(()=>{try{if(ME()&&webPushState()==='acik')webPushEnable(true)}catch(e){}},6000);
 function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
  return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
-  +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')}
+  +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
 /* deneme: sunucu bu hesabın kayıtlı cihazlarına bildirim yollar, sonucu söyler */
 async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
  if(webPushState()==='acik')await webPushEnable(true);
@@ -2709,6 +2718,15 @@ async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildir
  catch(e){toast('Deneme başarısız: '+(e.message||e))}}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wptest"]'))return;e.preventDefault();e.stopPropagation();pushTest()},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wpon"],[data-act="wpoff"]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.act==='wpon'?webPushEnable():confirmSheet('Bildirimler kapatılsın mı?','Bu cihaza artık bildirim gelmez.','Kapat',webPushDisable)},true);
+/* ana sayfa kartı: bildirimleri kapalı olan herkese tek dokunuşla açma (iPhone Safari'de önce Ana Ekrana Ekle) */
+const pbKey=()=>'kare-pb-'+ME();
+function pushBanner(){if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
+ const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
+ if(st==='acik'||st==='engelli'||(st==='yok'&&!iosSafari))return'';
+ const hid=+(localStorage.getItem(pbKey())||0);if(Date.now()-hid<3*864e5)return'';
+ const txt=iosSafari?'Bildirim almak için Safari\'de <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kare\'yi ana ekrandan aç.':'Mesaj, beğeni ve takip bildirimlerini anında al.';
+ return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Bildirimleri aç</b><span>${txt}</span></div>${iosSafari?'':'<button class="btn pri" data-act="wpon">Aç</button>'}<button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="pbx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(pbKey(),Date.now())}catch(_){}draw(true)},true);
 /* bildirime dokununca: açık uygulamaya servis çalışanından gelen haber ya da #c- bağlantısı */
 const pushOpen=d=>{if(!d)return;if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
