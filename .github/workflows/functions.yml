@@ -17,6 +17,8 @@ jobs:
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SA }}
+      - name: Hizmet hesabı
+        run: echo "Hizmet hesabı: $(jq -r .client_email "$GOOGLE_APPLICATION_CREDENTIALS")"
       - name: Bölgeyi bul (Firestore ile aynı olmalı)
         env: { P: '${{ steps.auth.outputs.project_id }}' }
         run: |
