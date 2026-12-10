@@ -638,7 +638,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1310,42 +1310,62 @@ async function sendVoice(f,dur,cid=cur.a,retry=null){const loc=URL.createObjectU
  try{const u=await upload(f,p=>{ob.prog=p;});let url=u.url;if(url.includes('/upload/'))url=url.replace(/\.[a-z0-9]+$/i,'.mp3');await sendTo(cid,{k:'voice',url,dur,x:'',...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}
 
 /* ---------- camera (Instagram-style, live WebGL effects) ---------- */
-const FX=['Normal','Paris','Los Angeles','Oslo','Siyah Beyaz','Vintage','Glitch','VHS','Rüya','Neon','Çizgi Roman','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü','Duotone','Işık Sızıntısı'];
+/* Efektler: önce günlük fotoğraf için doğal renk filtreleri, sonra yaratıcı efektler.
+   Kaydırırken iki efekt arasında yumuşak geçiş (A→B, X), efekt gücü (S), ince film greni. */
+const FX=['Normal','Canlı','Altın Saat','Paris','Los Angeles','Oslo','Pastel','Film','Mat','Siyah Beyaz','Vintage','Rüya','Işık Sızıntısı','Duotone','Neon','Çizgi Roman','Glitch','VHS','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü'];
+/* doğal filtrelerde varsayılan güç biraz düşük: yüz ve ten daha doğal kalır */
+const FX_STR=[1,.8,.8,.85,.85,.85,.85,.85,.85,1,.9,.85,.9,1,1,1,1,1,1,1,1,1,1];
 const FX_VS='attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const FX_FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D T;uniform vec4 C;uniform float M,Z,E,t;uniform vec2 R;
+varying vec2 v;uniform sampler2D T;uniform vec4 C;uniform float M,Z,E,B,X,S,t;uniform vec2 R;
 vec2 sp(vec2 p){p=(p-.5)/Z+.5;p=clamp(p,0.,1.);if(M>.5)p.x=1.-p.x;return C.xy+p*C.zw;}
 vec3 tx(vec2 p){return texture2D(T,sp(p)).rgb;}
 float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
 float rn(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+/* yumuşak S eğrisi, siyahları kaldırma, beyazları yumuşatma, sıcaklık, doygunluk */
+vec3 cv(vec3 c,float k){return mix(c,c*c*(3.-2.*c),k);}
+vec3 lift(vec3 c,float l,float h){return l+c*(h-l);}
+vec3 sat(vec3 c,float s){return mix(vec3(lu(c)),c,s);}
+vec3 wb(vec3 c,float w,float g){return c*vec3(1.+w*.12,1.+g*.06,1.-w*.12);}
+vec3 split(vec3 c,vec3 sh,vec3 hi){float l=lu(c);return c+sh*(1.-smoothstep(0.,.55,l))*.12+hi*smoothstep(.45,1.,l)*.1;}
 vec3 ad(vec3 c,float b,float k,float s,float w,float f){c+=b;c=(c-.5)*(1.+k)+.5;c=mix(vec3(lu(c)),c,1.+s);c+=vec3(w,w*.3,-w)*.12;return c*(1.-f*.3)+f*.14;}
-float vg(vec2 p,float a){return 1.-a*smoothstep(.35,.95,length((p-.5)*vec2(1.,1.3)));}
+float vg(vec2 p,float a){return 1.-a*smoothstep(.4,1.,length((p-.5)*vec2(1.,1.25)));}
+float gr(vec2 p){return rn(floor(p*R/1.5)+floor(t*24.))-.5;}
 float ed(vec2 p){vec2 o=1.5/R;
  float a=lu(tx(p+vec2(-o.x,-o.y))),b=lu(tx(p+vec2(0.,-o.y))),c=lu(tx(p+vec2(o.x,-o.y))),d=lu(tx(p+vec2(-o.x,0.))),e=lu(tx(p+vec2(o.x,0.))),f=lu(tx(p+vec2(-o.x,o.y))),g=lu(tx(p+vec2(0.,o.y))),h=lu(tx(p+o));
  return length(vec2(-a-2.*d-f+c+2.*e+h,-a-2.*b-c+f+2.*g+h));}
-void main(){vec2 p=v;vec3 c;
+vec3 fx(float E,vec2 p){vec3 c;
  if(E<.5)c=tx(p);
- else if(E<1.5)c=ad(tx(p),.03,0.,-.05,.25,.35)*vg(p,.25);
- else if(E<2.5)c=ad(tx(p),0.,.12,.3,.35,0.)*vg(p,.2);
- else if(E<3.5)c=ad(tx(p),.02,.08,-.35,-.4,.15);
- else if(E<4.5){float l=(lu(tx(p))-.5)*1.35+.5;c=vec3(l)*vg(p,.3);}
- else if(E<5.5){vec3 s=tx(p);c=vec3(dot(s,vec3(.393,.769,.189)),dot(s,vec3(.349,.686,.168)),dot(s,vec3(.272,.534,.131)));c=ad(c,0.,.05,-.2,.1,.4);c+=(rn(p*R+t)-.5)*.09;c*=vg(p,.55);}
- else if(E<6.5){float row=floor(p.y*24.),k=floor(t*9.);float j=step(.82,rn(vec2(row,k)))*(rn(vec2(k,row))-.5)*.12;vec2 q=p+vec2(j,0.);float sh=.01+.008*sin(t*5.);c=vec3(tx(q+vec2(sh,0.)).r,tx(q).g,tx(q-vec2(sh,0.)).b);}
- else if(E<7.5){float k=floor(t*24.);vec2 q=p+vec2(sin(p.y*90.+t*6.)*.0018+(rn(vec2(floor(p.y*R.y/3.),k))-.5)*.004,0.);c=vec3(tx(q+vec2(.005,0.)).r,tx(q).g,tx(q-vec2(.004,0.)).b);c=ad(c,.02,.1,-.15,.2,.2);c*=.88+.12*sin(p.y*R.y*1.2);c+=(rn(p*R+k)-.5)*.12;float bar=smoothstep(0.,.03,abs(fract(p.y-t*.15)-.5)-.47);c=mix(c+.15,c,bar);c*=vg(p,.35);}
- else if(E<8.5){vec3 b=vec3(0.);for(int i=0;i<8;i++){float a=float(i)*.785;b+=tx(p+vec2(cos(a),sin(a))*.012);}b/=8.;c=ad(max(tx(p),b*1.05)+b*.25,.03,-.05,.1,.15,.2);}
- else if(E<9.5){float e=ed(p);vec3 h=.5+.5*cos(6.28*(p.y+t*.2+vec3(0.,.33,.67)));c=h*smoothstep(.12,.5,e)*1.6+tx(p)*.12;}
- else if(E<10.5){vec3 s=ad(tx(p),.04,.2,.45,0.,0.);s=floor(s*4.+.5)/4.;c=s*(1.-smoothstep(.25,.55,ed(p)));}
- else if(E<11.5){vec2 q=p;if(q.x>.5)q.x=1.-q.x;c=tx(q);}
- else if(E<12.5){vec2 d=(p-.5)*vec2(R.x/R.y,1.);float r=length(d),a=atan(d.y,d.x)+t*.15,sg=1.0472;a=mod(a,sg);a=abs(a-sg*.5);c=tx(.5+vec2(cos(a),sin(a))*r*vec2(R.y/R.x,1.)*.9);}
- else if(E<13.5){float l=lu(tx(p));c=l<.25?mix(vec3(0.,0.,.3),vec3(.4,0.,.8),l*4.):l<.5?mix(vec3(.4,0.,.8),vec3(1.,0.,.2),(l-.25)*4.):l<.75?mix(vec3(1.,0.,.2),vec3(1.,.8,0.),(l-.5)*4.):mix(vec3(1.,.8,0.),vec3(1.),(l-.75)*4.);}
- else if(E<14.5){vec2 bs=vec2(18.)/R;c=tx((floor(p/bs)+.5)*bs);}
- else if(E<15.5){vec2 d=p-.5;float r=length(d)*1.4142;c=tx(.5+d*mix(.55,1.,r))*vg(p,.5);}
- else if(E<16.5){float l=smoothstep(.05,.95,lu(tx(p)));c=mix(vec3(.16,.05,.42),vec3(1.,.47,.66),l);}
- else{c=ad(tx(p),.02,.05,.05,.2,.15);float g=sin(p.x*2.5+p.y*1.5+t*.6)*.5+.5;c+=vec3(1.,.45,.15)*pow(g,3.)*.45*(1.-p.y*.6)+vec3(.9,.2,.5)*pow(1.-g,4.)*.2*p.y;}
+ else if(E<1.5){c=tx(p);c=cv(c,.22);c=sat(c,1.18);c=lift(c,.015,.99);c*=vg(p,.12);}
+ else if(E<2.5){c=tx(p);c=wb(c,.9,.15);c=split(c,vec3(-.1,0.,.2),vec3(.3,.12,-.15));c=cv(c,.18);c=lift(c,.03,.98);c=sat(c,1.08);c*=vg(p,.22);}
+ else if(E<3.5){c=tx(p);c=wb(c,.35,-.2);c=split(c,vec3(.05,0.,.12),vec3(.18,.05,.06));c=lift(c,.05,.97);c=sat(c,.92);c*=vg(p,.2);}
+ else if(E<4.5){c=tx(p);c=wb(c,.55,0.);c=cv(c,.3);c=sat(c,1.22);c=lift(c,.01,1.);c*=vg(p,.18);}
+ else if(E<5.5){c=tx(p);c=wb(c,-.7,.05);c=split(c,vec3(0.,.05,.15),vec3(.02,.04,.08));c=sat(c,.86);c=cv(c,.15);c=lift(c,.03,.99);}
+ else if(E<6.5){c=tx(p);c=lift(c,.1,.97);c=sat(c,.78);c=split(c,vec3(.12,.02,.15),vec3(.15,.08,.1));c=wb(c,.15,0.);}
+ else if(E<7.5){c=tx(p);c=split(c,vec3(-.05,.12,.1),vec3(.25,.12,-.08));c=cv(c,.25);c=lift(c,.06,.95);c=sat(c,.9);c+=gr(p)*.05;c*=vg(p,.3);}
+ else if(E<8.5){c=tx(p);c=lift(c,.12,.92);c=sat(c,.72);c=cv(c,-.1);c=wb(c,.1,0.);}
+ else if(E<9.5){float l=lu(tx(p));l=mix(l,l*l*(3.-2.*l),.45);l=.03+l*.95;c=vec3(l)+gr(p)*.045;c*=vg(p,.3);}
+ else if(E<10.5){vec3 s=tx(p);c=vec3(dot(s,vec3(.393,.769,.189)),dot(s,vec3(.349,.686,.168)),dot(s,vec3(.272,.534,.131)));c=mix(s,c,.75);c=lift(c,.08,.94);c=cv(c,.15);c+=gr(p)*.06;c*=vg(p,.45);}
+ else if(E<11.5){vec3 b=vec3(0.);for(int i=0;i<12;i++){float a=float(i)*.5236;b+=tx(p+vec2(cos(a),sin(a))*.009)+tx(p+vec2(cos(a),sin(a))*.018);}b/=24.;vec3 o=tx(p);c=o+max(b-.45,0.)*.9;c=mix(c,b,.18);c=lift(c,.04,.99);c=wb(c,.25,0.);c=sat(c,1.05);}
+ else if(E<12.5){c=tx(p);c=cv(c,.12);c=wb(c,.3,0.);float g=sin(p.x*2.2+p.y*1.3+t*.35)*.5+.5;c+=vec3(1.,.45,.15)*pow(g,4.)*.32*(1.-p.y*.6)+vec3(.9,.25,.5)*pow(1.-g,5.)*.14*p.y;c=lift(c,.02,1.);}
+ else if(E<13.5){float l=smoothstep(.04,.96,lu(tx(p)));c=mix(vec3(.16,.05,.42),vec3(1.,.47,.66),l);}
+ else if(E<14.5){float e=ed(p);vec3 h=.5+.5*cos(6.28*(p.y+t*.15+vec3(0.,.33,.67)));c=h*smoothstep(.12,.5,e)*1.6+tx(p)*.14;}
+ else if(E<15.5){vec3 s=ad(tx(p),.04,.2,.45,0.,0.);s=floor(s*4.+.5)/4.;c=s*(1.-smoothstep(.25,.55,ed(p)));}
+ else if(E<16.5){float row=floor(p.y*24.),k=floor(t*9.);float j=step(.85,rn(vec2(row,k)))*(rn(vec2(k,row))-.5)*.08;vec2 q=p+vec2(j,0.);float sh=.006+.005*sin(t*4.);c=vec3(tx(q+vec2(sh,0.)).r,tx(q).g,tx(q-vec2(sh,0.)).b);}
+ else if(E<17.5){float k=floor(t*24.);vec2 q=p+vec2(sin(p.y*90.+t*6.)*.0014+(rn(vec2(floor(p.y*R.y/3.),k))-.5)*.003,0.);c=vec3(tx(q+vec2(.004,0.)).r,tx(q).g,tx(q-vec2(.003,0.)).b);c=ad(c,.02,.08,-.15,.2,.2);c*=.9+.1*sin(p.y*R.y*1.2);c+=gr(p)*.1;float bar=smoothstep(0.,.03,abs(fract(p.y-t*.12)-.5)-.47);c=mix(c+.12,c,bar);c*=vg(p,.35);}
+ else if(E<18.5){vec2 q=p;if(q.x>.5)q.x=1.-q.x;c=tx(q);}
+ else if(E<19.5){vec2 d=(p-.5)*vec2(R.x/R.y,1.);float r=length(d),a=atan(d.y,d.x)+t*.12,sg=1.0472;a=mod(a,sg);a=abs(a-sg*.5);c=tx(.5+vec2(cos(a),sin(a))*r*vec2(R.y/R.x,1.)*.9);}
+ else if(E<20.5){float l=lu(tx(p));c=l<.25?mix(vec3(0.,0.,.3),vec3(.4,0.,.8),l*4.):l<.5?mix(vec3(.4,0.,.8),vec3(1.,0.,.2),(l-.25)*4.):l<.75?mix(vec3(1.,0.,.2),vec3(1.,.8,0.),(l-.5)*4.):mix(vec3(1.,.8,0.),vec3(1.),(l-.75)*4.);}
+ else if(E<21.5){vec2 bs=vec2(16.)/R;c=tx((floor(p/bs)+.5)*bs);}
+ else{vec2 d=p-.5;float r=length(d)*1.4142;c=tx(.5+d*mix(.6,1.,r))*vg(p,.45);}
+ return c;}
+void main(){vec2 p=v;vec3 o=tx(p);vec3 c=fx(E,p);
+ if(X>.002)c=mix(c,fx(B,p),X);
+ c=mix(o,c,S);
  gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
 
 function glFx(cv){let gl=null;try{gl=cv.getContext('webgl',{preserveDrawingBuffer:true,alpha:false,antialias:false})||cv.getContext('experimental-webgl',{preserveDrawingBuffer:true})}catch(e){}if(!gl)return null;
@@ -1353,10 +1373,10 @@ function glFx(cv){let gl=null;try{gl=cv.getContext('webgl',{preserveDrawingBuffe
  let pr;try{pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,FX_VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FX_FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link')}catch(e){console.warn(e);return null}
  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
- const U={};['T','C','M','Z','E','t','R'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));gl.uniform1i(U.T,0);
+ const U={};['T','C','M','Z','E','B','X','S','t','R'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));gl.uniform1i(U.T,0);
  return{draw(src,sw,sh2,o){if(!sw||!sh2)return;const W=cv.width,H=cv.height;gl.viewport(0,0,W,H);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src)}catch(e){return}
    const va=sw/sh2,ca=W/H;let cr;if(va>ca){const k=ca/va;cr=[(1-k)/2,0,k,1]}else{const k=va/ca;cr=[0,(1-k)/2,1,k]}
-   gl.uniform4f(U.C,...cr);gl.uniform1f(U.M,o.m?1:0);gl.uniform1f(U.Z,o.z||1);gl.uniform1f(U.E,o.e||0);gl.uniform1f(U.t,o.t||0);gl.uniform2f(U.R,W,H);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},
+   gl.uniform4f(U.C,...cr);gl.uniform1f(U.M,o.m?1:0);gl.uniform1f(U.Z,o.z||1);gl.uniform1f(U.E,o.e||0);gl.uniform1f(U.B,o.b??o.e??0);gl.uniform1f(U.X,o.x||0);gl.uniform1f(U.S,o.s??1);gl.uniform1f(U.t,o.t||0);gl.uniform2f(U.R,W,H);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},
   kill(){gl.getExtension('WEBGL_lose_context')?.loseContext()}}}
 
 const CI={
@@ -1379,12 +1399,15 @@ const CAM_MODES=['post','story','reel'],CAM_LBL={post:'GÖNDERİ',story:'HİKAYE
 async function openCamera(mode,opts={}){
  mode=CAM_MODES.includes(mode)?mode:(ls.get('kare-cam')||'story');
  const C={mu:opts.mu||null,mode,fx:0,z:1,face:ls.get('kare-face')||'user',flash:false,timer:0,hands:false,tool:'',lay:null,dur:90,rec:null,vstream:null,astream:null,raf:0,busy:false,dead:false,t0:performance.now()};
+ /* efekt gücü: kullanıcının ayarı, yoksa efektin varsayılanı */
+ try{C.fs=JSON.parse(localStorage.getItem('kare-fxs')||'{}')||{}}catch(_){C.fs={}}
+ const fxStr=i=>{const u=C.fs?.[i];return typeof u==='number'?u:(FX_STR[i]??1)};
  const w=document.createElement('div');w.className='camwrap';document.body.append(w);document.body.classList.add('noscroll');
  w.innerHTML=`<div class="cam"><div class="cview" id="cview"><video id="cvid" playsinline muted autoplay></video><canvas id="ccv" width="720" height="1280"></canvas><canvas id="carfx" class="clay"></canvas><canvas id="clay" class="clay"></canvas><div class="cflash" id="cflash"></div>
   <div class="ctop"><button class="cib" data-c="x" aria-label="Kapat">${I.x}</button><span class="cmid" id="cmid"></span><button class="cib" data-c="flash" aria-label="Flaş" id="cfl">${CI.flashOff}</button></div>
   <div class="crec" id="crec"><i></i><span>0:00</span></div>
   <div class="cside" id="cside"></div><div class="csub" id="csub"></div>
-  <div class="cfxn" id="cfxn"></div><div class="ccount" id="ccount"></div><div class="cbusy" id="cbusy"><i></i><span></span></div>
+  <div class="cfxn" id="cfxn"></div><div class="cfxs" id="cfxs"><input type="range" min="0" max="100" aria-label="Efekt gücü"></div><div class="ccount" id="ccount"></div><div class="cbusy" id="cbusy"><i></i><span></span></div>
   <div class="cperm" id="cperm" hidden></div>
   <div class="cbot"><div class="cfx" id="cfx">${FX.map((n,i)=>`<button class="fxi" data-fx="${i}" aria-label="${n}"><span><canvas width="132" height="132"></canvas></span></button>`).join('')}</div>
    <div class="cshut" id="cshut" role="button" aria-label="Çek"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" class="r0"/><circle cx="42" cy="42" r="38" class="r1" id="cring"/></svg><i></i></div></div></div>
@@ -1392,7 +1415,7 @@ async function openCamera(mode,opts={}){
  const $c=s=>w.querySelector(s),vid=$c('#cvid'),cv=$c('#ccv'),arCanvas=$c('#carfx'),lay=$c('#clay'),view=$c('#cview'),fxBox=$c('#cfx');
  let G=glFx(cv),g2=G?null:cv.getContext('2d'),AR=arFxCreate(vid,arCanvas);if(!G)w.classList.add('nofx');
  const vw=()=>vid.videoWidth,vh=()=>vid.videoHeight;
- const render=()=>{if(vid.readyState<2)return;const o={e:C.fx,t:(performance.now()-C.t0)/1000,z:C.z,m:C.face==='user'};
+ const render=()=>{if(vid.readyState<2)return;const A=C.fxA??C.fx,Bx=C.fxB??A,X=C.fxX||0,o={e:A,b:Bx,x:X,s:fxStr(A)*(1-X)+fxStr(Bx)*X,t:(performance.now()-C.t0)/1000,z:C.z,m:C.face==='user'};
   if(G)G.draw(vid,vw(),vh(),o);else{const W=cv.width,H=cv.height,va=vw()/vh(),ca=W/H;let sw,sh;if(va>ca){sh=vh();sw=sh*ca}else{sw=vw();sh=sw/ca}sw/=C.z;sh/=C.z;g2.save();if(o.m){g2.translate(W,0);g2.scale(-1,1)}g2.drawImage(vid,(vw()-sw)/2,(vh()-sh)/2,sw,sh,0,0,W,H);g2.restore()}
   if(C.arFx)AR.draw(cv,C.face==='user',C.z);else arCanvas.getContext('2d').clearRect(0,0,arCanvas.width,arCanvas.height)};
  const loop=()=>{if(C.dead)return;render();C.raf=requestAnimationFrame(loop)};
@@ -1416,7 +1439,7 @@ async function openCamera(mode,opts={}){
   if(!tg0){const off=document.createElement('canvas');off.width=off.height=132;tg0={off,g:glFx(off)};tsrc=document.createElement('canvas')}if(!tg0.g)return;
   const k=180/Math.max(vw(),vh()),sw=Math.max(2,Math.round(vw()*k)),sh=Math.max(2,Math.round(vh()*k));if(tsrc.width!==sw||tsrc.height!==sh){tsrc.width=sw;tsrc.height=sh}tsrc.getContext('2d').drawImage(vid,0,0,sw,sh);
   const c0=Math.round(fxBox.scrollLeft/ITEM),t=(performance.now()-C.t0)/1000;
-  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{if(all!==true&&Math.abs(i-c0)>3)return;tg0.g.draw(tsrc,sw,sh,{e:i,t,z:1.6,m:C.face==='user'});cv2.getContext('2d').drawImage(tg0.off,0,0)})};
+  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{if(all!==true&&Math.abs(i-c0)>3)return;tg0.g.draw(tsrc,sw,sh,{e:i,s:FX_STR[i]??1,t,z:1.6,m:C.face==='user'});cv2.getContext('2d').drawImage(tg0.off,0,0)})};
  C.ti=setInterval(thumbs,500);
 
  /* --- UI state --- */
@@ -1436,7 +1459,14 @@ async function openCamera(mode,opts={}){
  let rsT;const onRs=()=>{if(C.dead)return;if(CAM_LAND?.matches){if(C.rec)recStop();C.cd?.cancel()}clearTimeout(rsT);rsT=setTimeout(()=>{if(C.dead)return;drawLay();centerMode();if(vid.paused&&C.vstream)vid.play().catch(()=>{});thumbs(true)},250)};
  addEventListener('resize',onRs);CAM_LAND?.addEventListener?.('change',onRs);
  const fxName=()=>{const n=$c('#cfxn');n.textContent=FX[C.fx];n.classList.remove('show');void n.offsetWidth;n.classList.add('show')};
- const ITEM=78;let fxT;fxBox.addEventListener('scroll',()=>{clearTimeout(fxT);fxT=setTimeout(()=>{const i=Math.max(0,Math.min(FX.length-1,Math.round(fxBox.scrollLeft/ITEM)));if(i!==C.fx){C.fx=i;fxName();haptic(8)}},70)},{passive:true});
+ const ITEM=78;let fxT,fxR=-1;
+ /* kaydırırken iki efekt arasında canlı geçiş: konuma göre A→B karışımı (yumuşatılmış) */
+ fxBox.addEventListener('scroll',()=>{const f=Math.max(0,Math.min(FX.length-1,fxBox.scrollLeft/ITEM)),a=Math.floor(f),x=f-a;
+  C.fxA=a;C.fxB=Math.min(FX.length-1,a+1);C.fxX=x*x*(3-2*x);const r=Math.round(f);if(r!==fxR){if(fxR>=0)haptic(6);fxR=r}
+  fxSlider(false);clearTimeout(fxT);fxT=setTimeout(()=>{const i=Math.max(0,Math.min(FX.length-1,Math.round(fxBox.scrollLeft/ITEM)));C.fxA=i;C.fxB=i;C.fxX=0;if(i!==C.fx){C.fx=i;fxName()}fxSlider(true)},90)},{passive:true});
+ /* efekt gücü: her efekt için ayrı hatırlanır */
+ const fxS=$c('#cfxs'),fxSlider=show=>{if(!fxS)return;const on=show&&C.fx>0;fxS.classList.toggle('on',on);if(on){const r=fxS.querySelector('input'),v=Math.round(fxStr(C.fx)*100);r.value=v;r.style.setProperty('--v',v+'%')}};
+ fxS?.querySelector('input').addEventListener('input',e=>{C.fs=C.fs||{};C.fs[C.fx]=e.target.value/100;e.target.style.setProperty('--v',e.target.value+'%');try{localStorage.setItem('kare-fxs',JSON.stringify(C.fs))}catch(_){}},{passive:true});
 
  /* --- layout --- */
  const drawLay=()=>{const r=view.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);lay.width=r.width*d;lay.height=r.height*d;const x=lay.getContext('2d');x.clearRect(0,0,lay.width,lay.height);if(!C.lay)return;

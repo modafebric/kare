@@ -1048,3 +1048,14 @@ body.kb .tmodal{padding-bottom:10px}
 .adm-u{display:flex;align-items:center;gap:8px;background:none;font-weight:600}
 .adm-ban{background:#ff2d55;color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
 .adm-a{display:flex;flex-wrap:wrap;gap:8px}.adm-a .btn{flex:1 1 auto;min-width:120px}
+
+/* kamera: efekt gücü ve yumuşak geçişler */
+.cfxs{position:absolute;left:50%;bottom:168px;width:min(240px,62vw);transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:6}
+.cfxs.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.camwrap.rec .cfxs,.camwrap.cnt .cfxs{opacity:0;pointer-events:none}
+.cfxs input{width:100%;height:28px;-webkit-appearance:none;appearance:none;background:transparent}
+.cfxs input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#fff var(--v,100%),#ffffff55 var(--v,100%))}
+.cfxs input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9.5px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006}
+.cfxs input::-moz-range-track{height:3px;background:#ffffff88;border-radius:3px}.cfxs input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff}
+.cfx .fxi{transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
+.cfxn.show{animation-timing-function:cubic-bezier(.2,.8,.2,1)}
