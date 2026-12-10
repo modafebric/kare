@@ -7,7 +7,7 @@
 ## Bu PR'da düzeltilen bulgular
 
 1. **Kamera kapanırken yerel müzik Object URL'si sızabiliyordu.** Kayıt normal yoldan durdurulursa URL serbest bırakılıyordu; kamera penceresi erken kapatılırsa yalnızca Audio duraklatılıyordu. URL açıkça izlenip hem normal durdurmada hem kapatmada serbest bırakılıyor.
-2. **Canlı yayın sayfası pagehide olduğunda WebRTC/medya temizliği eksikti.** Oda sonlandırma/ayrılma isteğinden sonra ortak liveCleanup() çağrılıyor; listener'lar, peer bağlantıları ve yerel kamera/mikrofon track'leri kapatılıyor.
+2. **Canlı yayın sayfası pagehide olduğunda WebRTC/medya ve dizin dinleyicisi temizliği eksikti.** Oda sonlandırma/ayrılma isteğinden sonra ortak liveCleanup() çağrılıyor; listener'lar, peer bağlantıları ve yerel kamera/mikrofon track'leri kapatılıyor. Ayrıca aktif oda olmasa bile canlı yayın dizini Firestore aboneliği kapatılıyor; sayfa geri açıldığında liveStrip yeniden bağlanabiliyor.
 
 ## Bulunan, ancak bu PR'da güvenle tamamlanamayan önemli konular
 
