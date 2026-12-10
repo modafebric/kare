@@ -178,7 +178,7 @@ async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>
  <div class="prog"><i></i></div><button class="btn pri big w" data-share>Paylaş</button>`);
- bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));const TR=trimUI(s.querySelector('#trimbox'),u,s.querySelector('.sthumb video'));s.onclose=()=>URL.revokeObjectURL(u);if(mu)s.querySelector('#mut').textContent=mu.n+(mu.ar?' · '+mu.ar:'');
+ bindAuto(s.querySelector('#ncap'),s.querySelector('#nac'));const TR=trimUI(s.querySelector('#trimbox'),u,s.querySelector('.sthumb video'));s.onclose=()=>{TR.dispose?.();URL.revokeObjectURL(u)};if(mu)s.querySelector('#mut').textContent=mu.n+(mu.ar?' · '+mu.ar:'');
  s.addEventListener('click',async e=>{const r0=e.target.closest('[data-ro]');if(r0){const k=r0.dataset.ro;o[k]=!o[k];r0.classList.toggle('on',o[k]);return}
   if(e.target.closest('[data-addmu]')){const m=await musicSheet();if(m){mu=m;s.querySelector('#mut').textContent=m.n+(m.ar?' · '+m.ar:'')}return}
   const sh=e.target.closest('[data-share]');if(!sh||sh.disabled)return;sh.disabled=true;const bar=s.querySelector('.prog i');
