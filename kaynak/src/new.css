@@ -6,7 +6,7 @@ body.noscroll{overflow:hidden}
 .logo{color:inherit}
 #main.slide-fwd{animation:sf .22s cubic-bezier(.2,.8,.2,1)}#main.slide-back{animation:sb .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes sf{from{opacity:.4;transform:translateX(24px)}}@keyframes sb{from{opacity:.4;transform:translateX(-24px)}}
-.gimg{opacity:0;transition:opacity .25s}.gimg.ld,video.gimg{opacity:1}
+.gimg{opacity:0;transition:opacity .25s}.gimg.ld,video.gimg,.gimg[style*="url("]{opacity:1}
 .slide{background:var(--soft)}
 .car{aspect-ratio:auto!important}.car>div{aspect-ratio:1}
 .cnt{opacity:0;transition:opacity .3s}.cnt.show{opacity:1}

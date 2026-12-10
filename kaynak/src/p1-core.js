@@ -159,7 +159,11 @@ const TRIM_RE=/\/upload\/so_([\d.]+),eo_[\d.]+\//;
 const tf=(u,t)=>okUrl(u)&&u.includes('/upload/')?u.replace(/\/upload\/((?:so_[\d.]+,eo_[\d.]+\/)?)/,'/upload/$1'+t+'/'):u;
 const poster=u=>{if(!okUrl(u)||!u.includes('/upload/'))return '';const m=u.match(TRIM_RE),b=m?u.replace(m[0],'/upload/'):u;return b.replace('/upload/','/upload/so_'+(m?m[1]:'0')+',w_600,q_auto/').replace(/\.[a-z0-9]+$/i,'.jpg')};
 const arCss=ar=>({'1:1':'1/1','4:5':'4/5','16:9':'16/9','9:16':'9/16'}[ar]||(/^\d+(\.\d+)?$/.test(String(ar))?String(Math.min(1.91,Math.max(.8,+ar))):'1/1'));
-const imgTag=(u,size=1080,cls='gimg',f='',crop='')=>okUrl(u)?`<img class="${cls}" src="${esc(tf(u,`${crop?crop+',':''}w_${size},q_auto,f_auto`))}" loading="lazy" decoding="async" alt=""${f?` style="filter:${esc(f)}"`:''} onload="this.classList.add('ld')">`:`<div class="${cls}" style="background:var(--soft)"></div>`;
+/* hız: ekranın gerçek genişliğine göre boyut (gereksiz büyük indirmez) + yüklenirken bulanık küçük önizleme (Instagram gibi boş kutu görünmez) */
+const DPR=Math.min(3,window.devicePixelRatio||2),fitW=size=>{const w=Math.ceil(Math.min(innerWidth||400,600)*DPR/120)*120;return size>=600?Math.min(size,Math.max(480,w)):size};
+const lqip=(u,crop)=>/^https:\/\/res\.cloudinary\.com\//.test(u)?tf(u,`${crop?crop+',':''}w_32,q_30,e_blur:300,f_auto`):'';
+const imgTag=(u,size=1080,cls='gimg',f='',crop='')=>{if(!okUrl(u))return`<div class="${cls}" style="background:var(--soft)"></div>`;const lq=size>=300?lqip(u,crop):'';const st=(f?`filter:${f};`:'')+(lq?`background:var(--soft) url('${lq}') center/cover no-repeat;`:'');
+ return`<img class="${cls}" src="${esc(tf(u,`${crop?crop+',':''}w_${fitW(size)},q_auto,f_auto`))}" loading="lazy" decoding="async" alt=""${st?` style="${esc(st)}"`:''} onload="this.classList.add('ld');this.style.backgroundImage='none'">`};
 const thumb=(m,size=420,ar='1:1')=>m?(m.type==='video'?(okUrl(m.url)&&m.url.includes('/upload/')?`<img class="gimg" src="${esc(poster(m.url).replace('w_600',`c_fill,ar_${ar},w_${size}`))}" loading="lazy" alt="" onload="this.classList.add('ld')">`:`<video class="gimg" src="${esc(m.url)}" muted playsinline preload="metadata"></video>`):imgTag(m.url,size,'gimg','',`c_fill,ar_${ar}`)):'';
 const thumbOf=p=>{const m=p?.media?.[0];return m?(m.type==='video'?poster(m.url):tf(m.url,'c_fill,ar_1:1,w_120,q_auto')):''};
 const okF=f=>LEGACY_F.some(x=>x===f)?f:'';
