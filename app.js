@@ -225,6 +225,8 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('createPost',d=>[d?.cap,d?.loc]);wrap('updatePost',(id,p)=>[p?.cap,p?.loc]);wrap('addComment',(pid,c)=>[c?.x]);wrap('editComment',(pid,cid,x)=>[typeof x==='string'?x:x?.x]);
  wrap('updateMe',p=>[p?.n,p?.bio,p?.note?.x,typeof p?.note==='string'?p.note:'']);wrap('liveComment',(id,c)=>[c?.x]);wrap('liveCreate',d=>[d?.title]);
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
+/* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
+function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}
 
 /* ===================== Firebase veri katmanı ===================== */
 /* perf: realtime callbacks run inside SNAP; soft draws requested there are coalesced into one draw per frame
@@ -312,6 +314,8 @@ async function firebaseApi(slot=0){
   setReport:(id,st)=>updateDoc(doc(db,'reports',id),{st,by:uid(),at:Date.now()}),
   getStory:async id=>{const s=await getDoc(doc(db,'stories',id));return s.exists()?{id,...s.data()}:null},
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
+  savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||''),t:Date.now()},{merge:true}),
+  dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
   getBan:async id=>{const s=await getDoc(doc(db,'bans',id));return s.exists()?s.data():null},
   ban:(id,why)=>setDoc(doc(db,'bans',id),{t:Date.now(),by:uid(),why:String(why||'').slice(0,200)}),
   unban:id=>deleteDoc(doc(db,'bans',id)),
@@ -631,7 +635,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1234,11 +1238,11 @@ function sharePost(p){const sel=new Set();const chats=S.chats.filter(c=>c.last&&
   if(e.target.closest('[data-send]')){const x=s.querySelector('#shx').value.trim(),to=[...sel];close(s);let ok=0;for(const cid of to){if(await sendTo(cid,{k:'post',p:p.id,x:''}))ok++;if(x)await sendTo(cid,{k:'t',x})}if(ok)toast(ok>1?ok+' sohbete gönderildi':'Gönderildi');return}
   const k=e.target.closest('[data-sh]')?.dataset.sh;if(!k)return;close(s);
   if(k==='copy')copyLink('#p-'+p.id);
-  if(k==='native')navigator.share({title:'Kare',text:(p.cap||'').slice(0,80),url:location.href.split('#')[0]+'#p-'+p.id}).catch(()=>{});
+  if(k==='native')navigator.share({title:'Kare',text:(p.cap||'').slice(0,80),url:webBase()+'#p-'+p.id}).catch(()=>{});
   if(k==='story')shareToStory(p)})}
 async function shareToStory(p){const m=p.media?.[0];if(!m)return;const bgs=[['#ff5a36','#e0246b'],['#1f6bff','#8e5cff'],['#111111','#3a3a3a'],['#1fc05a','#0b7a5a']];const g=bgs[Math.floor(Math.random()*bgs.length)];
  addStory({bg:`linear-gradient(160deg,${g[0]},${g[1]})`,cols:g,ov:[{k:'post',p:p.id,x:50,y:46,s:8}]})}
-function copyLink(h=''){const u=location.href.split('#')[0]+h;navigator.clipboard?.writeText(u).then(()=>toast('Bağlantı kopyalandı'),()=>toast(u))}
+function copyLink(h=''){const u=webBase()+h;navigator.clipboard?.writeText(u).then(()=>toast('Bağlantı kopyalandı'),()=>toast(u))}
 
 /* ---------- profile & account ---------- */
 function editProfile(){let nav=null;const me=S.me;const s=sheet('Profili düzenle',`<div style="text-align:center;margin-bottom:14px"><div style="display:inline-block" id="eav">${av(ME(),86,'no')}</div><br><button class="blue" style="font-weight:600;height:40px" id="eph">Fotoğrafı değiştir</button>${okUrl(me.av)?' · <button class="mute" style="height:40px" id="erm">Kaldır</button>':''}</div>
@@ -1271,7 +1275,7 @@ function reportSheet(k,id){const R=['Sadece hoşuma gitmedi','Zorbalık veya ist
 function aboutAccount(u){const p=U(u);sheet('Bu hesap hakkında',`<div style="text-align:center">${av(u,80,'no')}<p><b>${esc(p.h)}</b></p><p class="mute small">Kare, topluluğu güvende tutmak için hesaplar hakkında bilgi gösterir.</p></div><div class="srow"><span class="sic">${I.clock}</span><span class="st1">Katılma tarihi<small>${p.t?new Date(p.t).toLocaleDateString('tr-TR',{month:'long',year:'numeric'}):'Bilinmiyor'}</small></span></div><div class="srow"><span class="sic">${I.users}</span><span class="st1">Takipçiler<small>${followers(u).length} kişi</small></span></div>`)}
 function userMenu(u){menuSheet([u!==ME()?{t:isFav(u)?'Favorilerden çıkar':'Favorilere ekle',ic:I.star,f:()=>toggleFav(u)}:null,{t:isRst(u)?'Kısıtlamayı kaldır':'Kısıtla',ic:I.lock,f:()=>restrictSheet(u)},{t:blocked(u)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(u)?unblock(u):confirmBlock(u)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',u)},{t:muted(u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(u)},{t:S.cf.includes(u)?'Yakın arkadaşlardan çıkar':'Yakın arkadaşlara ekle',ic:I.star,f:async()=>{const on=!S.cf.includes(u);S.cf=on?[...S.cf,u]:S.cf.filter(x=>x!==u);try{await S.api.setCF(S.cf);toast(on?'Yakın arkadaşlara eklendi':'Yakın arkadaşlardan çıkarıldı')}catch(er){err(er)}}},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(u)},{t:'Profil bağlantısını kopyala',ic:I.link,f:()=>copyLink('#u-'+U(u).h)},{t:'QR kodu göster',ic:I.qr,f:()=>qrSheet(u)}])}
 let qrLib=null;
-async function qrSheet(u=ME()){const url=location.href.split('#')[0]+'#u-'+U(u).h;const s=sheet('',`<div class="qrcard"><div id="qrc" class="qrbox"><div class="sk" style="width:220px;height:220px"></div></div><b>@${esc(U(u).h).toUpperCase()}</b></div><div class="shrow"><button data-q="copy"><span>${I.link}</span>Bağlantıyı kopyala</button>${navigator.share?`<button data-q="share"><span>${I.send}</span>Paylaş…</button>`:''}</div>`);
+async function qrSheet(u=ME()){const url=webBase()+'#u-'+U(u).h;const s=sheet('',`<div class="qrcard"><div id="qrc" class="qrbox"><div class="sk" style="width:220px;height:220px"></div></div><b>@${esc(U(u).h).toUpperCase()}</b></div><div class="shrow"><button data-q="copy"><span>${I.link}</span>Bağlantıyı kopyala</button>${navigator.share?`<button data-q="share"><span>${I.send}</span>Paylaş…</button>`:''}</div>`);
  try{if(!qrLib)qrLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=()=>res(window.qrcode);sc.onerror=rej;document.head.appendChild(sc)});const qr=(await qrLib)(0,'M');qr.addData(url);qr.make();s.querySelector('#qrc').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){s.querySelector('#qrc').innerHTML='<p class="mute">QR kod yüklenemedi.</p>'}
  s.addEventListener('click',e=>{const k=e.target.closest('[data-q]')?.dataset.q;if(k==='copy')copyLink('#u-'+U(u).h);if(k==='share')navigator.share({title:'Kare',url}).catch(()=>{})})}
 function similarSheet(u){const fs=new Set(following(u));const l=Object.keys(S.users).filter(x=>x!==ME()&&x!==u&&!isFol(x)&&!hidden(x)).sort((a,b)=>(fs.has(b)-fs.has(a))||(mutuals(b).length-mutuals(a).length)).slice(0,20);
@@ -1579,7 +1583,7 @@ document.addEventListener('click',e=>{const t=e.target;
 document.addEventListener('click',e=>{const n=e.target.closest('[data-pnb]');if(!n)return;e.stopPropagation();e.preventDefault();n.dataset.pnb===ME()?noteSheet():noteView(n.dataset.pnb)},true);
 
 /* ---------- v5 polish: haptics, emoji picker, story fonts, smooth navigation ---------- */
-const haptic=(()=>{let lb=null;return()=>{try{if(navigator.vibrate&&!/iP(hone|ad|od)/.test(navigator.userAgent))return navigator.vibrate(8);
+const haptic=(()=>{let lb=null;return()=>{try{const NH=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.Haptics;if(NH)return NH.impact({style:'LIGHT'}).catch(()=>{});if(navigator.vibrate&&!/iP(hone|ad|od)/.test(navigator.userAgent))return navigator.vibrate(8);
  if(!lb){lb=document.createElement('label');lb.setAttribute('aria-hidden','true');lb.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';lb.innerHTML='<input type="checkbox" switch tabindex="-1">';lb.addEventListener('click',e=>e.stopPropagation());document.body.append(lb)}lb.click()}catch(e){}}})();
 
 const EMOJI_CATS=[
@@ -1741,7 +1745,7 @@ async function switchAcct(slot){if(window.KARE_MOCK)return toast('Bu önizlemede
  try{S.api=await firebaseApi(slot);bindAuth();haptic()}catch(e){err(e)}}
 function freeSlot(){const used=new Set(accts().map(a=>a.slot));used.add(acctSlot());for(let i=1;i<6;i++)if(!used.has(i))return i;return -1}
 async function addAcct(){if(accts().length>=5)return toast('En fazla 5 hesap ekleyebilirsin');const s=freeSlot();if(s<0)return toast('En fazla 5 hesap ekleyebilirsin');await switchAcct(s)}
-async function logoutCurrent(){const cur0=acctSlot(),others=accts().filter(a=>a.slot!==cur0);try{await S.api.signOut()}catch(e){return err(e)}dropAcct(cur0);if(others.length)switchAcct(others[0].slot)}
+async function logoutCurrent(){const cur0=acctSlot(),others=accts().filter(a=>a.slot!==cur0);if(S.pushTok)await S.api.dropPushToken?.(S.pushTok).catch(()=>{});pushInit=false;try{await S.api.signOut()}catch(e){return err(e)}dropAcct(cur0);if(others.length)switchAcct(others[0].slot)}
 function acctSheet(){rememberAcct();const l=accts(),me=acctSlot();
  const s=sheet('',`<div class="accts">${l.map(a=>`<button class="acct" data-acct="${a.slot}">${S.users[a.uid]?av(a.uid,52,'no'):`<span class="fakeav">${esc((a.h||'?')[0].toUpperCase())}</span>`}<div class="tx"><b>${esc(a.h)}</b><small>${esc(a.n||'')}</small></div>${a.slot===me?`<span class="chk on">${I.check}</span>`:'<span class="chk"></span>'}</button>`).join('')}
   <button class="acct add" data-acct="new"><span class="addc2">${I.plus}</span><div class="tx"><b>Hesap ekle</b><small>Başka bir hesapla giriş yap ya da yeni hesap aç</small></div></button></div>
@@ -2587,6 +2591,40 @@ async function banCheck(){try{if(!S.api.getBan||!ME())return;const b=await S.api
 function vBanned(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p><b style="color:var(--ink)">Hesabın askıya alındı.</b></p><p>Kullanım Koşulları'nı ihlal ettiği için hesabın yeni içerik paylaşamaz. Bunun bir hata olduğunu düşünüyorsan bize yaz.</p>
  <button class="btn big w" data-ext="https://modafebric.github.io/kare/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
 
+/* ---------- yerel uygulama köprüsü (Capacitor: iOS / Android) ----------
+   Web'de hiçbir şey yapmaz. Uygulama mağazadan kurulduğunda telefonun kendi paylaşma menüsü, titreşim,
+   durum çubuğu, klavye, geri tuşu ve anlık bildirimler kullanılır. */
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+const NP=()=>window.Capacitor?.Plugins||{};
+if(NATIVE){document.documentElement.classList.add('native');
+ /* paylaşma: telefonun kendi menüsü */
+ try{const Sh=NP().Share;if(Sh)Object.defineProperty(navigator,'share',{configurable:true,value:d=>Sh.share({title:d?.title,text:d?.text,url:d?.url,dialogTitle:'Paylaş'})})}catch(e){}
+ /* dış bağlantılar sistem tarayıcısında */
+ window.open=(u=>{const B=NP().Browser;return(url,...a)=>{if(B&&/^https?:/.test(String(url))){B.open({url:String(url)});return null}return u(url,...a)}})(window.open.bind(window));
+ /* durum çubuğu temaya uysun */
+ const sb=()=>{const SB=NP().StatusBar;if(!SB)return;const dark=document.documentElement.classList.contains('dark')||(!document.documentElement.classList.contains('light')&&matchMedia('(prefers-color-scheme: dark)').matches);SB.setStyle({style:dark?'DARK':'LIGHT'}).catch(()=>{});if(window.Capacitor.getPlatform()==='android')SB.setBackgroundColor({color:dark?'#000000':'#ffffff'}).catch(()=>{})};
+ sb();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',sb);new MutationObserver(sb).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme']});
+ /* Android geri tuşu: açık sayfa / ekranı kapat, yoksa uygulama geçmişinde geri git, en sonda küçült */
+ NP().App?.addListener?.('backButton',()=>{const sh=document.querySelector('.sheet:not(.out)');if(sh){sh.querySelector('[data-close],.shx')?.click()||close?.(sh);return}
+  const lv=document.querySelector('.live-shell:not(.out) [data-live-close]');if(lv){lv.click();return}
+  if(history.length>1&&cur?.v!=='home')history.back();else NP().App.minimizeApp?.()});
+ /* açılış ekranını uygulama çizildikten sonra kaldır */
+ setTimeout(()=>NP().SplashScreen?.hide?.().catch(()=>{}),400);
+}
+
+/* ---------- anlık bildirimler (yalnızca yerel uygulamada) ----------
+   İzin istenir, cihaz belirteci users/{uid}/priv/push belgesine yazılır (yalnızca sahibi okuyabilir).
+   Gönderimi sunucu fonksiyonu (functions/) yapar: yeni bildirim ya da mesaj gelince. */
+let pushInit=false;
+async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)return;const PN=NP().PushNotifications;if(!PN)return;pushInit=true;
+ try{let p=await PN.checkPermissions();if(p.receive==='prompt')p=await PN.requestPermissions();if(p.receive!=='granted')return;
+  await PN.removeAllListeners?.();
+  PN.addListener('registration',t=>{S.pushTok=t.value;S.api.savePushToken(t.value,window.Capacitor.getPlatform()).catch(e=>console.warn('KARE push token:',e))});
+  PN.addListener('registrationError',e=>console.warn('KARE push:',e));
+  /* bildirime dokununca ilgili ekranı aç */
+  PN.addListener('pushNotificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c){go('chat',d.c)}else if(d.p){go('post',d.p)}else if(d.u){go('user',d.u)}else tab?.('notif')});
+  await PN.register()}catch(e){console.warn('KARE push setup:',e);pushInit=false}}
+
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;
 document.addEventListener('pointerdown',e=>{lpFired=false;const b=e.target.closest('.chat [data-mid]');if(!b)return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;haptic(10);msgMenu(b.dataset.mid)},450)});
@@ -2744,7 +2782,7 @@ function afterAuth(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&S.storyDays)watchStoriesFor()});setInterval(()=>{if(S.me&&S.storyDays)watchStoriesFor()},300000);
 function watchStoriesFor(days){const n0=Date.now();S.storyDays=[dayKey(n0),dayKey(n0-DAY)];const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=S.storyDays.join(',')+'|'+people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
  S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
-function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();if(isAdminMe())setTimeout(()=>admLoad(),3000);
+function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();setTimeout(pushSetup,2500);if(isAdminMe())setTimeout(()=>admLoad(),3000);
  /* gizli listeleri (sessize alınanlar, favoriler, gizli kelimeler…) herkese açık profil belgesinden yalnızca sana açık priv/lists'e taşı (bir kez) */
  const pvk=S.me?.__pubPv||[];if(pvk.length&&S.api.watchUser)S.api.updateMe(Object.fromEntries(pvk.map(k=>[k,S.me[k]]))).catch(e=>console.warn('KARE priv migrate:',e));
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
@@ -2762,7 +2800,7 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();if
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,240000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
  const r=routeHash(),rh=!r&&/^#u-[a-z0-9._]{3,24}$/.test(decodeURIComponent(location.hash||''))?decodeURIComponent(location.hash).slice(3):'';if(r||rh)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();if(rh)uidOfHandle(rh).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)});
 }
-if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor?.isNativePlatform?.()){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,10*60e3)}).catch(()=>{});
  navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}clearTimeout(toastT);const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
 (async()=>{

@@ -1,0 +1,27 @@
+{
+  "name": "kare-mobil",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kare iOS ve Android uygulama kabuğu (Capacitor). Web kodu kaynak/ klasöründen derlenip www/ içine kopyalanır.",
+  "scripts": {
+    "www": "node hazirla.mjs",
+    "sync": "npm run www && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "latest",
+    "@capacitor/app": "latest",
+    "@capacitor/browser": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/haptics": "latest",
+    "@capacitor/ios": "latest",
+    "@capacitor/keyboard": "latest",
+    "@capacitor/push-notifications": "latest",
+    "@capacitor/share": "latest",
+    "@capacitor/splash-screen": "latest",
+    "@capacitor/status-bar": "latest"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "latest",
+    "@capacitor/cli": "latest"
+  }
+}

@@ -225,3 +225,5 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('createPost',d=>[d?.cap,d?.loc]);wrap('updatePost',(id,p)=>[p?.cap,p?.loc]);wrap('addComment',(pid,c)=>[c?.x]);wrap('editComment',(pid,cid,x)=>[typeof x==='string'?x:x?.x]);
  wrap('updateMe',p=>[p?.n,p?.bio,p?.note?.x,typeof p?.note==='string'?p.note:'']);wrap('liveComment',(id,c)=>[c?.x]);wrap('liveCreate',d=>[d?.title]);
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
+/* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
+function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}

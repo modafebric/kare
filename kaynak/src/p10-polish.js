@@ -1,5 +1,5 @@
 /* ---------- v5 polish: haptics, emoji picker, story fonts, smooth navigation ---------- */
-const haptic=(()=>{let lb=null;return()=>{try{if(navigator.vibrate&&!/iP(hone|ad|od)/.test(navigator.userAgent))return navigator.vibrate(8);
+const haptic=(()=>{let lb=null;return()=>{try{const NH=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.Haptics;if(NH)return NH.impact({style:'LIGHT'}).catch(()=>{});if(navigator.vibrate&&!/iP(hone|ad|od)/.test(navigator.userAgent))return navigator.vibrate(8);
  if(!lb){lb=document.createElement('label');lb.setAttribute('aria-hidden','true');lb.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';lb.innerHTML='<input type="checkbox" switch tabindex="-1">';lb.addEventListener('click',e=>e.stopPropagation());document.body.append(lb)}lb.click()}catch(e){}}})();
 
 const EMOJI_CATS=[

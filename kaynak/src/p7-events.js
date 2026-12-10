@@ -155,7 +155,7 @@ function afterAuth(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&S.storyDays)watchStoriesFor()});setInterval(()=>{if(S.me&&S.storyDays)watchStoriesFor()},300000);
 function watchStoriesFor(days){const n0=Date.now();S.storyDays=[dayKey(n0),dayKey(n0-DAY)];const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=S.storyDays.join(',')+'|'+people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
  S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
-function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();if(isAdminMe())setTimeout(()=>admLoad(),3000);
+function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();setTimeout(pushSetup,2500);if(isAdminMe())setTimeout(()=>admLoad(),3000);
  /* gizli listeleri (sessize alınanlar, favoriler, gizli kelimeler…) herkese açık profil belgesinden yalnızca sana açık priv/lists'e taşı (bir kez) */
  const pvk=S.me?.__pubPv||[];if(pvk.length&&S.api.watchUser)S.api.updateMe(Object.fromEntries(pvk.map(k=>[k,S.me[k]]))).catch(e=>console.warn('KARE priv migrate:',e));
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */
@@ -173,7 +173,7 @@ function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();if
  const ping=()=>{if(document.visibilityState==='visible'&&S.me&&S.me.as!==false)S.api.updateMe({ls:Date.now()}).catch(()=>{})};ping();S.presT=setInterval(ping,240000);if(S.pingH)document.removeEventListener('visibilitychange',S.pingH);S.pingH=ping;document.addEventListener('visibilitychange',ping);
  const r=routeHash(),rh=!r&&/^#u-[a-z0-9._]{3,24}$/.test(decodeURIComponent(location.hash||''))?decodeURIComponent(location.hash).slice(3):'';if(r||rh)history.replaceState(null,'',location.pathname);cur=r||{v:'home'};draw();if(rh)uidOfHandle(rh).then(u=>{if(!u)return toast('Kullanıcı bulunamadı');u===ME()?tab('me'):go('user',u)});
 }
-if('serviceWorker' in navigator&&location.protocol==='https:'){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor?.isNativePlatform?.()){const T0=Date.now();let rl=false,hadSW=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});setInterval(chk,10*60e3)}).catch(()=>{});
  navigator.serviceWorker.addEventListener('controllerchange',()=>{/* first install (clients.claim) is not an update: don't reload a fresh page */if(!hadSW){hadSW=true;return}if(rl)return;if(Date.now()-T0<15000){rl=true;location.reload();return}clearTimeout(toastT);const t=$('#toast');t.innerHTML='Kare güncellendi ✨ <button id="tupd">Yenile</button>';t.classList.add('on');$('#tupd').onclick=()=>{rl=true;location.reload()}})}
 (async()=>{

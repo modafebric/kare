@@ -52,3 +52,37 @@ document.addEventListener('click',e=>{const f=e.target.closest('[data-adm-f]');i
 async function banCheck(){try{if(!S.api.getBan||!ME())return;const b=await S.api.getBan(ME());S.banned=!!b;if(b){cur={v:'banned'};draw()}}catch(e){}}
 function vBanned(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p><b style="color:var(--ink)">Hesabın askıya alındı.</b></p><p>Kullanım Koşulları'nı ihlal ettiği için hesabın yeni içerik paylaşamaz. Bunun bir hata olduğunu düşünüyorsan bize yaz.</p>
  <button class="btn big w" data-ext="https://modafebric.github.io/kare/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
+
+/* ---------- yerel uygulama köprüsü (Capacitor: iOS / Android) ----------
+   Web'de hiçbir şey yapmaz. Uygulama mağazadan kurulduğunda telefonun kendi paylaşma menüsü, titreşim,
+   durum çubuğu, klavye, geri tuşu ve anlık bildirimler kullanılır. */
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+const NP=()=>window.Capacitor?.Plugins||{};
+if(NATIVE){document.documentElement.classList.add('native');
+ /* paylaşma: telefonun kendi menüsü */
+ try{const Sh=NP().Share;if(Sh)Object.defineProperty(navigator,'share',{configurable:true,value:d=>Sh.share({title:d?.title,text:d?.text,url:d?.url,dialogTitle:'Paylaş'})})}catch(e){}
+ /* dış bağlantılar sistem tarayıcısında */
+ window.open=(u=>{const B=NP().Browser;return(url,...a)=>{if(B&&/^https?:/.test(String(url))){B.open({url:String(url)});return null}return u(url,...a)}})(window.open.bind(window));
+ /* durum çubuğu temaya uysun */
+ const sb=()=>{const SB=NP().StatusBar;if(!SB)return;const dark=document.documentElement.classList.contains('dark')||(!document.documentElement.classList.contains('light')&&matchMedia('(prefers-color-scheme: dark)').matches);SB.setStyle({style:dark?'DARK':'LIGHT'}).catch(()=>{});if(window.Capacitor.getPlatform()==='android')SB.setBackgroundColor({color:dark?'#000000':'#ffffff'}).catch(()=>{})};
+ sb();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',sb);new MutationObserver(sb).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme']});
+ /* Android geri tuşu: açık sayfa / ekranı kapat, yoksa uygulama geçmişinde geri git, en sonda küçült */
+ NP().App?.addListener?.('backButton',()=>{const sh=document.querySelector('.sheet:not(.out)');if(sh){sh.querySelector('[data-close],.shx')?.click()||close?.(sh);return}
+  const lv=document.querySelector('.live-shell:not(.out) [data-live-close]');if(lv){lv.click();return}
+  if(history.length>1&&cur?.v!=='home')history.back();else NP().App.minimizeApp?.()});
+ /* açılış ekranını uygulama çizildikten sonra kaldır */
+ setTimeout(()=>NP().SplashScreen?.hide?.().catch(()=>{}),400);
+}
+
+/* ---------- anlık bildirimler (yalnızca yerel uygulamada) ----------
+   İzin istenir, cihaz belirteci users/{uid}/priv/push belgesine yazılır (yalnızca sahibi okuyabilir).
+   Gönderimi sunucu fonksiyonu (functions/) yapar: yeni bildirim ya da mesaj gelince. */
+let pushInit=false;
+async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)return;const PN=NP().PushNotifications;if(!PN)return;pushInit=true;
+ try{let p=await PN.checkPermissions();if(p.receive==='prompt')p=await PN.requestPermissions();if(p.receive!=='granted')return;
+  await PN.removeAllListeners?.();
+  PN.addListener('registration',t=>{S.pushTok=t.value;S.api.savePushToken(t.value,window.Capacitor.getPlatform()).catch(e=>console.warn('KARE push token:',e))});
+  PN.addListener('registrationError',e=>console.warn('KARE push:',e));
+  /* bildirime dokununca ilgili ekranı aç */
+  PN.addListener('pushNotificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c){go('chat',d.c)}else if(d.p){go('post',d.p)}else if(d.u){go('user',d.u)}else tab?.('notif')});
+  await PN.register()}catch(e){console.warn('KARE push setup:',e);pushInit=false}}

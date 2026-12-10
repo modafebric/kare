@@ -1,0 +1,13 @@
+{
+  "appId": "com.modafebric.kare",
+  "appName": "Kare",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "iosScheme": "capacitor" },
+  "ios": { "contentInset": "never", "allowsLinkPreview": false, "limitsNavigationsToAppBoundDomains": false },
+  "android": { "allowMixedContent": false, "captureInput": true },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 2500, "launchAutoHide": false, "backgroundColor": "#0f0f10", "showSpinner": false },
+    "Keyboard": { "resize": "native", "resizeOnFullScreen": true },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

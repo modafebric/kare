@@ -14,7 +14,7 @@ async function switchAcct(slot){if(window.KARE_MOCK)return toast('Bu önizlemede
  try{S.api=await firebaseApi(slot);bindAuth();haptic()}catch(e){err(e)}}
 function freeSlot(){const used=new Set(accts().map(a=>a.slot));used.add(acctSlot());for(let i=1;i<6;i++)if(!used.has(i))return i;return -1}
 async function addAcct(){if(accts().length>=5)return toast('En fazla 5 hesap ekleyebilirsin');const s=freeSlot();if(s<0)return toast('En fazla 5 hesap ekleyebilirsin');await switchAcct(s)}
-async function logoutCurrent(){const cur0=acctSlot(),others=accts().filter(a=>a.slot!==cur0);try{await S.api.signOut()}catch(e){return err(e)}dropAcct(cur0);if(others.length)switchAcct(others[0].slot)}
+async function logoutCurrent(){const cur0=acctSlot(),others=accts().filter(a=>a.slot!==cur0);if(S.pushTok)await S.api.dropPushToken?.(S.pushTok).catch(()=>{});pushInit=false;try{await S.api.signOut()}catch(e){return err(e)}dropAcct(cur0);if(others.length)switchAcct(others[0].slot)}
 function acctSheet(){rememberAcct();const l=accts(),me=acctSlot();
  const s=sheet('',`<div class="accts">${l.map(a=>`<button class="acct" data-acct="${a.slot}">${S.users[a.uid]?av(a.uid,52,'no'):`<span class="fakeav">${esc((a.h||'?')[0].toUpperCase())}</span>`}<div class="tx"><b>${esc(a.h)}</b><small>${esc(a.n||'')}</small></div>${a.slot===me?`<span class="chk on">${I.check}</span>`:'<span class="chk"></span>'}</button>`).join('')}
   <button class="acct add" data-acct="new"><span class="addc2">${I.plus}</span><div class="tx"><b>Hesap ekle</b><small>Başka bir hesapla giriş yap ya da yeni hesap aç</small></div></button></div>
