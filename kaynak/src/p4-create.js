@@ -77,7 +77,7 @@ const visFor=(t,kind)=>S.me?.priv?{pt:0,rt:0,pub:false}:{pt:t,rt:kind==='reel'?t
 
 /* ---------- post editor: crop → edit → share ---------- */
 async function newPost(pre,draft){const files=pre||await pick(true);if(!files.length)return;if(files.length>20)toast('En fazla 20 dosya seçebilirsin, ilk 20\'si alındı');const fs=files.slice(0,20);if(fs.some(f=>f.size>95e6))return toast('Bir dosya çok büyük (en fazla 95 MB)');
- const items=[];for(const f of fs){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(e){toast('Bir fotoğraf açılamadı');continue}}items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}
+ const items=[];for(const f of fs){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(e){URL.revokeObjectURL(url);toast('Bir fotoğraf açılamadı');continue}}items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}
  if(!items.length)return;const first=items.find(x=>x.im);
  const E={items,i:0,step:0,arKey:first?(first.im.width/first.im.height<.95?'4:5':'1:1'):'4:5',tags:[],mu:null,opts:{hl:false,nc:false,alt:''}};
  if(draft?.state){const st=draft.state;E.draftId=draft.id;E.co=st.co||null;E.arKey=st.arKey||E.arKey;E.cap=st.cap;E.loc=st.loc;E.opts={...E.opts,...(st.opts||{})};E.tags=st.tags||[];(st.items||[]).forEach((x,j)=>{if(items[j])Object.assign(items[j],{cs:x.cs||items[j].cs,adj:x.adj||{},fi:x.fi||0})})}
@@ -116,7 +116,7 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
   if(ed==='close')return menuSheet([{t:E.draftId?'Taslağı güncelle':'Taslak olarak kaydet',ic:I.edit,f:async()=>{await saveDraft(E);close(s)}},{t:'Sil',ic:I.trash,cls:'red',f:async()=>{if(E.draftId)await DB.del(E.draftId).then(syncDrafts,()=>{});close(s)}}]);
   if(ed==='prev'){E.step--;return R()}
   if(ed==='next'){E.step++;if(E.step===1){E.i=E.items.findIndex(x=>!x.isV);if(E.i<0)E.i=0}return R()}
-  if(ed==='add'){const more=await pick(true);for(const f of more.slice(0,20-E.items.length)){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(x){continue}}E.items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}return R()}
+  if(ed==='add'){const more=await pick(true);for(const f of more.slice(0,20-E.items.length)){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(x){URL.revokeObjectURL(url);continue}}E.items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}return R()}
   if(ed==='left'&&E.i>0){E.tags.forEach(t=>t.i=t.i===E.i?E.i-1:t.i===E.i-1?E.i:t.i);[E.items[E.i-1],E.items[E.i]]=[E.items[E.i],E.items[E.i-1]];E.i--;return R()}
   if(ed==='right'&&E.i<E.items.length-1){E.tags.forEach(t=>t.i=t.i===E.i?E.i+1:t.i===E.i+1?E.i:t.i);[E.items[E.i+1],E.items[E.i]]=[E.items[E.i],E.items[E.i+1]];E.i++;return R()}
   if(ed==='del'){URL.revokeObjectURL(it.url);E.items.splice(E.i,1);E.tags=E.tags.filter(x=>x.i!==E.i).map(x=>({...x,i:x.i>E.i?x.i-1:x.i}));if(!E.items.length)return close(s);E.i=Math.min(E.i,E.items.length-1);return R()}
