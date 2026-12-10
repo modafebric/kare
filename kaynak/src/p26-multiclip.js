@@ -26,23 +26,23 @@ async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isC
  if(!window.MediaRecorder||typeof canvas.captureStream!=='function')throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');const stream=canvas.captureStream(MC_FPS);if(!stream)throw new Error('Bu tarayıcı video akışı oluşturamadı.');const mime=mcMime(),AU=mcAudio(clips,stream);
  let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000})}catch(e){AU?.close();stream.getTracks().forEach(t=>t.stop());throw new Error('Bu cihazda video kaydı başlatılamadı.')}
  const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
- const stopped=new Promise((resolve,reject)=>{rec.onstop=resolve;rec.onerror=()=>reject(new Error('Video kaydı sırasında hata oluştu'))});
+ let recError=null;const stopped=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=()=>{recError=new Error('Video kaydı sırasında hata oluştu')}});
  const total=mcTotal(clips),fade=(transition==='fade'||transition==='cross')?.35:0,cross=transition==='cross';let done=0,raf=0;
  const drawLayer=(src,alpha=1)=>{ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));mcFit(ctx,src,W,H);ctx.restore()};const draw=(src,alpha=1)=>{ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawLayer(src,alpha);mcDrawText(ctx,text,W,H,textPosition)};const crossDraw=(a,b,p)=>{ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawLayer(a,1-p);drawLayer(b,p);mcDrawText(ctx,text,W,H,textPosition)};
  const waitFrame=()=>new Promise(resolve=>{raf=requestAnimationFrame(resolve)});
  try{rec.start(500);
   for(let i=0;i<clips.length;i++){
-   if(isCancelled())break;const c=clips[i],speed=c.isV?Math.max(.5,Math.min(2,Number(c.speed)||1)):1,duration=(c.e-c.s)/speed,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
+   if(isCancelled()||recError)break;const c=clips[i],speed=c.isV?Math.max(.5,Math.min(2,Number(c.speed)||1)):1,duration=(c.e-c.s)/speed,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
    if(c.isV){const v=asset;v.pause();try{v.playbackRate=speed}catch(_){}await mcSeek(v,c.s,1800);
     if(isCancelled())break;await v.play().catch(()=>{v.muted=true;return v.play().catch(()=>{})});
-    const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
+    const start=performance.now();while(!isCancelled()&&!recError&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
      const t=Math.max(0,Math.min(duration,(v.currentTime-c.s)/speed));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
     }v.pause();draw(v,1)
-   }else{const start=performance.now();while(!isCancelled()&&(performance.now()-start)<duration*1000){const t=(performance.now()-start)/1000;let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(asset,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(asset,alpha);onProgress((done+t)/total);await waitFrame()}}
+   }else{const start=performance.now();while(!isCancelled()&&!recError&&(performance.now()-start)<duration*1000){const t=(performance.now()-start)/1000;let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(asset,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(asset,alpha);onProgress((done+t)/total);await waitFrame()}}
    done+=duration;onProgress(done/total)
   }
-  if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
-  draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;
+  if(recError){if(rec.state!=='inactive')try{rec.stop()}catch(_){};await stopped;throw recError}\n  if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
+  draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;if(recError)throw recError;
   const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
  }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV&&c.asset){c.asset.pause();c.asset.playbackRate=1;c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
 }
