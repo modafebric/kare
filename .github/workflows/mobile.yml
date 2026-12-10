@@ -94,7 +94,7 @@ jobs:
           status: completed
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     env:
       HAS_ASC: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
