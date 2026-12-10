@@ -1,7 +1,7 @@
 /* ===================== Yönlendirme ve ekranlar ===================== */
 function go(v,a){stack.push({...cur,y:scrollY,pt:ptab,ry:$('#reels')?.scrollTop||0});if(v==='user')ptab='grid';nav(()=>{cur={v,a}},'fwd',0)}
 function back(){const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'back',p.y||0);if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry}
-function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}if(t==='explore')S.exVisit=(S.exVisit||0)+1;haptic();nav(()=>{cur={v:t}},'',0)}
+function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}if(t==='explore')S.exVisit=(S.exVisit||0)+1;if(t==='reels')S.rVisit=(S.rVisit||0)+1;haptic();nav(()=>{cur={v:t}},'',0)}
 const chatReq=c=>!c.g&&c.by&&c.by!==ME()&&!(c.acc&&c.acc[ME()])&&(!isFol(arr(c,'m').find(x=>x!==ME()))||arr(S.me,'rst').includes(arr(c,'m').find(x=>x!==ME())));
 const unreadChats=()=>S.chats.filter(c=>c.last&&c.last.from!==ME()&&(c.seen?.[ME()]||0)<c.last.t&&!c.mu?.[ME()]&&!chatReq(c)&&!((c.hid?.[ME()]||0)>=c.last.t)).length;
 const AUTHV=['load','setup','welcome','signup','verify','reset','profile'];
@@ -167,9 +167,9 @@ function vPlace(){const t=cur.a,pg=S.tagPages['l:'+t];if(!pg){S.tagPages['l:'+t]
 
 /* ---------- reels ---------- */
 function vReels(){
- const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).sort((a,b)=>{const aff=affinity();return score(b,aff)-score(a,aff)});
- if(!rs.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
- return `<div class="reels" id="reels">${rs.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
+ const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).filter(p=>p.u===ME()||!U(p.u).priv||isFol(p.u));const rsOrd=reelsRanked(rs);
+ if(!rsOrd.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
+ return `<div class="reels" id="reels">${rsOrd.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
   return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'c_limit,w_720,q_auto,vc_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline ${S.rauto?'':'loop'} muted preload="metadata"></video>
   <div class="mute-ind"><span>${I.mute}</span></div><div class="pop"><svg viewBox="0 0 24 24">${HP}</svg></div><div class="rprog"><i></i></div>
   ${reelTop()}
@@ -248,7 +248,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');

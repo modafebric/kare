@@ -403,7 +403,7 @@ async function firebaseApi(slot=0){
 /* ===================== Yönlendirme ve ekranlar ===================== */
 function go(v,a){stack.push({...cur,y:scrollY,pt:ptab,ry:$('#reels')?.scrollTop||0});if(v==='user')ptab='grid';nav(()=>{cur={v,a}},'fwd',0)}
 function back(){const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'back',p.y||0);if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry}
-function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}if(t==='explore')S.exVisit=(S.exVisit||0)+1;haptic();nav(()=>{cur={v:t}},'',0)}
+function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}if(t==='explore')S.exVisit=(S.exVisit||0)+1;if(t==='reels')S.rVisit=(S.rVisit||0)+1;haptic();nav(()=>{cur={v:t}},'',0)}
 const chatReq=c=>!c.g&&c.by&&c.by!==ME()&&!(c.acc&&c.acc[ME()])&&(!isFol(arr(c,'m').find(x=>x!==ME()))||arr(S.me,'rst').includes(arr(c,'m').find(x=>x!==ME())));
 const unreadChats=()=>S.chats.filter(c=>c.last&&c.last.from!==ME()&&(c.seen?.[ME()]||0)<c.last.t&&!c.mu?.[ME()]&&!chatReq(c)&&!((c.hid?.[ME()]||0)>=c.last.t)).length;
 const AUTHV=['load','setup','welcome','signup','verify','reset','profile'];
@@ -569,9 +569,9 @@ function vPlace(){const t=cur.a,pg=S.tagPages['l:'+t];if(!pg){S.tagPages['l:'+t]
 
 /* ---------- reels ---------- */
 function vReels(){
- const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).sort((a,b)=>{const aff=affinity();return score(b,aff)-score(a,aff)});
- if(!rs.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
- return `<div class="reels" id="reels">${rs.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
+ const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).filter(p=>p.u===ME()||!U(p.u).priv||isFol(p.u));const rsOrd=reelsRanked(rs);
+ if(!rsOrd.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
+ return `<div class="reels" id="reels">${rsOrd.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
   return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'c_limit,w_720,q_auto,vc_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline ${S.rauto?'':'loop'} muted preload="metadata"></video>
   <div class="mute-ind"><span>${I.mute}</span></div><div class="pop"><svg viewBox="0 0 24 24">${HP}</svg></div><div class="rprog"><i></i></div>
   ${reelTop()}
@@ -650,7 +650,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1171,7 +1171,7 @@ const pio=new IntersectionObserver(es=>{for(const e of es){const a=e.target,v=a.
 function observeMedia(){const current=new Set(document.querySelectorAll('.post'));for(const a of observedPosts)if(!document.contains(a)){pio.unobserve(a);observedPosts.delete(a)}for(const a of current)if(!observedPosts.has(a)){observedPosts.add(a);pio.observe(a)}}
 let rio=null;
 function bindReels(){const box=$('#reels');if(!box)return;
- if(!rio||rio.root!==box){rio&&rio.disconnect();rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(!v)return;if(e.isIntersecting){const fresh=box._cur!==r;box._cur=r;v.muted=S.muted||!!p?.mu;if(fresh)v.currentTime=0;v.play().catch(()=>{if(!v.muted){v.muted=true;v.play().catch(()=>{})}});if(fresh){/* hız: sıradaki iki reels'i şimdiden indirmeye başla, kaydırınca anında oynasın */let nx=r;for(let k=0;k<2;k++){nx=nx?.nextElementSibling;const nv=nx?.querySelector?.('video');if(nv&&nv.preload!=='auto'){nv.preload='auto';try{nv.load()}catch(_){}}}}if(fresh){if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}}else v.pause()}),{root:box,threshold:.7})}
+ if(!rio||rio.root!==box){rio&&rio.disconnect();rio=new IntersectionObserver(es=>es.forEach(e=>{const r=e.target,v=r.querySelector('video'),p=S.reels.find(x=>x.id===r.dataset.id);if(!v)return;if(e.isIntersecting){const fresh=box._cur!==r;box._cur=r;v.muted=S.muted||!!p?.mu;if(fresh)v.currentTime=0;v.play().catch(()=>{if(!v.muted){v.muted=true;v.play().catch(()=>{})}});if(fresh)reelSeen(r.dataset.id);if(fresh){/* hız: sıradaki iki reels'i şimdiden indirmeye başla, kaydırınca anında oynasın */let nx=r;for(let k=0;k<2;k++){nx=nx?.nextElementSibling;const nv=nx?.querySelector?.('video');if(nv&&nv.preload!=='auto'){nv.preload='auto';try{nv.load()}catch(_){}}}}if(fresh){if(p?.mu&&!S.muted&&muOk(p.mu.url)){mus.dataset.p='';playMu(p.mu,'r'+p.id)}else mus.pause()}}else v.pause()}),{root:box,threshold:.7})}
  box.querySelectorAll('.reel').forEach(r=>{if(!r._ob){r._ob=1;rio.observe(r)}const v=r.querySelector('video'),bar=r.querySelector('.rprog i');if(!v||v._tu)return;v._tu=1;v.addEventListener('timeupdate',()=>{if(v.duration&&!r.classList.contains('seeking'))bar.style.width=(v.currentTime/v.duration*100)+'%'})});reelsExtra(box)}
 function carSync(c,show){const i=Math.round(c.scrollLeft/c.clientWidth),a=c.closest('.post');if(!a)return;a.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',i===j));const n=a.querySelector('.cnt');if(n){n.textContent=(i+1)+'/'+c.children.length;if(show){n.classList.add('show');clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),1500)}}}
 function bindCar(){document.querySelectorAll('.car').forEach(c=>{if(c._b){if(c.scrollLeft>0)carSync(c);return}c._b=1;c.addEventListener('scroll',()=>carSync(c,1),{passive:true})})}
@@ -1805,6 +1805,15 @@ async function exploreMore(){if(S.loadingMore||S.olderDone||!S.postsReady)return
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)&&!S.older.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;if(cur.v==='explore')draw(true)}
 let exIO=null;function bindExploreMore(){const el=$('#exmore');exIO&&exIO.disconnect();if(!el)return;exIO=new IntersectionObserver(es=>{if(es[0].isIntersecting)exploreMore()},{rootMargin:'900px'});exIO.observe(el)}
 document.addEventListener('click',e=>{const b=e.target.closest('.grid.ex [data-go="post"]');if(b&&ME())exMarkSeen(b.dataset.a)},true);
+/* ---------- Reels: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
+const RS_KEY=()=>'kare-rseen-'+ME();
+function reelSeen(id){if(!id||!ME())return;try{const a=JSON.parse(localStorage.getItem(RS_KEY())||'[]').filter(x=>x!==id);a.push(id);localStorage.setItem(RS_KEY(),JSON.stringify(a.slice(-500)))}catch(e){}}
+let RSO={k:null,ids:[]};
+function reelsRanked(rs){const k=(S.reelMode||'')+'|'+(S.rVisit||0)+'|'+ME();
+ const rank=list=>{const aff=affinity();let seen;try{seen=new Set(JSON.parse(localStorage.getItem(RS_KEY())||'[]'))}catch(e){seen=new Set()}return list.map(p=>[p,score(p,aff)*(seen.has(p.id)?.25:1)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+ if(RSO.k!==k){RSO={k,ids:rank(rs).map(p=>p.id)}}
+ const by=new Map(rs.map(p=>[p.id,p])),out=RSO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(RSO.ids),extra=rank(rs.filter(p=>!known.has(p.id)));
+ if(extra.length){RSO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
 
 /* ---------- v6.3: multiple accounts (each signed in on its own Firebase app slot) ---------- */
 const acctSlot=()=>+(ls.get('kare-slot')||0);

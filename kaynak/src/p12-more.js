@@ -56,3 +56,12 @@ async function exploreMore(){if(S.loadingMore||S.olderDone||!S.postsReady)return
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)&&!S.older.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;if(cur.v==='explore')draw(true)}
 let exIO=null;function bindExploreMore(){const el=$('#exmore');exIO&&exIO.disconnect();if(!el)return;exIO=new IntersectionObserver(es=>{if(es[0].isIntersecting)exploreMore()},{rootMargin:'900px'});exIO.observe(el)}
 document.addEventListener('click',e=>{const b=e.target.closest('.grid.ex [data-go="post"]');if(b&&ME())exMarkSeen(b.dataset.a)},true);
+/* ---------- Reels: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
+const RS_KEY=()=>'kare-rseen-'+ME();
+function reelSeen(id){if(!id||!ME())return;try{const a=JSON.parse(localStorage.getItem(RS_KEY())||'[]').filter(x=>x!==id);a.push(id);localStorage.setItem(RS_KEY(),JSON.stringify(a.slice(-500)))}catch(e){}}
+let RSO={k:null,ids:[]};
+function reelsRanked(rs){const k=(S.reelMode||'')+'|'+(S.rVisit||0)+'|'+ME();
+ const rank=list=>{const aff=affinity();let seen;try{seen=new Set(JSON.parse(localStorage.getItem(RS_KEY())||'[]'))}catch(e){seen=new Set()}return list.map(p=>[p,score(p,aff)*(seen.has(p.id)?.25:1)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+ if(RSO.k!==k){RSO={k,ids:rank(rs).map(p=>p.id)}}
+ const by=new Map(rs.map(p=>[p.id,p])),out=RSO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(RSO.ids),extra=rank(rs.filter(p=>!known.has(p.id)));
+ if(extra.length){RSO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
