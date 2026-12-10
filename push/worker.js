@@ -136,7 +136,9 @@ async function send(env, to, title, body, data, link, chat) {
     const e = await r.json().catch(() => ({}));
     const st = e?.error?.status || '';
     LAST_ERR = `${r.status} ${st} ${String(e?.error?.message || '').slice(0, 160)}`;
-    if (r.status === 404 || st === 'NOT_FOUND' || st === 'UNREGISTERED' || (st === 'INVALID_ARGUMENT' && /token/i.test(e?.error?.message || ''))) bad.push(token);
+    /* yalnızca belirtecin kesin geçersiz olduğu durumda sil */
+    const det = JSON.stringify(e?.error?.details || '');
+    if (st === 'NOT_FOUND' || st === 'UNREGISTERED' || /UNREGISTERED/.test(det) || (st === 'INVALID_ARGUMENT' && /registration token/i.test(e?.error?.message || ''))) bad.push(token);
   }));
   if (bad.length) {
     await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, {

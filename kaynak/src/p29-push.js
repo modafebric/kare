@@ -33,7 +33,12 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
  catch(e){console.warn('KARE web push:',e);if(!silent)toast('Bildirimler açılamadı: '+String(e?.code||e?.message||e).slice(0,120))}}
 async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
 /* izin daha önce verildiyse belirteci sessizce tazele (belirteçler zamanla değişebilir) */
-setTimeout(()=>{try{if(ME()&&webPushState()==='acik')webPushEnable(true)}catch(e){}},6000);
+/* izin verilmişse bu cihazın belirtecini her açılışta, hesap değişince ve uygulamaya dönünce sunucuya yeniden yaz:
+   belirteç değişse, hesap değişse ya da kayıt silinse bile cihaz bildirim almaya devam eder */
+let WP_SYNC={u:null,t:0};
+const wpSync=()=>{try{if(!ME()||!webPushOk()||Notification.permission!=='granted')return;const n=Date.now();if(WP_SYNC.u===ME()&&n-WP_SYNC.t<6*3600e3)return;WP_SYNC={u:ME(),t:n};webPushEnable(true)}catch(e){}};
+setTimeout(wpSync,5000);setInterval(wpSync,30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){WP_SYNC.t=0;setTimeout(wpSync,1500)}});
 function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
  return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
   +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')+srow(I.info,'Bildirim kaydı','data-act="wplog"')}
