@@ -1,0 +1,212 @@
+/* Kare bildirim sunucusu (Cloudflare Workers, ücretsiz plan).
+   Uygulama bir bildirim / mesaj / arama belgesi yazdıktan sonra buraya haber verir:
+     POST /n  { t:'notif', to, id }   |  { t:'msg', c, m }   |  { t:'call', id }
+     Authorization: Bearer <Firebase kimlik belirteci>
+   Sunucu belirteci doğrular, belgeyi Firestore'dan kendisi okur (istemciye güvenmez),
+   göndereni kontrol eder, engel/sessize alma kurallarına uyar ve Firebase Cloud Messaging ile gönderir.
+   Gizli değer: FIREBASE_SA (Firebase hizmet hesabı JSON'u). */
+
+const PROJECT = 'kare-burak-34e3b';
+const ALLOWED_ORIGINS = ['https://modafebric.github.io', 'capacitor://localhost', 'https://localhost', 'http://localhost'];
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const NOTIF = {
+  like: 'gönderini beğendi', comment: 'gönderine yorum yaptı', reply: 'yorumuna yanıt verdi',
+  mention: 'senden bahsetti', clike: 'yorumunu beğendi', collab: 'seni ortak gönderiye davet etti',
+  coacc: 'ortak gönderi davetini kabul etti', tag: 'seni bir gönderide etiketledi',
+  follow: 'seni takip etmeye başladı', req: 'seni takip etmek istiyor', acc: 'takip isteğini kabul etti',
+  repost: 'gönderini yeniden paylaştı', slike: 'hikâyeni beğendi', smention: 'hikâyesinde senden bahsetti',
+  ans: 'hikâyene yanıt verdi',
+};
+const MSG = { img: '📷 Fotoğraf', video: '🎥 Video', voice: '🎤 Sesli mesaj', post: 'Bir gönderi paylaştı',
+  reel: 'Bir reels paylaştı', story: 'Bir hikâyeye yanıt verdi', poll: '📊 Anket', call: '📞 Arama', gif: 'GIF', sticker: 'Çıkartma' };
+const APP = 'https://modafebric.github.io/kare/';
+
+/* ---------- yardımcılar ---------- */
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = (s) => b64u(new TextEncoder().encode(s));
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+const json = (o, status = 200, origin = '') => new Response(JSON.stringify(o), { status, headers: cors(origin, { 'content-type': 'application/json' }) });
+function cors(origin, h = {}) {
+  if (ALLOWED_ORIGINS.includes(origin)) Object.assign(h, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' });
+  return h;
+}
+
+/* Firestore REST değerlerini düz JS'e çevir */
+function val(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('timestampValue' in v) return Date.parse(v.timestampValue);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(val);
+  if ('mapValue' in v) return fields(v.mapValue.fields || {});
+  return null;
+}
+const fields = (f) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, val(v)]));
+const arr = (o, k) => (Array.isArray(o?.[k]) ? o[k] : []);
+
+/* ---------- Firebase kimlik belirteci doğrulama ---------- */
+let JWKS = null, JWKS_T = 0;
+async function verifyIdToken(tok) {
+  const [h, p, s] = String(tok || '').split('.');
+  if (!s) throw new Error('belirteç yok');
+  const head = JSON.parse(new TextDecoder().decode(unb64u(h)));
+  const pay = JSON.parse(new TextDecoder().decode(unb64u(p)));
+  const now = Date.now() / 1000;
+  if (pay.aud !== PROJECT || pay.iss !== `https://securetoken.google.com/${PROJECT}` || pay.exp < now || pay.iat > now + 300 || !pay.sub) throw new Error('geçersiz belirteç');
+  if (!JWKS || Date.now() - JWKS_T > 3600e3) {
+    JWKS = (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys;
+    JWKS_T = Date.now();
+  }
+  const jwk = JWKS.find((k) => k.kid === head.kid);
+  if (!jwk) throw new Error('anahtar yok');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(s), new TextEncoder().encode(h + '.' + p));
+  if (!ok) throw new Error('imza geçersiz');
+  return pay.sub;
+}
+
+/* ---------- hizmet hesabı erişim anahtarı ---------- */
+let AT = null, AT_T = 0;
+async function accessToken(env) {
+  if (AT && Date.now() < AT_T) return AT;
+  const sa = JSON.parse(env.FIREBASE_SA);
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 };
+  const unsigned = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64uStr(JSON.stringify(claims));
+  const pem = sa.private_key.replace(/-----[^-]+-----|\s/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', unb64u(pem.replace(/\+/g, '-').replace(/\//g, '_')), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${unsigned}.${b64u(sig)}` });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('erişim anahtarı alınamadı');
+  AT = j.access_token; AT_T = Date.now() + (j.expires_in - 120) * 1000;
+  return AT;
+}
+
+async function getDoc(env, path) {
+  const r = await fetch(`${FS}/${path}`, { headers: { authorization: 'Bearer ' + (await accessToken(env)) } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('firestore ' + r.status);
+  return fields((await r.json()).fields);
+}
+const userCache = new Map();
+async function user(env, uid) {
+  const c = userCache.get(uid);
+  if (c && Date.now() - c.t < 60e3) return c.u;
+  const u = await getDoc(env, `users/${uid}`);
+  userCache.set(uid, { u, t: Date.now() });
+  return u;
+}
+
+/* alıcı göndereni ya da gönderen alıcıyı engellediyse, alıcı göndereni sessize aldıysa gönderme */
+async function allowed(env, to, from) {
+  const [ut, uf, pl] = await Promise.all([user(env, to), user(env, from), getDoc(env, `users/${to}/priv/lists`)]);
+  if (!ut) return false;
+  if (arr(ut, 'blk').includes(from) || arr(uf, 'blk').includes(to)) return false;
+  if (arr(pl, 'mut').includes(from) || arr(ut, 'mut').includes(from)) return false;
+  return true;
+}
+
+async function send(env, to, title, body, data, link) {
+  const push = await getDoc(env, `users/${to}/priv/push`);
+  const tokens = arr(push, 'tokens').slice(-10);
+  if (!tokens.length) return 0;
+  const at = await accessToken(env);
+  const d = Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]));
+  const bad = [];
+  let sent = 0;
+  await Promise.all(tokens.map(async (token) => {
+    const message = {
+      token,
+      notification: { title: String(title).slice(0, 80), body: String(body).slice(0, 180) },
+      data: d,
+      android: { priority: 'high', notification: { sound: 'default' } },
+      apns: { payload: { aps: { sound: 'default' } } },
+      webpush: { notification: { icon: APP + 'icon-192.png', badge: APP + 'icon-192.png' }, fcm_options: { link: APP + (link || '') } },
+    };
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
+    if (r.ok) { sent++; return; }
+    const e = await r.json().catch(() => ({}));
+    const st = e?.error?.status || '';
+    if (r.status === 404 || st === 'NOT_FOUND' || st === 'UNREGISTERED' || (st === 'INVALID_ARGUMENT' && /token/i.test(e?.error?.message || ''))) bad.push(token);
+  }));
+  if (bad.length) {
+    await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, {
+      method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+      body: JSON.stringify({ writes: [{ transform: { document: `projects/${PROJECT}/databases/(default)/documents/users/${to}/priv/push`, fieldTransforms: [{ fieldPath: 'tokens', removeAllFromArray: { values: bad.map((x) => ({ stringValue: x })) } }] } }] }),
+    }).catch(() => {});
+  }
+  return sent;
+}
+
+/* aynı belge için tekrar tekrar bildirim gönderilmesin (bu sunucu örneği içinde) */
+const seen = new Map();
+function once(key) {
+  const n = Date.now();
+  for (const [k, t] of seen) if (n - t > 600e3) seen.delete(k);
+  if (seen.has(key)) return false;
+  seen.set(key, n); return true;
+}
+const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 180e3;
+const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
+
+async function handle(env, uid, b) {
+  if (b.t === 'notif') {
+    if (!okId(b.to) || !okId(b.id) || !once('n/' + b.to + '/' + b.id)) return 0;
+    const n = await getDoc(env, `users/${b.to}/notifs/${b.id}`);
+    if (!n || n.from !== uid || !NOTIF[n.k] || n.from === b.to || !fresh(n.t)) return 0;
+    if (!(await allowed(env, b.to, uid))) return 0;
+    const f = await user(env, uid);
+    const h = f?.h ? '@' + f.h : 'Biri';
+    const x = n.x && ['comment', 'reply', 'mention', 'ans'].includes(n.k) ? `: ${String(n.x).slice(0, 100)}` : '';
+    const prof = ['follow', 'req', 'acc'].includes(n.k);
+    return send(env, b.to, 'Kare', `${h} ${NOTIF[n.k]}${x}`, { p: n.p, u: prof ? uid : null }, n.p ? `#p-${n.p}` : prof && f?.h ? `#u-${f.h}` : '');
+  }
+  if (b.t === 'msg') {
+    if (!okId(b.c) || !okId(b.m) || !once('m/' + b.c + '/' + b.m)) return 0;
+    const [m, c] = await Promise.all([getDoc(env, `chats/${b.c}/msgs/${b.m}`), getDoc(env, `chats/${b.c}`)]);
+    if (!m || !c || m.from !== uid || !arr(c, 'm').includes(uid) || !fresh(m.t)) return 0;
+    const f = await user(env, uid);
+    const h = f?.h ? '@' + f.h : 'Biri';
+    const members = arr(c, 'm');
+    const group = members.length > 2;
+    const secret = m.vo || m.vm; // tek seferlik / kaybolan mesaj içeriği gösterilmez
+    const body = secret ? 'Yeni mesaj' : !m.k || m.k === 't' ? String(m.x || '').slice(0, 150) || 'Yeni mesaj' : MSG[m.k] || 'Yeni mesaj';
+    let n = 0;
+    for (const to of members.filter((u) => u !== uid).slice(0, 32)) {
+      if (c.mu?.[to]) continue; // sohbeti sessize almış
+      if (!(await allowed(env, to, uid))) continue;
+      const req = !group && c.acc && c.acc[to] !== true;
+      const title = req ? 'Mesaj isteği' : group ? c.gn || 'Grup' : h;
+      n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '');
+    }
+    return n;
+  }
+  if (b.t === 'call') {
+    if (!okId(b.id) || !once('c/' + b.id)) return 0;
+    const k = await getDoc(env, `calls/${b.id}`);
+    if (!k || k.from !== uid || k.st !== 'ring' || !okId(k.to) || k.auto || !fresh(k.t)) return 0;
+    if (!(await allowed(env, k.to, uid))) return 0;
+    const f = await user(env, uid);
+    return send(env, k.to, f?.h ? '@' + f.h : 'Kare', k.type === 'video' ? '📹 Görüntülü arıyor…' : '📞 Sesli arıyor…', { u: uid }, '');
+  }
+  return 0;
+}
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('origin') || '';
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, ad: 'Kare bildirim sunucusu' }, 200, origin);
+    if (req.method !== 'POST' || url.pathname !== '/n') return json({ hata: 'yok' }, 404, origin);
+    let uid;
+    try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
+    let b;
+    try { b = await req.json(); } catch (e) { return json({ hata: 'istek' }, 400, origin); }
+    try { return json({ ok: true, gonderilen: await handle(env, uid, b) }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
+  },
+};

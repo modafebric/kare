@@ -3,7 +3,7 @@
    (startup used to do ~25 full feed renders as each listener delivered its first snapshot) */
 let SNAP=0,drawQ=0;
 function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
-function snapBatch(api){if(typeof filterApi==='function')filterApi(api);for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+function snapBatch(api){if(typeof filterApi==='function')filterApi(api);if(typeof pushApi==='function')pushApi(api);for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
 /* 5000+ kullanıcı: akış ve reels canlı dinlenmez (her beğeni/gönderi herkese okuma demekti).
    Açılışta bir kez yüklenir; dakikada bir yalnızca yeni gönderiler sorulur; 5 dk'da bir ya da öne gelince tam yenilenir.
    Beğeni/yorum/düzenlemeden sonra yalnızca o gönderi yeniden okunur (POLLS.patch). */
@@ -86,6 +86,9 @@ async function firebaseApi(slot=0){
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
   dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
+  idToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(null),
+  /* web anlık bildirim (Ana Ekran'a eklenmiş Kare / tarayıcı): Firebase Cloud Messaging belirteci */
+  webPushToken:async reg=>{const M=await import(B+'firebase-messaging.js');if(!(await M.isSupported()))return null;return M.getToken(M.getMessaging(app),{serviceWorkerRegistration:reg})},
   getBan:async id=>{const s=await getDoc(doc(db,'bans',id));return s.exists()?s.data():null},
   ban:(id,why)=>setDoc(doc(db,'bans',id),{t:Date.now(),by:uid(),why:String(why||'').slice(0,200)}),
   unban:id=>deleteDoc(doc(db,'bans',id)),
@@ -112,7 +115,7 @@ async function firebaseApi(slot=0){
   /* chats */
   watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
   watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  sendMsg:async(cid,m,msg,extra={},mid)=>{if(extra.by){try{const ex=await getDoc(doc(db,'chats',cid));if(ex.exists()){const{by,...rest}=extra;extra=rest}}catch(e){}}await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */mid?await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()}):await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  sendMsg:async(cid,m,msg,extra={},mid)=>{if(extra.by){try{const ex=await getDoc(doc(db,'chats',cid));if(ex.exists()){const{by,...rest}=extra;extra=rest}}catch(e){}}await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */if(mid){await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()});return mid}return (await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})).id},
   newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
   setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
   renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),

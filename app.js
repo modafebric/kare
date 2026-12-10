@@ -233,7 +233,7 @@ function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor
    (startup used to do ~25 full feed renders as each listener delivered its first snapshot) */
 let SNAP=0,drawQ=0;
 function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
-function snapBatch(api){if(typeof filterApi==='function')filterApi(api);for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+function snapBatch(api){if(typeof filterApi==='function')filterApi(api);if(typeof pushApi==='function')pushApi(api);for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
 /* 5000+ kullanıcı: akış ve reels canlı dinlenmez (her beğeni/gönderi herkese okuma demekti).
    Açılışta bir kez yüklenir; dakikada bir yalnızca yeni gönderiler sorulur; 5 dk'da bir ya da öne gelince tam yenilenir.
    Beğeni/yorum/düzenlemeden sonra yalnızca o gönderi yeniden okunur (POLLS.patch). */
@@ -316,6 +316,9 @@ async function firebaseApi(slot=0){
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
   dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
+  idToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(null),
+  /* web anlık bildirim (Ana Ekran'a eklenmiş Kare / tarayıcı): Firebase Cloud Messaging belirteci */
+  webPushToken:async reg=>{const M=await import(B+'firebase-messaging.js');if(!(await M.isSupported()))return null;return M.getToken(M.getMessaging(app),{serviceWorkerRegistration:reg})},
   getBan:async id=>{const s=await getDoc(doc(db,'bans',id));return s.exists()?s.data():null},
   ban:(id,why)=>setDoc(doc(db,'bans',id),{t:Date.now(),by:uid(),why:String(why||'').slice(0,200)}),
   unban:id=>deleteDoc(doc(db,'bans',id)),
@@ -342,7 +345,7 @@ async function firebaseApi(slot=0){
   /* chats */
   watchChats:(cb,er)=>on(q(col(db,'chats'),w('m','array-contains',uid())),s=>cb(list(s)),er||(e=>console.warn(e))),
   watchMsgs:(cid,cb,er)=>on(q(col(db,'chats',cid,'msgs'),ob('t','asc'),limL(500)),s=>cb(list(s)),er),
-  sendMsg:async(cid,m,msg,extra={},mid)=>{if(extra.by){try{const ex=await getDoc(doc(db,'chats',cid));if(ex.exists()){const{by,...rest}=extra;extra=rest}}catch(e){}}await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */mid?await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()}):await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})},
+  sendMsg:async(cid,m,msg,extra={},mid)=>{if(extra.by){try{const ex=await getDoc(doc(db,'chats',cid));if(ex.exists()){const{by,...rest}=extra;extra=rest}}catch(e){}}await setDoc(doc(db,'chats',cid),{m,...extra,t:msg.t,last:{x:msg.x||'',k:msg.k,from:uid(),t:msg.t},seen:{[uid()]:msg.t},acc:{[uid()]:true}},{merge:true});/* sabit kimlik: onay kaybolup tekrar denenirse aynı belge yeniden yazılır, kopya oluşmaz */if(mid){await setDoc(doc(db,'chats',cid,'msgs',mid),{...msg,from:uid()});return mid}return (await addDoc(col(db,'chats',cid,'msgs'),{...msg,from:uid()})).id},
   newGroup:async(m,name)=>{const r=doc(col(db,'chats')),t=Date.now();await setDoc(r,{m,g:true,adm:uid(),by:uid(),name,t,last:{x:'Grup oluşturuldu',k:'sys',from:uid(),t},seen:{[uid()]:t},acc:{[uid()]:true}});return r.id},
   setMembers:(cid,m)=>updateDoc(doc(db,'chats',cid),{m}),
   renameGroup:(cid,name)=>updateDoc(doc(db,'chats',cid),{name}),
@@ -622,7 +625,7 @@ function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME
  <div class="sgroup"><p class="sgt">Kare'yi nasıl kullanıyorsun</p>${srow(I.save,'Kaydedilenler','data-act="gosaved"')}${srow(I.arch,'Arşiv','data-go="archive" data-a="posts"')}${srow(I.heart,'Beğendiklerin','data-go="liked"')}${srow(I.clock,'Zaman yönetimi','data-act="timemgmt"',`<span class="sval">${fmtMin(usage()[todayKey()]||0)}</span>`)}</div>
  <div class="sgroup"><p class="sgt">İçeriğini kimler görebilir</p>${srow(I.lock,'Hesap gizliliği','data-go="privacy"',`<span class="sval">${S.me?.priv?'Gizli':'Herkese açık'}</span>`)}${srow(I.star,'Yakın Arkadaşlar','data-go="cf"',`<span class="sval">${S.cf.length}</span>`)}${srow(I.reply,'Hızlı yanıtlar','data-act="qrset"',`<span class="sval">${qrList().length}</span>`)}${srow(I.ban,'Engellenenler','data-go="blocked"',`<span class="sval">${arr(S.me,'blk').length}</span>`)}</div>
  <div class="sgroup"><p class="sgt">Başkaları seninle nasıl etkileşim kurabilir</p>${srow(I.bellOff,'Sessize alınan hesaplar','data-go="mutedv"',`<span class="sval">${arr(S.me,'mut').length}</span>`)}${srow(I.eyeoff,'Gizli kelimeler','data-go="hw"',`<span class="sval">${arr(S.me,'hw').length}</span>`)}<div class="srow"><span class="sic">${I.clock}</span><span class="st1">Etkinlik durumu<small>Kapalıysa ne zaman aktif olduğunu kimse görmez, sen de başkalarınınkini göremezsin.</small></span>${tgl(S.me?.as!==false,'data-act="tgas"')}</div></div>
- <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${isAdminMe()?srow(I.lock||I.info,'Moderasyon paneli','data-go="admin"',`<span class="sval">${ADM.open||''}</span>`):''}${srow(I.info,'Hakkında','data-go="about"')}${srow(I.doc||I.info,'Kullanım Koşulları','data-ext="https://modafebric.github.io/kare/kosullar.html"')}${srow(I.lock||I.info,'Gizlilik Politikası','data-ext="https://modafebric.github.io/kare/gizlilik.html"')}</div>
+ <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${pushRow()}${isAdminMe()?srow(I.lock||I.info,'Moderasyon paneli','data-go="admin"',`<span class="sval">${ADM.open||''}</span>`):''}${srow(I.info,'Hakkında','data-go="about"')}${srow(I.doc||I.info,'Kullanım Koşulları','data-ext="https://modafebric.github.io/kare/kosullar.html"')}${srow(I.lock||I.info,'Gizlilik Politikası','data-ext="https://modafebric.github.io/kare/gizlilik.html"')}</div>
  <div class="sgroup"><button class="srow red" data-act="logout"><span class="sic">${I.out}</span><span class="st1">Çıkış yap</span></button><button class="srow red" data-act="delacct"><span class="sic">${I.trash}</span><span class="st1">Hesabı sil</span></button></div>`}
 function vPrivacy(){return `<div class="sgroup"><div class="srow"><span class="sic">${I.lock}</span><span class="st1">Gizli hesap<small>Hesabın gizliyken sadece onayladığın kişiler fotoğraf ve videolarını görebilir. Profil fotoğrafın, adın ve biyografin herkese açık kalır.</small></span>${tgl(S.me?.priv,'data-act="tgpriv"')}</div></div>${S.me?.priv&&requests().length?srow(I.users,'Takip istekleri','data-go="reqs"',`<span class="sval">${requests().length}</span>`):''}`}
 function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=[...new Set([...S.cf,...following(ME()),...followers(ME()),...(q?userSearch(q):[])])].filter(u=>u!==ME()&&!hidden(u)&&S.users[u]).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
@@ -635,7 +638,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2624,6 +2627,41 @@ async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)ret
   /* bildirime dokununca ilgili ekranı aç */
   FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')});
   const{token}=await FM.getToken();save(token)}catch(e){console.warn('KARE push setup:',e);pushInit=false}}
+
+/* ---------- ücretsiz bildirim sunucusu (Cloudflare Worker, push/) ----------
+   Bildirim, mesaj ya da arama belgesi yazılınca sunucuya kısa bir haber gönderilir; sunucu belgeyi
+   kendisi doğrulayıp alıcının telefonlarına gönderir. Sunucu adresi push.json'dan okunur. */
+let PUSH_URL=null,PUSH_URL_P=null;
+const pushUrl=()=>PUSH_URL_P||(PUSH_URL_P=fetch((NATIVE?'https://modafebric.github.io/kare/':'')+'push.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>PUSH_URL=/^https:\/\/[a-z0-9.-]+\/?$/.test(j?.url||'')?j.url.replace(/\/$/,''):null).catch(()=>null));
+async function pushPing(body){try{const u=await pushUrl();if(!u||!S.api.idToken)return;const t=await S.api.idToken();if(!t)return;
+ fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true}).catch(()=>{})}catch(e){}}
+function pushApi(api){if(!api.idToken)return api;
+ const wrap=(k,after)=>{const f=api[k];if(typeof f!=='function')return;api[k]=(...a)=>{const p=f(...a);Promise.resolve(p).then(r=>{try{const b=after(r,...a);if(b)pushPing(b)}catch(e){}},()=>{});return p}};
+ wrap('notify',(ref,to)=>ref?.id&&to?{t:'notif',to,id:ref.id}:null);
+ wrap('sendMsg',(mid,cid)=>typeof mid==='string'&&cid?{t:'msg',c:cid,m:mid}:null);
+ wrap('callCreate',id=>typeof id==='string'?{t:'call',id}:null);
+ return api}
+
+/* ---------- web anlık bildirimleri (iPhone'da Ana Ekran'a eklenmiş Kare, Android/masaüstü tarayıcı) ---------- */
+const webPushOk=()=>!NATIVE&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&location.protocol==='https:';
+const wpKey=()=>'kare-wp-'+ME();
+const webPushState=()=>!webPushOk()?'yok':Notification.permission==='granted'&&localStorage.getItem(wpKey())?'acik':Notification.permission==='denied'?'engelli':'kapali';
+async function webPushEnable(silent){if(!webPushOk()||!ME())return;
+ if(/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
+ try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
+  const reg=await navigator.serviceWorker.ready,tok=await S.api.webPushToken?.(reg);if(!tok){if(!silent)toast('Bu tarayıcı bildirimleri desteklemiyor');return}
+  await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
+ catch(e){console.warn('KARE web push:',e);if(!silent)toast('Bildirimler açılamadı')}}
+async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
+/* izin daha önce verildiyse belirteci sessizce tazele (belirteçler zamanla değişebilir) */
+setTimeout(()=>{try{if(ME()&&webPushState()==='acik')webPushEnable(true)}catch(e){}},6000);
+function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
+ return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wpon"],[data-act="wpoff"]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.act==='wpon'?webPushEnable():confirmSheet('Bildirimler kapatılsın mı?','Bu cihaza artık bildirim gelmez.','Kapat',webPushDisable)},true);
+/* bildirime dokununca: açık uygulamaya servis çalışanından gelen haber ya da #c- bağlantısı */
+const pushOpen=d=>{if(!d)return;if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
+try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
+(()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

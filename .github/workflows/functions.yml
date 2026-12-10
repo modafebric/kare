@@ -1,11 +1,9 @@
 name: Anlık bildirim sunucusunu yükle
 # functions/ klasöründeki bildirim göndericiyi Firebase Cloud Functions'a yükler.
 # Firebase projesinin Blaze (kullandıkça öde) planında olması gerekir.
+# Not: Ücretsiz yol olarak push/ (Cloudflare) kullanılıyor; bu yalnızca elle çalıştırılır.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['functions/**', 'firebase.json', '.github/workflows/functions.yml']
 jobs:
   deploy:
     runs-on: ubuntu-latest

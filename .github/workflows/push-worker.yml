@@ -1,0 +1,42 @@
+name: Bildirim sunucusu (Cloudflare, ücretsiz)
+# push/worker.js'i Cloudflare Workers'a yükler ve adresini push.json'a yazar.
+# Gerekli gizli değerler: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (ve zaten var olan FIREBASE_SA).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['push/**', '.github/workflows/push-worker.yml']
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cloudflare anahtarları var mı?
+        if: env.HAS_CF != 'true'
+        run: echo "::warning::CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID gizli değerleri eklenince bildirim sunucusu yüklenecek."
+      - id: cf
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: push
+          secrets: |
+            FIREBASE_SA
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      - name: Adresi uygulamaya yaz (push.json)
+        if: env.HAS_CF == 'true'
+        env:
+          URL: ${{ steps.cf.outputs.deployment-url }}
+        run: |
+          U=$(echo "$URL" | grep -o 'https://[a-z0-9.-]*workers\.dev' | head -1)
+          [ -n "$U" ] || { echo "::error::Sunucu adresi bulunamadı ($URL). Cloudflare'de Workers & Pages sayfasını bir kez açıp workers.dev alt alan adını seçtin mi?"; exit 1; }
+          curl -fsS "$U/" && echo
+          printf '{"url":"%s"}\n' "$U" > push.json
+          git config user.name "$GITHUB_ACTOR"; git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          git add push.json && (git commit -m "Bildirim sunucusu adresi" && git pull --rebase && git push || echo "değişiklik yok")
