@@ -1,7 +1,7 @@
 /* ===================== Yönlendirme ve ekranlar ===================== */
 function go(v,a){stack.push({...cur,y:scrollY,pt:ptab,ry:$('#reels')?.scrollTop||0});if(v==='user')ptab='grid';nav(()=>{cur={v,a}},'fwd',0)}
 function back(){const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;nav(()=>{cur=p},'back',p.y||0);if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry}
-function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}haptic();nav(()=>{cur={v:t}},'',0)}
+function tab(t){if(cur.v===t&&!stack.length){if(t==='explore'&&(cur.q||cur.focus)){cur.q='';cur.focus=false;document.activeElement?.blur?.();return draw()}scrollTo({top:0,behavior:'smooth'});return}stack=[];if(t==='notif'){S.nprev=+ls.get('kare-nseen')||0;ls.set('kare-nseen',Date.now())}if(t==='explore')S.exVisit=(S.exVisit||0)+1;haptic();nav(()=>{cur={v:t}},'',0)}
 const chatReq=c=>!c.g&&c.by&&c.by!==ME()&&!(c.acc&&c.acc[ME()])&&(!isFol(arr(c,'m').find(x=>x!==ME()))||arr(S.me,'rst').includes(arr(c,'m').find(x=>x!==ME())));
 const unreadChats=()=>S.chats.filter(c=>c.last&&c.last.from!==ME()&&(c.seen?.[ME()]||0)<c.last.t&&!c.mu?.[ME()]&&!chatReq(c)&&!((c.hid?.[ME()]||0)>=c.last.t)).length;
 const AUTHV=['load','setup','welcome','signup','verify','reset','profile'];
@@ -33,7 +33,7 @@ function draw(soft,force){
   dms:vDms,chat:vChat,settings:vSettings,privacy:vPrivacy,cf:vCF,blocked:vBlocked,mutedv:vMuted,hw:vHW,archive:vArchive,liked:vLiked,about:vAbout,admin:vAdmin,banned:vBanned};
  const m=$('#main'),sameV=soft&&S.lastV===v+'|'+JSON.stringify(cur.a??'');S.lastV=v+'|'+JSON.stringify(cur.a??'');if(sameV)morph(m,(V[v]||vHome)());else m.innerHTML=(V[v]||vHome)();
  if(!soft&&S.dir&&S.vt)S.dir='';if(!soft&&S.dir){m.classList.remove('slide-fwd','slide-back');void m.offsetWidth;m.classList.add(S.dir==='back'?'slide-back':'slide-fwd');S.dir=''}
- bindCar();observeMedia();if(v==='reels')bindReels();if(v==='home')bindMore();
+ bindCar();observeMedia();if(v==='reels')bindReels();if(v==='home')bindMore();if(v==='explore')bindExploreMore();
  if(v==='chat'){S.chatSig=chatSig(ci);if(!sameV){scrollTo(0,document.body.scrollHeight);S.chatStick=Date.now()+4000}}else if(soft&&!sameV)scrollTo(0,y);
  if(S.openC)renderComments();
 }
@@ -154,8 +154,8 @@ function vExplore(){
    body=r.length?`<div class="ul">${r.map(l=>`<button data-place="${esc(l)}" data-recent="l:${esc(l)}"><span class="hic">${I.place}</span><div class="tx"><b>${esc(l)}</b><small>${counts[l]} gönderi</small></div></button>`).join('')}</div>`:`<div class="empty">“${esc(q)}” için yer bulunamadı.</div>`}
   return searchBar+tabs+body}
  if(cur.focus){const rec=ls.json(accountSettingKey('kare-recent'),[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
- const ps=allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)&&p.u!==ME()&&exploreFilter(p)).sort((a,b)=>engagement(b)-engagement(a));
- body=exploreChips()+(ps.length?gridHTML(ps,true):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b></div>`);
+ const ps=exploreRanked(allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)&&p.u!==ME()&&exploreFilter(p)&&!(S.hide&&S.hide.has(p.id))));
+ body=exploreChips()+(ps.length?gridHTML(ps,true)+(S.olderDone?'':`<div id="exmore" class="exmore"><i></i></div>`):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b></div>`);
  return searchBar+body}
 function gridHTML(ps,explore,ar='1:1',pins){return `<div class="grid${explore?' ex':''}${ar==='9:16'?' rl':ar==='3:4'?' tall':''}">${ps.map((p,i)=>{const big=explore&&(i%10===2||i%10===5);return `<button class="${big?'big':''}" data-go="post" data-a="${esc(p.id)}" aria-label="Gönderi">${thumb(p.media?.[0],big?800:420,big?'1:2':ar)}${pins&&p.top?`<span class="gpin">${I.pin}</span>`:''}${p.kind==='reel'&&ar!=='9:16'?I.playS:p.media?.length>1?I.multi:''}${ar==='9:16'?`<span class="vc">${I.play.replace('class="i"','class="i" style="width:14px;height:14px"')} ${arr(p,'likes').length}</span>`:''}</button>`}).join('')}</div>`}
 function tagHeader(title,sub,ic,list){return `<div class="taghd"><div class="tagbig">${list[0]?thumb(list[0].media?.[0],300):`<span>${ic}</span>`}</div><div><b>${title}</b><small>${sub}</small></div></div>`}
@@ -248,7 +248,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');

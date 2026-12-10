@@ -31,3 +31,28 @@ function vanishHide(m,c){if(!m.vm)return false;const others=arr(c,'m').filter(x=
 async function vanishSweep(cid){const c=S.chats.find(x=>x.id===cid);if(!c)return;ls.set('kare-left-'+cid,Date.now());const others=arr(c,'m').filter(x=>x!==ME());for(const m of chatMsgs.filter(m=>m.vm&&m.from===ME()&&others.every(o=>(c.seen?.[o]||0)>=m.t)))S.api.unsend(cid,m.id).catch(()=>{})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="vanoff"]')){e.stopPropagation();toggleVanish(cur.a)}},true);
 {let lastV='';setInterval(()=>{const v=cur.v==='chat'?cur.a:'';if(lastV&&v!==lastV)vanishSweep(lastV);lastV=v},1000)}
+/* ---------- Keşfet: sana göre sıralama (Instagram gibi) ----------
+   Puan = etkileşim (beğeni+yorum, zamanla azalır) × ilgi (beğendiğin/kaydettiğin gönderilerin etiketleri ve hesapları)
+   × sosyal kanıt (takip ettiklerinin beğenmesi) × yenilik (açtığın gönderiler aşağı iner) × takip etmediğin hesaplara öncelik.
+   Sıra keşfete her girişte bir kez hesaplanır; sen bakarken kutular yer değiştirmez, yeni gelenler sona eklenir. */
+const EXS_KEY=()=>'kare-exseen-'+ME();
+function exSeen(){try{return new Set(JSON.parse(localStorage.getItem(EXS_KEY())||'[]'))}catch(e){return new Set()}}
+function exMarkSeen(id){try{const a=[...exSeen()].filter(x=>x!==id);a.push(id);localStorage.setItem(EXS_KEY(),JSON.stringify(a.slice(-600)))}catch(e){}}
+function exProfile(){const me=ME(),tags={},authors={},all=allKnownPosts();let n=0;
+ for(const p of all){const liked=arr(p,'likes').includes(me),saved=!!S.saved?.[p.id];if(!liked&&!saved)continue;n++;const wt=saved?2:1;arr(p,'tags').forEach(t=>tags[t]=(tags[t]||0)+wt);if(p.u!==me)authors[p.u]=(authors[p.u]||0)+wt}
+ const fol=new Set(arr(S.me,'fol'));return{tags,authors,fol,n,seen:exSeen()}}
+function exScore(p,P){let s=engagement(p);
+ const tg=arr(p,'tags');if(tg.length&&P.n){let a=0;tg.forEach(t=>a+=P.tags[t]||0);s*=1+Math.min(3,a/Math.max(2,P.n)*4)}
+ if(P.authors[p.u])s*=1+Math.min(2,P.authors[p.u]*.5);
+ const soc=arr(p,'likes').filter(u=>P.fol.has(u)).length;if(soc)s*=1+Math.min(2,soc*.6);
+ s*=P.fol.has(p.u)?.55:1.25;if(P.seen.has(p.id))s*=.3;if(p.kind==='reel')s*=1.15;
+ return s*(.85+((p.id.charCodeAt(0)*31+p.id.charCodeAt(p.id.length-1))%30)/100)}
+let EXO={k:null,ids:[]};
+function exploreRanked(ps){const k=(cur.cat||'')+'|'+(S.exVisit||0);if(EXO.k!==k){const P=exProfile();EXO={k,ids:ps.map(p=>[p.id,exScore(p,P)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}}
+ const by=new Map(ps.map(p=>[p.id,p])),out=EXO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(EXO.ids);
+ const extra=ps.filter(p=>!known.has(p.id));if(extra.length){const P=exProfile();extra.sort((a,b)=>exScore(b,P)-exScore(a,P));EXO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
+/* aşağı indikçe daha eski herkese açık gönderileri getir (keşfet hiç bitmesin) */
+async function exploreMore(){if(S.loadingMore||S.olderDone||!S.postsReady)return;const all=[...S.posts,...S.older];if(!all.length)return;S.loadingMore=true;const last=Math.min(...all.map(p=>p.pt||Infinity));
+ try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)&&!S.older.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;if(cur.v==='explore')draw(true)}
+let exIO=null;function bindExploreMore(){const el=$('#exmore');exIO&&exIO.disconnect();if(!el)return;exIO=new IntersectionObserver(es=>{if(es[0].isIntersecting)exploreMore()},{rootMargin:'900px'});exIO.observe(el)}
+document.addEventListener('click',e=>{const b=e.target.closest('.grid.ex [data-go="post"]');if(b&&ME())exMarkSeen(b.dataset.a)},true);
