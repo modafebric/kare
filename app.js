@@ -337,6 +337,7 @@ async function firebaseApi(slot=0){
  liveWatch:(id,cb)=>on(doc(db,'liveRooms',id),s=>cb(s.exists()?{id:s.id,...s.data()}:null),()=>cb(null)),
  liveList:cb=>on(q(col(db,'liveRooms'),w('state','==','live'),w('visibility','==','public'),lim(50)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveJoin:id=>setDoc(doc(db,'liveRooms',id,'viewers',uid()),{uid:uid(),state:'joined',joinedAt:Date.now(),lastSeen:Date.now()}),
+ liveSeen:id=>setDoc(doc(db,'liveRooms',id,'viewers',uid()),{lastSeen:Date.now()},{merge:true}),
  liveLeave:(id,u)=>setDoc(doc(db,'liveRooms',id,'viewers',u),{uid:u,state:'left',lastSeen:Date.now()},{merge:true}),
  liveWatchViewers:(id,cb)=>on(col(db,'liveRooms',id,'viewers'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveSignal:(id,u,d,replace)=>replace?setDoc(doc(db,'liveRooms',id,'signals',u),d):setDoc(doc(db,'liveRooms',id,'signals',u),d,{merge:true}),
@@ -610,7 +611,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 9.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1892,12 +1893,12 @@ async function connectPeer(u,id,role,offer){const c=CALL;if(!c||c.peers.has(u))r
  const iceQ=[];let rdOk=false;const setRemote=async d=>{await pc.setRemoteDescription(d);rdOk=true;iceQ.splice(0).forEach(x=>pc.addIceCandidate(x).catch(()=>{}))};
  p.unsubs.push(S.api.callCands(id,them,x=>rdOk?pc.addIceCandidate(x).catch(()=>{}):iceQ.push(x)));
  c.local?.getTracks().forEach(t=>pc.addTrack(t,c.local));
- p.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.peers.get(u)!==p||!d)return;if(role==='caller'&&d.answer&&!p.ans){p.ans=1;p.state='conn';callUI();setRemote(d.answer).catch(()=>{})}
+ p.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.peers.get(u)!==p||!d)return;if(role==='caller'&&d.answer&&!p.ans){p.ans=1;p.state='conn';callUI();setRemote(d.answer).catch(()=>{});clearTimeout(p.to);p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state!=='live'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}},35000)}
   if(['end','rej','miss'].includes(d.st)){if(d.st==='rej'&&p.state==='ring')toast(`${handle(u)} aramayı reddetti`);dropPeer(u,false)}}));
  const gone=()=>CALL?.peers.get(u)!==p;
  try{
  if(role==='caller'){const off=await pc.createOffer();await pc.setLocalDescription(off);if(gone())return;await S.api.callUpdate(id,{offer:{type:off.type,sdp:off.sdp}});p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state==='ring'){S.api.callUpdate(id,{st:'miss'}).catch(()=>{});toast(`${handle(u)} cevap vermedi`);dropPeer(u,false)}},40000)}
- else{await setRemote(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);if(gone())return;await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'})}
+ else{await setRemote(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);if(gone())return;await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'});p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state!=='live'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}},35000)}
  }catch(e){console.warn(e);if(!gone()){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}return}
  callUI()}
 function dropPeer(u,notify){const c=CALL;const p=c?.peers.get(u);if(!p)return;if(notify)S.api.callUpdate(p.id,{st:'end'}).catch(()=>{});clearTimeout(p.to);clearTimeout(p.dc);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}c.peers.delete(u);
@@ -1911,6 +1912,7 @@ async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)r
  const id=await S.api.callCreate({to:other,type,st:'ring',cid:c.cid}).catch(err);if(id&&CALL!==c)S.api.callUpdate(id,{st:'end'}).catch(()=>{});if(!id||CALL!==c)return CALL===c?endCall(false):c.local.getTracks().forEach(t=>t.stop());CALL.room=id;
  await connectPeer(other,id,'caller');callUI()}
 async function invitePeer(u){const c=CALL;if(!c||c.peers.has(u)||u===ME())return;if(c.peers.size>=MAXP-1)return toast(`Bir aramada en fazla ${MAXP} kişi olabilir`);if(blocked(u)||blockedMe(u))return toast('Bu kişiyi arayamazsın');
+ if(peersArr().some(p=>p.state==='ring'))return toast('Önce çalan kişinin açmasını bekle');
  const pp=[ME(),...[...c.peers.values()].filter(p=>p.state!=='ring').map(p=>p.u)];/* henüz açmamış (hâlâ çalan) kişiler yeni katılana gönderilmez */const id=await S.api.callCreate({to:u,type:c.type,st:'ring',cid:cidOf(u),room:c.room,pp}).catch(err);if(id&&CALL!==c)S.api.callUpdate(id,{st:'end'}).catch(()=>{});if(!id||CALL!==c)return;await connectPeer(u,id,'caller');toast(`${handle(u)} aranıyor…`)}
 function addSheet(){const c=CALL;if(!c)return;const inCall=new Set([ME(),...c.peers.keys()]);const cand=[...new Set([...following(ME()),...followers(ME()),...S.chats.filter(x=>!x.g).map(x=>arr(x,'m').find(y=>y!==ME()))])].filter(u=>u&&S.users[u]&&!inCall.has(u)&&!hidden(u)&&!blocked(u));
  const s=sheet('Aramaya ekle',cand.length?`<div class="ul" style="margin:0 -16px">${cand.map(u=>`<div><span>${avOn(u,44)}</span><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}${online(u)?' · Şu an aktif':''}</small></div><button class="btn sm pri" data-inv="${esc(u)}">Ekle</button></div>`).join('')}</div>`:'<div class="empty">Eklenebilecek kimse yok</div>');s.style.zIndex=110;
@@ -1938,6 +1940,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-call
  callUI()},true);
 /* ---------- incoming ---------- */
 function watchCalls(){if(!S.api.watchIncoming)return;unsub.push(S.api.watchIncoming(l=>{l.filter(x=>Date.now()-(x.t||0)<45000&&x.offer&&!hidden(x.from)&&!blocked(x.from)).sort((a,b)=>a.t-b.t).forEach(d=>{
+  /* canlı yayındayken arama ekranı yayının altında kalır (z-index 100 < 1500) ve kamera çakışır: meşgul say */
+  if(!CALL&&LIVE.room){S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
   if(CALL){if(CALL.peers.has(d.from)||d.id===CALL.inv?.id)return;if(d.room&&d.room===CALL.room&&d.auto&&CALL.state!=='in'){connectPeer(d.from,d.id,'callee',d.offer);return}S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
   CALL={type:d.type,state:'in',from:d.from,inv:d,ppN:arr(d,'pp').length,peers:new Map(),cid:d.cid,face:'user',unsubs:[]};callUI();CALL.ring=ringTone(true);
   CALL.unsubs.push(S.api.callWatch(d.id,x=>{if(!CALL||CALL.inv?.id!==d.id||!x)return;if(['end','miss','rej'].includes(x.st)&&CALL.state==='in'){toast('Cevapsız arama');endCall(false)}}));
@@ -2192,9 +2196,9 @@ function liveComments(id){
 
 /* ---------- bağlantı yardımcıları ---------- */
 /* ICE adaylarını oturuma göre süz, uzak tanım gelene kadar kuyrukta tut */
-function liveIceSink(p){p.iceQ=[];p.iceN=0;p.rd=false;
+function liveIceSink(p){p.iceQ=[];p.iceSeen=new Set();p.rd=false;
  p.flush=()=>{p.rd=true;p.iceQ.splice(0).forEach(c=>p.pc.addIceCandidate(c).catch(()=>{}))};
- return l=>{const mine=(l||[]).filter(c=>c.s===p.s);for(const c of mine.slice(p.iceN)){p.iceN++;const {s,...ci}=c;if(p.rd)p.pc.addIceCandidate(ci).catch(()=>{});else p.iceQ.push(ci)}}}
+ return l=>{const mine=(l||[]).filter(c=>c.s===p.s);for(const c of mine){const k=c.candidate+'|'+c.sdpMid+'|'+c.sdpMLineIndex;if(p.iceSeen.has(k))continue;p.iceSeen.add(k);const {s,...ci}=c;if(p.rd)p.pc.addIceCandidate(ci).catch(()=>{});else p.iceQ.push(ci)}}}
 function liveDrop(uid){const p=LIVE.pcs.get(uid);if(!p)return;clearTimeout(p.retry);p.unsubs.forEach(f=>{try{f?.()}catch(_){}});try{p.pc.close()}catch(_){}LIVE.pcs.delete(uid)}
 function liveCleanup(){
  clearInterval(LIVE.hbT);LIVE.hbT=0;
@@ -2206,9 +2210,10 @@ function liveCleanup(){
  LIVE.room=null;LIVE.mode=null;LIVE.comments=[];LIVE.viewers=[];
 }
 async function liveEnd(){
- const r=LIVE.room,host=LIVE.mode==='host';if(!r)return;
- if(host)await S.api.liveUpdate(r.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});
- else await S.api.liveLeave(r.id,ME()).catch(()=>{});
+ const r=LIVE.room,host=LIVE.mode==='host';if(!r)return liveCleanup();
+ /* yazmayı bekleme: çevrimdışıyken Firestore sözü hiç çözülmez, pencere kapanmaz */
+ if(host)S.api.liveUpdate(r.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});
+ else S.api.liveLeave(r.id,ME()).catch(()=>{});
  liveCleanup();if(host)toast('Canlı yayın bitti')}
 function liveClosePrompt(){if(LIVE.mode==='host')return confirmSheet('Canlı yayın bitirilsin mi?','Yayını izleyen herkesin bağlantısı kesilecek.','Yayını bitir',liveEnd);liveEnd()}
 
@@ -2234,13 +2239,13 @@ async function liveBegin(title){
   LIVE.hbT=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveUpdate(id,{hb:Date.now()}).catch(()=>{})},LIVE_CFG.hb);
   LIVE.unsubs.push(S.api.liveWatchViewers(id,list=>{
    if(LIVE.room?.id!==id||LIVE.mode!=='host')return;
-   const viewers=(list||[]).filter(x=>x.uid!==ME()&&x.state==='joined'&&!hidden(x.uid)).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0)).slice(0,LIVE_CFG.max);LIVE.viewers=viewers;
+   const viewers=(list||[]).filter(x=>x.uid!==ME()&&x.state==='joined'&&Date.now()-(x.lastSeen||x.joinedAt||0)<LIVE_CFG.stale&&!hidden(x.uid)).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0)).slice(0,LIVE_CFG.max);LIVE.viewers=viewers;
    const cnt=sh.querySelector('#live-count em');if(cnt)cnt.textContent=viewers.length;
    /* yeni izleyici ya da yeniden katılan izleyici (joinedAt değişti) → yeni oturum */
    viewers.forEach(v=>{const p=LIVE.pcs.get(v.uid);if(!p||p.j!==v.joinedAt){liveDrop(v.uid);liveHostConnect(v,id).catch(e=>console.warn('live peer',e))}});
    [...LIVE.pcs.keys()].filter(u=>!viewers.some(v=>v.uid===u)).forEach(liveDrop);
   }));
-  if(S.api.liveWatchHearts)LIVE.unsubs.push(S.api.liveWatchHearts(id,l=>{(l||[]).forEach(h=>{if(LIVE.heartsSeen[h.id]!==h.t){const fresh=LIVE.heartsSeen[h.id]!==undefined||Date.now()-h.t<5000;LIVE.heartsSeen[h.id]=h.t;if(fresh)liveFloatHeart()}})}));
+  if(S.api.liveWatchHearts){let first=true;LIVE.unsubs.push(S.api.liveWatchHearts(id,l=>{(l||[]).forEach(h=>{if(LIVE.heartsSeen[h.id]!==h.t){const fresh=!first;LIVE.heartsSeen[h.id]=h.t;if(fresh)liveFloatHeart()}});first=false}))}
   haptic(15);toast('Canlı yayındasın');
  }catch(e){console.warn('live start',e);if(LIVE.room)S.api.liveUpdate(LIVE.room.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});liveCleanup();toast(e?.name==='NotAllowedError'?'Kamera ve mikrofon izni vermelisin':'Canlı yayın başlatılamadı')}
 }
@@ -2267,16 +2272,19 @@ async function liveJoin(id){
  LIVE.mode='viewer';const sh=liveShell();liveStatus('Canlı yayına bağlanılıyor…');
  try{
   const room=await new Promise((resolve,reject)=>{let done=false,off=null;const fin=(f,x)=>{if(done)return;done=true;clearTimeout(timer);try{off?.()}catch(_){}f(x)};const timer=setTimeout(()=>fin(reject,new Error('Yayın bulunamadı')),8000);off=S.api.liveWatch(id,d=>{if(d)fin(resolve,d)});if(done)try{off?.()}catch(_){}});
+  if(LIVE.mode!=='viewer'||!LIVE.shell||LIVE.room)return;
   if(!liveFresh(room)||room.owner===ME()){liveCleanup();return toast('Bu canlı yayın sona erdi')}
   if(hidden(room.owner)){liveCleanup();return toast('Bu canlı yayını izleyemezsin')}
   LIVE.room={id,title:room.title||'Canlı yayın',owner:room.owner};liveHead(room.owner);liveComments(id);
   /* sunucu yayını bitirince ya da yayıncının nabzı kesilince kapan */
-  let hb=room.hb||room.createdAt||Date.now();const over=()=>{if(LIVE.room?.id!==id)return;toast('Canlı yayın sona erdi');liveEnd()};
-  LIVE.unsubs.push(S.api.liveWatch(id,d=>{if(LIVE.room?.id!==id)return;if(!d||d.state!=='live')return over();hb=d.hb||hb}));
-  const stale=setInterval(()=>{if(Date.now()-hb>LIVE_CFG.stale)over()},10000);LIVE.unsubs.push(()=>clearInterval(stale));
+  let hbV=room.hb,hbAt=Date.now();const over=()=>{if(LIVE.room?.id!==id)return;toast('Canlı yayın sona erdi');liveEnd()};
+  LIVE.unsubs.push(S.api.liveWatch(id,d=>{if(LIVE.room?.id!==id)return;if(!d||d.state!=='live')return over();if(d.hb!==hbV){hbV=d.hb;hbAt=Date.now()}}));
+  const stale=setInterval(()=>{if(Date.now()-hbAt>LIVE_CFG.stale)over()},10000);LIVE.unsubs.push(()=>clearInterval(stale));
   LIVE.unsubs.push(S.api.liveWatchSignal(id,ME(),async d=>{const o=d?.offer;if(!o||LIVE.room?.id!==id)return;const cur0=LIVE.pcs.get(room.owner);if(cur0&&cur0.s===o.s)return;liveViewerSession(id,room.owner,o)}));
   await S.api.liveJoin(id);
   LIVE.unsubs.push(()=>S.api.liveLeave(id,ME()).catch(()=>{}));
+  /* izleyici nabzı: uygulaması öldürülen izleyici 60 sn sonra yayıncının listesinden (ve 8 kişilik kotadan) düşer */
+  const vhb=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveSeen?.(id).catch(()=>{})},LIVE_CFG.hb);LIVE.unsubs.push(()=>clearInterval(vhb));
   setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… ağın farklıysa bağlantı kurulamayabilir')},20000);
  }catch(e){console.warn('live join',e);liveCleanup();toast('Canlı yayına katılınamadı')}
 }
@@ -2295,7 +2303,7 @@ async function liveViewerSession(id,owner,o){
 /* ---------- kalp, keşif ---------- */
 let liveHeartT=0;
 async function liveHeart(){if(!LIVE.room)return;liveFloatHeart();haptic();const n=Date.now();if(LIVE.mode==='host'||n-liveHeartT<900)return;liveHeartT=n;S.api.liveHeart(LIVE.room.id).catch(()=>{})}
-function liveWatchDirectory(){if(!liveApi()||LIVE.directoryUnsub||!ME())return;LIVE.directoryUnsub=S.api.liveList(list=>{const prev=LIVE.directory.map(x=>x.id).join();LIVE.directory=(list||[]).filter(x=>liveFresh(x)&&x.owner!==ME()&&!hidden(x.owner)&&canSee(x.owner));if(prev!==LIVE.directory.map(x=>x.id).join()&&['home','user'].includes(cur?.v))draw(true)})}
+function liveWatchDirectory(){if(!liveApi()||!ME()||(LIVE.directoryUnsub&&LIVE.dirAu===S.au))return;try{LIVE.directoryUnsub?.()}catch(_){}LIVE.dirAu=S.au;LIVE.directory=[];LIVE.directoryUnsub=S.api.liveList(list=>{const prev=LIVE.directory.map(x=>x.id).join();LIVE.directory=(list||[]).filter(x=>liveFresh(x)&&x.owner!==ME()&&!hidden(x.owner)&&canSee(x.owner));if(prev!==LIVE.directory.map(x=>x.id).join()&&['home','user'].includes(cur?.v))draw(true)})}
 function liveRoomFor(uid){if(!liveApi())return null;liveWatchDirectory();return LIVE.directory.find(x=>x.owner===uid&&liveFresh(x))||null}
 /* akışın en üstünde canlı yayın şeridi (takip ettiklerin önce) */
 function liveStrip(){if(!liveApi()||!ME())return'';liveWatchDirectory();const l=LIVE.directory.filter(liveFresh).sort((a,b)=>(isFol(b.owner)?1:0)-(isFol(a.owner)?1:0));if(!l.length)return'';

@@ -122,6 +122,7 @@ async function firebaseApi(slot=0){
  liveWatch:(id,cb)=>on(doc(db,'liveRooms',id),s=>cb(s.exists()?{id:s.id,...s.data()}:null),()=>cb(null)),
  liveList:cb=>on(q(col(db,'liveRooms'),w('state','==','live'),w('visibility','==','public'),lim(50)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveJoin:id=>setDoc(doc(db,'liveRooms',id,'viewers',uid()),{uid:uid(),state:'joined',joinedAt:Date.now(),lastSeen:Date.now()}),
+ liveSeen:id=>setDoc(doc(db,'liveRooms',id,'viewers',uid()),{lastSeen:Date.now()},{merge:true}),
  liveLeave:(id,u)=>setDoc(doc(db,'liveRooms',id,'viewers',u),{uid:u,state:'left',lastSeen:Date.now()},{merge:true}),
  liveWatchViewers:(id,cb)=>on(col(db,'liveRooms',id,'viewers'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveSignal:(id,u,d,replace)=>replace?setDoc(doc(db,'liveRooms',id,'signals',u),d):setDoc(doc(db,'liveRooms',id,'signals',u),d,{merge:true}),

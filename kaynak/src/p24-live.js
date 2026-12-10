@@ -38,9 +38,9 @@ function liveComments(id){
 
 /* ---------- bağlantı yardımcıları ---------- */
 /* ICE adaylarını oturuma göre süz, uzak tanım gelene kadar kuyrukta tut */
-function liveIceSink(p){p.iceQ=[];p.iceN=0;p.rd=false;
+function liveIceSink(p){p.iceQ=[];p.iceSeen=new Set();p.rd=false;
  p.flush=()=>{p.rd=true;p.iceQ.splice(0).forEach(c=>p.pc.addIceCandidate(c).catch(()=>{}))};
- return l=>{const mine=(l||[]).filter(c=>c.s===p.s);for(const c of mine.slice(p.iceN)){p.iceN++;const {s,...ci}=c;if(p.rd)p.pc.addIceCandidate(ci).catch(()=>{});else p.iceQ.push(ci)}}}
+ return l=>{const mine=(l||[]).filter(c=>c.s===p.s);for(const c of mine){const k=c.candidate+'|'+c.sdpMid+'|'+c.sdpMLineIndex;if(p.iceSeen.has(k))continue;p.iceSeen.add(k);const {s,...ci}=c;if(p.rd)p.pc.addIceCandidate(ci).catch(()=>{});else p.iceQ.push(ci)}}}
 function liveDrop(uid){const p=LIVE.pcs.get(uid);if(!p)return;clearTimeout(p.retry);p.unsubs.forEach(f=>{try{f?.()}catch(_){}});try{p.pc.close()}catch(_){}LIVE.pcs.delete(uid)}
 function liveCleanup(){
  clearInterval(LIVE.hbT);LIVE.hbT=0;
@@ -52,9 +52,10 @@ function liveCleanup(){
  LIVE.room=null;LIVE.mode=null;LIVE.comments=[];LIVE.viewers=[];
 }
 async function liveEnd(){
- const r=LIVE.room,host=LIVE.mode==='host';if(!r)return;
- if(host)await S.api.liveUpdate(r.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});
- else await S.api.liveLeave(r.id,ME()).catch(()=>{});
+ const r=LIVE.room,host=LIVE.mode==='host';if(!r)return liveCleanup();
+ /* yazmayı bekleme: çevrimdışıyken Firestore sözü hiç çözülmez, pencere kapanmaz */
+ if(host)S.api.liveUpdate(r.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});
+ else S.api.liveLeave(r.id,ME()).catch(()=>{});
  liveCleanup();if(host)toast('Canlı yayın bitti')}
 function liveClosePrompt(){if(LIVE.mode==='host')return confirmSheet('Canlı yayın bitirilsin mi?','Yayını izleyen herkesin bağlantısı kesilecek.','Yayını bitir',liveEnd);liveEnd()}
 
@@ -80,13 +81,13 @@ async function liveBegin(title){
   LIVE.hbT=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveUpdate(id,{hb:Date.now()}).catch(()=>{})},LIVE_CFG.hb);
   LIVE.unsubs.push(S.api.liveWatchViewers(id,list=>{
    if(LIVE.room?.id!==id||LIVE.mode!=='host')return;
-   const viewers=(list||[]).filter(x=>x.uid!==ME()&&x.state==='joined'&&!hidden(x.uid)).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0)).slice(0,LIVE_CFG.max);LIVE.viewers=viewers;
+   const viewers=(list||[]).filter(x=>x.uid!==ME()&&x.state==='joined'&&Date.now()-(x.lastSeen||x.joinedAt||0)<LIVE_CFG.stale&&!hidden(x.uid)).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0)).slice(0,LIVE_CFG.max);LIVE.viewers=viewers;
    const cnt=sh.querySelector('#live-count em');if(cnt)cnt.textContent=viewers.length;
    /* yeni izleyici ya da yeniden katılan izleyici (joinedAt değişti) → yeni oturum */
    viewers.forEach(v=>{const p=LIVE.pcs.get(v.uid);if(!p||p.j!==v.joinedAt){liveDrop(v.uid);liveHostConnect(v,id).catch(e=>console.warn('live peer',e))}});
    [...LIVE.pcs.keys()].filter(u=>!viewers.some(v=>v.uid===u)).forEach(liveDrop);
   }));
-  if(S.api.liveWatchHearts)LIVE.unsubs.push(S.api.liveWatchHearts(id,l=>{(l||[]).forEach(h=>{if(LIVE.heartsSeen[h.id]!==h.t){const fresh=LIVE.heartsSeen[h.id]!==undefined||Date.now()-h.t<5000;LIVE.heartsSeen[h.id]=h.t;if(fresh)liveFloatHeart()}})}));
+  if(S.api.liveWatchHearts){let first=true;LIVE.unsubs.push(S.api.liveWatchHearts(id,l=>{(l||[]).forEach(h=>{if(LIVE.heartsSeen[h.id]!==h.t){const fresh=!first;LIVE.heartsSeen[h.id]=h.t;if(fresh)liveFloatHeart()}});first=false}))}
   haptic(15);toast('Canlı yayındasın');
  }catch(e){console.warn('live start',e);if(LIVE.room)S.api.liveUpdate(LIVE.room.id,{state:'ended',endedAt:Date.now()}).catch(()=>{});liveCleanup();toast(e?.name==='NotAllowedError'?'Kamera ve mikrofon izni vermelisin':'Canlı yayın başlatılamadı')}
 }
@@ -113,16 +114,19 @@ async function liveJoin(id){
  LIVE.mode='viewer';const sh=liveShell();liveStatus('Canlı yayına bağlanılıyor…');
  try{
   const room=await new Promise((resolve,reject)=>{let done=false,off=null;const fin=(f,x)=>{if(done)return;done=true;clearTimeout(timer);try{off?.()}catch(_){}f(x)};const timer=setTimeout(()=>fin(reject,new Error('Yayın bulunamadı')),8000);off=S.api.liveWatch(id,d=>{if(d)fin(resolve,d)});if(done)try{off?.()}catch(_){}});
+  if(LIVE.mode!=='viewer'||!LIVE.shell||LIVE.room)return;
   if(!liveFresh(room)||room.owner===ME()){liveCleanup();return toast('Bu canlı yayın sona erdi')}
   if(hidden(room.owner)){liveCleanup();return toast('Bu canlı yayını izleyemezsin')}
   LIVE.room={id,title:room.title||'Canlı yayın',owner:room.owner};liveHead(room.owner);liveComments(id);
   /* sunucu yayını bitirince ya da yayıncının nabzı kesilince kapan */
-  let hb=room.hb||room.createdAt||Date.now();const over=()=>{if(LIVE.room?.id!==id)return;toast('Canlı yayın sona erdi');liveEnd()};
-  LIVE.unsubs.push(S.api.liveWatch(id,d=>{if(LIVE.room?.id!==id)return;if(!d||d.state!=='live')return over();hb=d.hb||hb}));
-  const stale=setInterval(()=>{if(Date.now()-hb>LIVE_CFG.stale)over()},10000);LIVE.unsubs.push(()=>clearInterval(stale));
+  let hbV=room.hb,hbAt=Date.now();const over=()=>{if(LIVE.room?.id!==id)return;toast('Canlı yayın sona erdi');liveEnd()};
+  LIVE.unsubs.push(S.api.liveWatch(id,d=>{if(LIVE.room?.id!==id)return;if(!d||d.state!=='live')return over();if(d.hb!==hbV){hbV=d.hb;hbAt=Date.now()}}));
+  const stale=setInterval(()=>{if(Date.now()-hbAt>LIVE_CFG.stale)over()},10000);LIVE.unsubs.push(()=>clearInterval(stale));
   LIVE.unsubs.push(S.api.liveWatchSignal(id,ME(),async d=>{const o=d?.offer;if(!o||LIVE.room?.id!==id)return;const cur0=LIVE.pcs.get(room.owner);if(cur0&&cur0.s===o.s)return;liveViewerSession(id,room.owner,o)}));
   await S.api.liveJoin(id);
   LIVE.unsubs.push(()=>S.api.liveLeave(id,ME()).catch(()=>{}));
+  /* izleyici nabzı: uygulaması öldürülen izleyici 60 sn sonra yayıncının listesinden (ve 8 kişilik kotadan) düşer */
+  const vhb=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveSeen?.(id).catch(()=>{})},LIVE_CFG.hb);LIVE.unsubs.push(()=>clearInterval(vhb));
   setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… ağın farklıysa bağlantı kurulamayabilir')},20000);
  }catch(e){console.warn('live join',e);liveCleanup();toast('Canlı yayına katılınamadı')}
 }
@@ -141,7 +145,7 @@ async function liveViewerSession(id,owner,o){
 /* ---------- kalp, keşif ---------- */
 let liveHeartT=0;
 async function liveHeart(){if(!LIVE.room)return;liveFloatHeart();haptic();const n=Date.now();if(LIVE.mode==='host'||n-liveHeartT<900)return;liveHeartT=n;S.api.liveHeart(LIVE.room.id).catch(()=>{})}
-function liveWatchDirectory(){if(!liveApi()||LIVE.directoryUnsub||!ME())return;LIVE.directoryUnsub=S.api.liveList(list=>{const prev=LIVE.directory.map(x=>x.id).join();LIVE.directory=(list||[]).filter(x=>liveFresh(x)&&x.owner!==ME()&&!hidden(x.owner)&&canSee(x.owner));if(prev!==LIVE.directory.map(x=>x.id).join()&&['home','user'].includes(cur?.v))draw(true)})}
+function liveWatchDirectory(){if(!liveApi()||!ME()||(LIVE.directoryUnsub&&LIVE.dirAu===S.au))return;try{LIVE.directoryUnsub?.()}catch(_){}LIVE.dirAu=S.au;LIVE.directory=[];LIVE.directoryUnsub=S.api.liveList(list=>{const prev=LIVE.directory.map(x=>x.id).join();LIVE.directory=(list||[]).filter(x=>liveFresh(x)&&x.owner!==ME()&&!hidden(x.owner)&&canSee(x.owner));if(prev!==LIVE.directory.map(x=>x.id).join()&&['home','user'].includes(cur?.v))draw(true)})}
 function liveRoomFor(uid){if(!liveApi())return null;liveWatchDirectory();return LIVE.directory.find(x=>x.owner===uid&&liveFresh(x))||null}
 /* akışın en üstünde canlı yayın şeridi (takip ettiklerin önce) */
 function liveStrip(){if(!liveApi()||!ME())return'';liveWatchDirectory();const l=LIVE.directory.filter(liveFresh).sort((a,b)=>(isFol(b.owner)?1:0)-(isFol(a.owner)?1:0));if(!l.length)return'';

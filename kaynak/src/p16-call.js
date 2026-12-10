@@ -49,12 +49,12 @@ async function connectPeer(u,id,role,offer){const c=CALL;if(!c||c.peers.has(u))r
  const iceQ=[];let rdOk=false;const setRemote=async d=>{await pc.setRemoteDescription(d);rdOk=true;iceQ.splice(0).forEach(x=>pc.addIceCandidate(x).catch(()=>{}))};
  p.unsubs.push(S.api.callCands(id,them,x=>rdOk?pc.addIceCandidate(x).catch(()=>{}):iceQ.push(x)));
  c.local?.getTracks().forEach(t=>pc.addTrack(t,c.local));
- p.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.peers.get(u)!==p||!d)return;if(role==='caller'&&d.answer&&!p.ans){p.ans=1;p.state='conn';callUI();setRemote(d.answer).catch(()=>{})}
+ p.unsubs.push(S.api.callWatch(id,d=>{if(!CALL||CALL.peers.get(u)!==p||!d)return;if(role==='caller'&&d.answer&&!p.ans){p.ans=1;p.state='conn';callUI();setRemote(d.answer).catch(()=>{});clearTimeout(p.to);p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state!=='live'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}},35000)}
   if(['end','rej','miss'].includes(d.st)){if(d.st==='rej'&&p.state==='ring')toast(`${handle(u)} aramayı reddetti`);dropPeer(u,false)}}));
  const gone=()=>CALL?.peers.get(u)!==p;
  try{
  if(role==='caller'){const off=await pc.createOffer();await pc.setLocalDescription(off);if(gone())return;await S.api.callUpdate(id,{offer:{type:off.type,sdp:off.sdp}});p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state==='ring'){S.api.callUpdate(id,{st:'miss'}).catch(()=>{});toast(`${handle(u)} cevap vermedi`);dropPeer(u,false)}},40000)}
- else{await setRemote(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);if(gone())return;await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'})}
+ else{await setRemote(offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);if(gone())return;await S.api.callUpdate(id,{answer:{type:ans.type,sdp:ans.sdp},st:'acc'});p.to=setTimeout(()=>{if(CALL?.peers.get(u)===p&&p.state!=='live'){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}},35000)}
  }catch(e){console.warn(e);if(!gone()){toast(`${handle(u)} ile bağlantı kurulamadı`);dropPeer(u,true)}return}
  callUI()}
 function dropPeer(u,notify){const c=CALL;const p=c?.peers.get(u);if(!p)return;if(notify)S.api.callUpdate(p.id,{st:'end'}).catch(()=>{});clearTimeout(p.to);clearTimeout(p.dc);p.unsubs.forEach(f=>{try{f()}catch(e){}});try{p.pc.close()}catch(e){}c.peers.delete(u);
@@ -68,6 +68,7 @@ async function startCall(type){if(CALL)return;const ci=chatInfo(cur.a);if(ci.g)r
  const id=await S.api.callCreate({to:other,type,st:'ring',cid:c.cid}).catch(err);if(id&&CALL!==c)S.api.callUpdate(id,{st:'end'}).catch(()=>{});if(!id||CALL!==c)return CALL===c?endCall(false):c.local.getTracks().forEach(t=>t.stop());CALL.room=id;
  await connectPeer(other,id,'caller');callUI()}
 async function invitePeer(u){const c=CALL;if(!c||c.peers.has(u)||u===ME())return;if(c.peers.size>=MAXP-1)return toast(`Bir aramada en fazla ${MAXP} kişi olabilir`);if(blocked(u)||blockedMe(u))return toast('Bu kişiyi arayamazsın');
+ if(peersArr().some(p=>p.state==='ring'))return toast('Önce çalan kişinin açmasını bekle');
  const pp=[ME(),...[...c.peers.values()].filter(p=>p.state!=='ring').map(p=>p.u)];/* henüz açmamış (hâlâ çalan) kişiler yeni katılana gönderilmez */const id=await S.api.callCreate({to:u,type:c.type,st:'ring',cid:cidOf(u),room:c.room,pp}).catch(err);if(id&&CALL!==c)S.api.callUpdate(id,{st:'end'}).catch(()=>{});if(!id||CALL!==c)return;await connectPeer(u,id,'caller');toast(`${handle(u)} aranıyor…`)}
 function addSheet(){const c=CALL;if(!c)return;const inCall=new Set([ME(),...c.peers.keys()]);const cand=[...new Set([...following(ME()),...followers(ME()),...S.chats.filter(x=>!x.g).map(x=>arr(x,'m').find(y=>y!==ME()))])].filter(u=>u&&S.users[u]&&!inCall.has(u)&&!hidden(u)&&!blocked(u));
  const s=sheet('Aramaya ekle',cand.length?`<div class="ul" style="margin:0 -16px">${cand.map(u=>`<div><span>${avOn(u,44)}</span><div class="tx"><b>${esc(handle(u))}</b><small>${esc(U(u).n||'')}${online(u)?' · Şu an aktif':''}</small></div><button class="btn sm pri" data-inv="${esc(u)}">Ekle</button></div>`).join('')}</div>`:'<div class="empty">Eklenebilecek kimse yok</div>');s.style.zIndex=110;
@@ -95,6 +96,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-call
  callUI()},true);
 /* ---------- incoming ---------- */
 function watchCalls(){if(!S.api.watchIncoming)return;unsub.push(S.api.watchIncoming(l=>{l.filter(x=>Date.now()-(x.t||0)<45000&&x.offer&&!hidden(x.from)&&!blocked(x.from)).sort((a,b)=>a.t-b.t).forEach(d=>{
+  /* canlı yayındayken arama ekranı yayının altında kalır (z-index 100 < 1500) ve kamera çakışır: meşgul say */
+  if(!CALL&&LIVE.room){S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
   if(CALL){if(CALL.peers.has(d.from)||d.id===CALL.inv?.id)return;if(d.room&&d.room===CALL.room&&d.auto&&CALL.state!=='in'){connectPeer(d.from,d.id,'callee',d.offer);return}S.api.callUpdate(d.id,{st:'rej'}).catch(()=>{});return}
   CALL={type:d.type,state:'in',from:d.from,inv:d,ppN:arr(d,'pp').length,peers:new Map(),cid:d.cid,face:'user',unsubs:[]};callUI();CALL.ring=ringTone(true);
   CALL.unsubs.push(S.api.callWatch(d.id,x=>{if(!CALL||CALL.inv?.id!==d.id||!x)return;if(['end','miss','rej'].includes(x.st)&&CALL.state==='in'){toast('Cevapsız arama');endCall(false)}}));
