@@ -7,7 +7,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-ext]');if(
 /* ---------- moderasyon paneli ----------
    Yönetici, Gmail adresiyle belirlenir (kurallardaki isAdmin ile aynı liste). Şikâyetleri 24 saat içinde inceleyip
    içeriği kaldırır, hesabı askıya alır ya da yok sayar (App Store 1.2, Play kullanıcı içeriği politikası). */
-const ADMIN_EMAILS=['__ADMIN__'];
+const ADMIN_EMAILS=['bburakdemiral.0732@gmail.com','kingogoblin@gmail.com'];
 const isAdminMe=()=>!!S.au?.email&&ADMIN_EMAILS.includes(String(S.au.email).toLowerCase());
 const ADM={l:null,busy:0,open:0,f:'open',ctx:{}};
 /* şikâyete içerik sahibini ve (mesajlarda) içeriğin kopyasını ekle: yönetici özel sohbetleri okuyamaz */

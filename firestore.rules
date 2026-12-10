@@ -4,7 +4,7 @@ service cloud.firestore {
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.uid; }
     /* yöneticiler: Gmail adresleriyle (doğrulanmış) — moderasyon paneli */
-    function isAdmin() { return signed() && request.auth.token.email in ['__ADMIN__']; }
+    function isAdmin() { return signed() && request.auth.token.email in ['bburakdemiral.0732@gmail.com', 'kingogoblin@gmail.com']; }
     /* askıya alınan hesap yeni içerik oluşturamaz */
     function active() { return signed() && !exists(/databases/$(database)/documents/bans/$(request.auth.uid)); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
