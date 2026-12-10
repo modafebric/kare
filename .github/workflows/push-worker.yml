@@ -1,6 +1,6 @@
 name: Bildirim sunucusu (Cloudflare, ücretsiz)
 # push/worker.js'i Cloudflare Workers'a yükler ve adresini push.json'a yazar.
-# Gerekli gizli değerler: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (ve zaten var olan FIREBASE_SA).
+# Gerekli gizli değer: CLOUDFLARE_API_TOKEN (ve zaten var olan FIREBASE_SA). Hesap kimliği aşağıda yazılı.
 on:
   workflow_dispatch:
   push:
@@ -12,18 +12,18 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Cloudflare anahtarları var mı?
         if: env.HAS_CF != 'true'
-        run: echo "::warning::CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID gizli değerleri eklenince bildirim sunucusu yüklenecek."
+        run: echo "::warning::CLOUDFLARE_API_TOKEN gizli değeri eklenince bildirim sunucusu yüklenecek."
       - id: cf
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'a8f8674726f55c1e5b65a5fe1e859cf6' }}
           workingDirectory: push
           secrets: |
             FIREBASE_SA
