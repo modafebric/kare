@@ -114,7 +114,7 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
  if(f.id==='hwf'){const w=$('#hwi').value.trim().slice(0,30);if(!w)return;try{await S.api.updateMe({hw:[...new Set([...arr(S.me,'hw'),w])].slice(0,200)})}catch(er){err(er)}return}
  const b=f.querySelector('button:not([type=button])');
  if(f.id==='fIn'){b.disabled=true;try{await S.api.signIn($('#ie').value.trim().toLowerCase(),$('#ip').value)}catch(er){err(er)}b.disabled=false}
- if(f.id==='fUp'){const em=$('#ue').value.trim().toLowerCase();if(!validE(em)){$('#uerr').textContent='Geçerli bir @gmail.com adresi yaz';return}if($('#up').value.length<6){$('#uerr').textContent='Şifre en az 6 karakter olmalı';return}
+ if(f.id==='fUp'){if(!$('#utos')?.checked){$('#uerr').textContent='Devam etmek için Kullanım Koşulları\'nı kabul etmelisin';return}const em=$('#ue').value.trim().toLowerCase();if(!validE(em)){$('#uerr').textContent='Geçerli bir @gmail.com adresi yaz';return}if($('#up').value.length<6){$('#uerr').textContent='Şifre en az 6 karakter olmalı';return}
   b.disabled=true;try{await S.api.signUp(em,$('#up').value);try{await S.api.sendVerify()}catch(x){}}catch(er){err(er)}b.disabled=false}
  if(f.id==='fRs'){b.disabled=true;try{await S.api.reset($('#re').value.trim().toLowerCase());toast('Bağlantı gönderildi, Gmail\'ini kontrol et');cur={v:'welcome'};draw()}catch(er){err(er)}b.disabled=false}
  if(f.id==='fPr'){const h=$('#ph').value.trim().toLowerCase(),er=$('#perr');if(!/^[a-z0-9._]{3,24}$/.test(h)){er.textContent='3-24 karakter: küçük harf, rakam, nokta veya alt çizgi';return}
@@ -155,7 +155,7 @@ function afterAuth(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&S.storyDays)watchStoriesFor()});setInterval(()=>{if(S.me&&S.storyDays)watchStoriesFor()},300000);
 function watchStoriesFor(days){const n0=Date.now();S.storyDays=[dayKey(n0),dayKey(n0-DAY)];const people=[ME(),...arr(S.me,'fol')].filter(Boolean),key=S.storyDays.join(',')+'|'+people.slice().sort().join(',');if(key===S.storyKey&&S.storyUnsub)return;S.storyKey=key;try{S.storyUnsub?.()}catch(e){}
  S.storyUnsub=S.api.watchStories(S.storyDays,l=>{S.stories=l;if(!['chat','reels'].includes(cur.v))draw(true)},people);unsub.push(()=>{try{S.storyUnsub?.()}catch(e){}S.storyUnsub=null;S.storyKey=''})}
-function startData(){rememberAcct();watchCalls();kareOfflineInit();
+function startData(){rememberAcct();watchCalls();kareOfflineInit();banCheck();if(isAdminMe())setTimeout(()=>admLoad(),3000);
  /* gizli listeleri (sessize alınanlar, favoriler, gizli kelimeler…) herkese açık profil belgesinden yalnızca sana açık priv/lists'e taşı (bir kez) */
  const pvk=S.me?.__pubPv||[];if(pvk.length&&S.api.watchUser)S.api.updateMe(Object.fromEntries(pvk.map(k=>[k,S.me[k]]))).catch(e=>console.warn('KARE priv migrate:',e));
  /* öneriler için son katılanlar; takip ettiklerinin profilleri 10 dk'da bir tazelenir (canlı dinleme yerine) */

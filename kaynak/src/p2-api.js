@@ -3,7 +3,7 @@
    (startup used to do ~25 full feed renders as each listener delivered its first snapshot) */
 let SNAP=0,drawQ=0;
 function drawSoon(){if(!drawQ)drawQ=requestAnimationFrame(()=>{drawQ=0;draw(true)})}
-function snapBatch(api){for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
+function snapBatch(api){if(typeof filterApi==='function')filterApi(api);for(const k of Object.keys(api))if(/^watch/.test(k)&&typeof api[k]==='function'){const f=api[k];api[k]=(...a)=>f(...a.map(x=>typeof x==='function'?(...v)=>{SNAP++;try{return x(...v)}finally{SNAP--}}:x))}return api}
 /* 5000+ kullanıcı: akış ve reels canlı dinlenmez (her beğeni/gönderi herkese okuma demekti).
    Açılışta bir kez yüklenir; dakikada bir yalnızca yeni gönderiler sorulur; 5 dk'da bir ya da öne gelince tam yenilenir.
    Beğeni/yorum/düzenlemeden sonra yalnızca o gönderi yeniden okunur (POLLS.patch). */
@@ -79,6 +79,14 @@ async function firebaseApi(slot=0){
   watchNotifs:cb=>on(q(col(db,'users',uid(),'notifs'),ob('t','desc'),lim(150)),s=>cb(list(s))),
   notify:(to,d)=>addDoc(col(db,'users',to,'notifs'),{...d,from:uid(),t:Date.now()}),
   report:d=>addDoc(col(db,'reports'),{...d,from:uid(),t:Date.now()}),
+  /* moderasyon (yalnızca yönetici; kurallar isAdmin ile korur) */
+  listReports:async()=>list(await getDocs(q(col(db,'reports'),ob('t','desc'),lim(150)))),
+  setReport:(id,st)=>updateDoc(doc(db,'reports',id),{st,by:uid(),at:Date.now()}),
+  getStory:async id=>{const s=await getDoc(doc(db,'stories',id));return s.exists()?{id,...s.data()}:null},
+  getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
+  getBan:async id=>{const s=await getDoc(doc(db,'bans',id));return s.exists()?s.data():null},
+  ban:(id,why)=>setDoc(doc(db,'bans',id),{t:Date.now(),by:uid(),why:String(why||'').slice(0,200)}),
+  unban:id=>deleteDoc(doc(db,'bans',id)),
   /* stories */
   /* hikâyeler: yalnızca takip ettiklerin + sen (eskiden herkesin herkese açık hikâyesi); 15'li gruplar */
   watchStories:(days,cb,people)=>{const ids=[...new Set((people||[]).filter(x=>typeof x==='string'&&x))].slice(0,300),chunks=[];for(let i=0;i<ids.length;i+=30)chunks.push(ids.slice(i,i+30));
@@ -141,6 +149,6 @@ async function firebaseApi(slot=0){
   unsend:(cid,mid)=>deleteDoc(doc(db,'chats',cid,'msgs',mid)),
   /* account deletion */
   deleteAccount:async(h)=>{const me=uid();const ps=list(await getDocs(q(col(db,'posts'),w('u','==',me))));const st=list(await getDocs(q(col(db,'stories'),w('u','==',me))));const hl=list(await getDocs(q(col(db,'highlights'),w('u','==',me))));
-   await batchRun([...ps.map(p=>b=>b.delete(doc(db,'posts',p.id))),...st.map(s=>b=>b.delete(doc(db,'stories',s.id))),...hl.map(x=>b=>b.delete(doc(db,'highlights',x.id))),b=>b.delete(doc(db,'users',me)),...(h?[b=>b.delete(doc(db,'handles',h))]:[])]);
+   await batchRun([...ps.map(p=>b=>b.delete(doc(db,'posts',p.id))),...st.map(s=>b=>b.delete(doc(db,'stories',s.id))),...hl.map(x=>b=>b.delete(doc(db,'highlights',x.id))),b=>b.delete(doc(db,'users',me,'priv','lists')),b=>b.delete(doc(db,'users',me)),...(h?[b=>b.delete(doc(db,'handles',h))]:[])]);
    await auth.currentUser.delete()}
  })}

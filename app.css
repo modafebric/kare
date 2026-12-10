@@ -1033,3 +1033,18 @@ body.kb .tmodal{padding-bottom:10px}
 .live-chip small{font-size:11px;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 
 .live-shell~.sheet{z-index:1600}
+
+/* kayıt: koşul onayı */
+.tos{display:flex;gap:10px;align-items:flex-start;margin:12px 2px 4px;font-size:13px;line-height:1.45;color:var(--mute);text-align:left}
+.tos input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#7c3aed}
+.tos a{color:var(--ink);font-weight:600;text-decoration:underline}
+
+/* moderasyon paneli */
+.adm-tabs{display:flex;gap:8px;padding:10px 16px}.adm-tabs button{padding:8px 14px;border-radius:18px;background:var(--soft);font-weight:600;font-size:14px}.adm-tabs button.on{background:var(--ink);color:var(--bg)}.adm-tabs button:last-child{margin-left:auto}
+.adm-r{margin:10px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:8px}
+.adm-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.adm-h small{margin-left:auto}
+.adm-img{width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:var(--soft)}
+.adm-x{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.adm-u{display:flex;align-items:center;gap:8px;background:none;font-weight:600}
+.adm-ban{background:#ff2d55;color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
+.adm-a{display:flex;flex-wrap:wrap;gap:8px}.adm-a .btn{flex:1 1 auto;min-width:120px}

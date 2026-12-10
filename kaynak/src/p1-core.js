@@ -173,7 +173,7 @@ const liveStories=uid=>S.stories.filter(s=>s.u===uid&&Date.now()-s.t<DAY).sort((
 const hasGreen=uid=>liveStories(uid).some(s=>s.gr??(s.cf&&!U(uid).priv));
 
 function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');
- const m=c.includes('requires-recent-login')?'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor':c.includes('permission')?'Bu işlem için iznin yok':c.includes('network')||c.includes('unavailable')?'İnternet bağlantını kontrol et':c.includes('email-already')?'Bu e-posta ile zaten bir hesap var, giriş yap':c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'E-posta veya şifre hatalı':c.includes('weak-password')?'Şifre en az 6 karakter olmalı':c.includes('too-many')?'Çok fazla deneme yaptın, biraz bekle':c.includes('popup')?'Google penceresi açılamadı, tekrar dene':c.includes('unauthorized-domain')?'Bu site adresi Firebase\'de yetkili değil':c.includes('File size')||c.includes('too large')?'Dosya çok büyük':'Bir sorun oldu, tekrar dene';toast(m)}
+ const m=c.includes('kare/filter')?'Bu metin topluluk kurallarına aykırı ifadeler içeriyor, düzenleyip tekrar dene':c.includes('requires-recent-login')?'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor':c.includes('permission')?'Bu işlem için iznin yok':c.includes('network')||c.includes('unavailable')?'İnternet bağlantını kontrol et':c.includes('email-already')?'Bu e-posta ile zaten bir hesap var, giriş yap':c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'E-posta veya şifre hatalı':c.includes('weak-password')?'Şifre en az 6 karakter olmalı':c.includes('too-many')?'Çok fazla deneme yaptın, biraz bekle':c.includes('popup')?'Google penceresi açılamadı, tekrar dene':c.includes('unauthorized-domain')?'Bu site adresi Firebase\'de yetkili değil':c.includes('File size')||c.includes('too large')?'Dosya çok büyük':'Bir sorun oldu, tekrar dene';toast(m)}
 
 /* ---------- upload ---------- */
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src})}
@@ -212,3 +212,16 @@ const mergeAdj=(a,b)=>{const o={...a};for(const k in b)o[k]=(o[k]||0)+b[k];retur
 /* crop state: {z: zoom>=1, x,y: pan offsets as fraction of overflow (-1..1)} */
 function cropRect(iw,ih,ar,cs){const fr=ar,ir=iw/ih;let sw,sh;if(ir>fr){sh=ih;sw=ih*fr}else{sw=iw;sh=iw/fr}sw/=cs.z;sh/=cs.z;const sx=(iw-sw)/2*(1+cs.x),sy=(ih-sh)/2*(1+cs.y);return[Math.max(0,sx),Math.max(0,sy),sw,sh]}
 function renderPhoto(im,ar,cs,adj,W){const H2=Math.round(W/ar),c=document.createElement('canvas');c.width=W;c.height=H2;const x=c.getContext('2d',{willReadFrequently:true});const [sx,sy,sw,sh]=cropRect(im.naturalWidth||im.width,im.naturalHeight||im.height,ar,cs);x.drawImage(im,sx,sy,sw,sh,0,0,W,H2);applyAdj(x,W,H2,adj);return c}
+
+/* ---------- içerik filtresi (App Store 1.2 / Play UGC) ----------
+   Herkese açık metinler (açıklama, yorum, biyografi, ad, not, canlı yorum, hikâye yazısı) gönderilmeden önce denetlenir. */
+const BAD_STEMS=['orospu','siktir','sikerim','sikeyim','yarrak','amcik','aminak','aminako','pezevenk','kahpe','ibne','gavat','kaltak','serefsiz','fuck','motherf','bitch','nigger','nigga','faggot','cunt'];
+const BAD_TOKENS=['amk','aq','oc','anani','anasini','anaskm'];
+function textFold(x){return String(x||'').toLocaleLowerCase('tr').replace(/[çğıöşü0-9@$]/g,c=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','0':'o','1':'i','3':'e','4':'a','@':'a','$':'s'}[c]||c)).replace(/([a-z])\1{2,}/g,'$1')}
+function badText(x){if(!x)return false;const t=textFold(x).split(/[^a-z]+/).filter(Boolean);
+ return t.some(w=>BAD_TOKENS.includes(w)||BAD_STEMS.some(b=>w.startsWith(b)))||BAD_STEMS.some(b=>b.length>=6&&textFold(x).replace(/[^a-z]/g,'').includes(b))}
+function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='string'&&badText(x))throw Object.assign(new Error('kare/filter'),{code:'kare/filter'})};
+ const wrap=(k,pick)=>{const f=api[k];if(typeof f!=='function')return;api[k]=(...a)=>{try{chk(...pick(...a))}catch(e){return Promise.reject(e)}return f(...a)}};
+ wrap('createPost',d=>[d?.cap,d?.loc]);wrap('updatePost',(id,p)=>[p?.cap,p?.loc]);wrap('addComment',(pid,c)=>[c?.x]);wrap('editComment',(pid,cid,x)=>[typeof x==='string'?x:x?.x]);
+ wrap('updateMe',p=>[p?.n,p?.bio,p?.note?.x,typeof p?.note==='string'?p.note:'']);wrap('liveComment',(id,c)=>[c?.x]);wrap('liveCreate',d=>[d?.title]);
+ wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}

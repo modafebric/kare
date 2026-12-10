@@ -3,6 +3,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.uid; }
+    /* yöneticiler: Gmail adresleriyle (doğrulanmış) — moderasyon paneli */
+    function isAdmin() { return signed() && request.auth.token.email in ['__ADMIN__']; }
+    /* askıya alınan hesap yeni içerik oluşturamaz */
+    function active() { return signed() && !exists(/databases/$(database)/documents/bans/$(request.auth.uid)); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function onlyToggledSelf(f) {
       let after = request.resource.data.get(f, []).toSet();
@@ -44,7 +48,7 @@ service cloud.firestore {
       match /saved/{pid} { allow read, write: if signed() && uid == me(); }
       match /notifs/{nid} {
         allow read, delete: if signed() && uid == me();
-        allow create: if signed() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
+        allow create: if active() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
           && request.resource.data.keys().hasOnly(['k', 'p', 'x', 'th', 'from', 't'])
           && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans']
           && (!(request.resource.data.k in ['follow', 'req']) || uid in userDoc(me()).get('fol', []))
@@ -57,11 +61,15 @@ service cloud.firestore {
       }
     }
 
+    match /bans/{uid} {
+      allow get: if signed() && (uid == me() || isAdmin());
+      allow list, write: if isAdmin();
+    }
     match /posts/{pid} {
       function pubOk(d) { return d.get('pub', false) == (d.get('pt', 0) > 0); }
       allow list: if signed() && (resource.data.get('pub', false) == true || resource.data.pt > 0 || resource.data.rt > 0 || canSee(resource.data.u));
-      allow get: if signed() && !blockedBy(resource.data.u) && (resource.data.get('pub', false) == true || resource.data.pt > 0 || resource.data.rt > 0 || canSee(resource.data.u));
-      allow create: if signed() && request.resource.data.u == me()
+      allow get: if isAdmin() || signed() && !blockedBy(resource.data.u) && (resource.data.get('pub', false) == true || resource.data.pt > 0 || resource.data.rt > 0 || canSee(resource.data.u));
+      allow create: if active() && request.resource.data.u == me()
         && request.resource.data.likes.size() == 0 && request.resource.data.cc == 0 && request.resource.data.get('coOk', false) == false
         && request.resource.data.kind in ['post', 'reel'] && shortText(request.resource.data.cap, 2200) && pubOk(request.resource.data)
         && request.resource.data.t is int && request.resource.data.t <= request.time.toMillis() + 600000
@@ -70,7 +78,7 @@ service cloud.firestore {
         && request.resource.data.keys().size() <= 30 && request.resource.data.get('media', []).size() <= 20 && request.resource.data.get('tags', []).size() <= 30
         && request.resource.data.get('pp', []).size() <= 20 && request.resource.data.get('pu', []).size() <= 20
         && request.resource.data.get('loc', '').size() <= 60 && request.resource.data.get('alt', '').size() <= 200;
-      allow delete: if signed() && resource.data.u == me();
+      allow delete: if signed() && (resource.data.u == me() || isAdmin());
       allow update: if signed() && (
         (resource.data.u == me() && changed().hasOnly(['cap', 'loc', 'arc', 'pt', 'rt', 'pub', 'tags', 'alt', 'hl', 'nc', 'pin', 'ptags', 'top'])
           && shortText(request.resource.data.cap, 2200) && pubOk(request.resource.data)
@@ -86,22 +94,22 @@ service cloud.firestore {
       );
       match /comments/{cid} {
         allow read: if signed() && postVisible(postDoc(pid));
-        allow create: if signed() && request.resource.data.u == me() && shortText(request.resource.data.x, 500) && postVisible(postDoc(pid))
+        allow create: if active() && request.resource.data.u == me() && shortText(request.resource.data.x, 500) && postVisible(postDoc(pid))
           && request.resource.data.likes.size() == 0
           && !blockedBy(get(/databases/$(database)/documents/posts/$(pid)).data.u)
           && get(/databases/$(database)/documents/posts/$(pid)).data.get('nc', false) != true
           && getAfter(/databases/$(database)/documents/posts/$(pid)).data.cc == get(/databases/$(database)/documents/posts/$(pid)).data.cc + 1;
-        allow delete: if signed() && (resource.data.u == me() || get(/databases/$(database)/documents/posts/$(pid)).data.u == me())
+        allow delete: if signed() && (resource.data.u == me() || isAdmin() || get(/databases/$(database)/documents/posts/$(pid)).data.u == me())
           && getAfter(/databases/$(database)/documents/posts/$(pid)).data.cc == get(/databases/$(database)/documents/posts/$(pid)).data.cc - 1;
         allow update: if signed() && onlyToggledSelf('likes');
       }
     }
 
     match /stories/{sid} {
-      allow read: if signed() && (resource.data.cf == false || resource.data.u == me() || me() in resource.data.aud);
-      allow create: if signed() && request.resource.data.u == me() && (request.resource.data.cf == true || !isPrivate())
+      allow read: if signed() && (resource.data.cf == false || resource.data.u == me() || me() in resource.data.aud || isAdmin());
+      allow create: if active() && request.resource.data.u == me() && (request.resource.data.cf == true || !isPrivate())
         && request.resource.data.t is int && request.resource.data.t <= request.time.toMillis() + 600000 && request.resource.data.get('aud', []).size() <= 500;
-      allow delete: if signed() && resource.data.u == me();
+      allow delete: if signed() && (resource.data.u == me() || isAdmin());
       function storyOk() { let st = get(/databases/$(database)/documents/stories/$(sid)).data; return st.u == me() || (!blockedBy(st.u) && (st.cf == false || me() in st.get('aud', []))); }
       match /views/{vid} {
         allow create, update: if signed() && vid == me() && storyOk();
@@ -131,7 +139,7 @@ service cloud.firestore {
       function joined() { return exists(/databases/$(database)/documents/liveRooms/$(rid)/viewers/$(me())); }
       allow get: if signed() && (resource.data.owner == me() || (canSee(resource.data.owner) && !blockedBy(resource.data.owner)));
       allow list: if signed() && resource.data.state == 'live' && resource.data.visibility == 'public';
-      allow create: if signed() && request.resource.data.owner == me() && request.resource.data.state == 'live'
+      allow create: if active() && request.resource.data.owner == me() && request.resource.data.state == 'live'
         && request.resource.data.visibility == 'public' && request.resource.data.title is string && request.resource.data.title.size() <= 80
         && request.resource.data.keys().hasOnly(['owner', 'title', 'state', 'visibility', 'createdAt', 'hb'])
         && request.resource.data.get('hb', 0) is int && request.resource.data.get('hb', 0) <= request.time.toMillis() + 120000;
@@ -155,7 +163,7 @@ service cloud.firestore {
       }
       match /comments/{cid} {
         allow read: if signed() && openTo();
-        allow create: if signed() && room().state == 'live' && (host() || (joined() && openTo()))
+        allow create: if active() && room().state == 'live' && (host() || (joined() && openTo()))
           && request.resource.data.from == me() && request.resource.data.x is string
           && request.resource.data.x.size() > 0 && request.resource.data.x.size() <= 240
           && request.resource.data.keys().hasOnly(['x', 'from', 't'])
@@ -183,6 +191,8 @@ service cloud.firestore {
 
     match /reports/{rid} {
       allow create: if signed() && request.resource.data.from == me();
+      allow read: if isAdmin();
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'by', 'at']);
     }
 
     match /chats/{cid} {
@@ -193,7 +203,7 @@ service cloud.firestore {
       function selfMaps(d) { return d.get('acc', {}).keys().hasOnly([me()]) && d.get('seen', {}).keys().hasOnly([me()]) && d.get('hid', {}).keys().hasOnly([me()])
         && d.get('mu', {}).keys().hasOnly([me()]) && d.get('pin', {}).keys().hasOnly([me()]) && d.get('ty', {}).keys().hasOnly([me()]) && d.get('last', {}).get('from', me()) == me(); }
       allow read: if signed() && me() in resource.data.m;
-      allow create: if signed() && me() in request.resource.data.m && selfMaps(request.resource.data) && (
+      allow create: if active() && me() in request.resource.data.m && selfMaps(request.resource.data) && (
         (isDirect(request.resource.data.m) && request.resource.data.get('g', false) == false && !('adm' in request.resource.data)
           && request.resource.data.get('by', '') == me() && dmOpen(request.resource.data))
         || (request.resource.data.g == true && request.resource.data.adm == me() && request.resource.data.m.size() <= 32 && !cid.matches('.*_.*')));
@@ -207,7 +217,7 @@ service cloud.firestore {
       match /msgs/{mid} {
         function chatDoc() { return get(/databases/$(database)/documents/chats/$(cid)).data; }
         allow read: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m;
-        allow create: if signed() && request.resource.data.from == me() && me() in chatDoc().m && dmOpen(chatDoc()) && request.resource.data.get('x', '').size() <= 2000;
+        allow create: if active() && request.resource.data.from == me() && me() in chatDoc().m && dmOpen(chatDoc()) && request.resource.data.get('x', '').size() <= 2000;
         allow update: if signed() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.m && (((changed().hasOnly(['re']) || changed().hasOnly(['vw']) || changed().hasOnly(['re', 'vw'])) && ownKey('re') && ownKey('vw'))
           || (changed().hasOnly(['pv']) && request.resource.data.pv.diff(resource.data.get('pv', {})).affectedKeys().hasOnly([me()]))
           || (resource.data.from == me() && changed().hasOnly(['url']) && request.resource.data.url == '')
