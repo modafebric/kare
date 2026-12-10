@@ -74,7 +74,11 @@ setInterval(()=>{try{if(!ME()||!S.api?.setChatPresence)return;const c=cur?.v==='
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&PRES.c&&S.api?.setChatPresence){PRES={c:null,t:Date.now()};S.api.setChatPresence(null).catch(()=>{})}});
 /* ana sayfa kartı: bildirimleri kapalı olan herkese tek dokunuşla açma (iPhone Safari'de önce Ana Ekrana Ekle) */
 const pbKey=()=>'kare-pb-'+ME();
-function pushBanner(){if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
+/* Android uygulaması: kabuk (APK) eskiyse bir kez yeniden indirmesini söyle. Uygulamanın içeriği canlı siteden geldiği için normal güncellemeler kendiliğinden gelir. */
+async function apkCheck(){if(!NATIVE||!/Android/.test(navigator.userAgent))return;try{const info=await NP().App?.getInfo?.();const b=+info?.build||0;const j=await fetch('https://modafebric.github.io/kare/apk.json',{cache:'no-store'}).then(r=>r.ok?r.json():{});if(j?.min&&b&&b<j.min){S.apkOld=true;if(cur?.v==='home')draw(true)}}catch(e){}}
+setTimeout(apkCheck,4000);
+function pushBanner(){if(NATIVE&&S.apkOld&&ME())return `<div class="pbn"><div class="pbn-i">${I.bell||'⬇️'}</div><div class="pbn-t"><b>Uygulamanın yeni sürümü var</b><span>Bir kez indirip üstüne kur, verilerin kaybolmaz.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button></div>`;
+ if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
  if(androidWeb()&&st!=='acik'){if(Date.now()-(+(localStorage.getItem(pbKey())||0))<864e5)return'';
   return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Kare uygulamasını indir</b><span>Bildirimler uygulamada daha sağlam çalışır. İndir → dosyayı aç → kur.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button><button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
  const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;

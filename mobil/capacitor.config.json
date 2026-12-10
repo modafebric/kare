@@ -3,8 +3,14 @@
   "appName": "Kare",
   "webDir": "www",
   "server": {
+    "url": "https://modafebric.github.io/kare/",
     "androidScheme": "https",
-    "iosScheme": "capacitor"
+    "iosScheme": "capacitor",
+    "cleartext": false,
+    "errorPath": "cevrimdisi.html",
+    "allowNavigation": [
+      "modafebric.github.io"
+    ]
   },
   "ios": {
     "contentInset": "never",
