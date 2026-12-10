@@ -145,7 +145,7 @@ async function openCamera(mode,opts={}){
   T.push(tb('arfx','✨','Yüz filtresi',!!C.arFx));T.push(tb('timer',CI.timer,C.timer?C.timer+' sn':'Zamanlayıcı',!!C.timer));
   const sd=$c('#cside');sd.innerHTML=T.join('');clearTimeout(C.mt);if(C.tool==='layout')sd.classList.add('mini');else{sd.classList.remove('mini');C.mt=setTimeout(()=>sd.classList.add('mini'),3500)}
   $c('#cmid').innerHTML=C.mode==='reel'?`<button class="cmus" data-t="music">${I.note}<span>${C.mu?esc(C.mu.n):'Ses ekle'}</span></button>`:C.mode==='post'&&S.draftCount?`<button class="cmus" data-t="drafts">${I.edit}<span>Taslaklar (${S.draftCount})</span></button>`:'';
-  $c('#csub').innerHTML=C.tool==='layout'?Object.keys(LAYS).map(k=>`<button class="${C.lay?.g===k?'on':''}" data-lay="${k}">${layIc(k)}</button>`).join('')+(C.lay?.cells.length?`<button data-lay="undo">${CI.undo}</button>`:''):'';
+  $c('#csub').innerHTML=C.tool==='layout'?Object.keys(LAYS).map(k=>`<button class="${C.lay?.g===k?'on':''}" data-lay="${k}" aria-label="Düzen ${k}">${layIc(k)}</button>`).join('')+(C.lay?.cells.length?`<button data-lay="undo" aria-label="Son hücreyi geri al">${CI.undo}</button>`:''):'';
   $c('#cfl').innerHTML=C.flash?CI.flash:CI.flashOff;w.classList.toggle('boom',C.tool==='boom');w.classList.toggle('hands',C.hands)};
  const layIc=k=>{const [c,r]=LAYS[k];let h='';for(let y=0;y<r;y++)for(let x=0;x<c;x++)h+=`<rect x="${3+x*18/c+1}" y="${3+y*18/r+1}" width="${18/c-2}" height="${18/r-2}" rx="1.5"/>`;return`<svg class="i" viewBox="0 0 24 24">${h}</svg>`};
  const setMode=m=>{C.mode=m;ls.set('kare-cam',m);if(m!=='story'){C.tool='';C.lay=null;drawLay()}C.max=m==='reel'?C.dur:60;
