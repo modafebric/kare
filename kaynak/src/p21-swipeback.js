@@ -28,3 +28,20 @@
   if(d>0){set(W,EASE);setTimeout(()=>{openCamera('story');done()},190);return}
   set(-W,EASE);setTimeout(()=>{stack.push({...cur,y:scrollY,pt:ptab,ry:0});S.navAnim?.();S.dir='';S.navT=Date.now();cur={v:'dms'};draw();scrollTo(0,0);done()},190)};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
+/* ---------- Android geri tuşu / tarayıcı geri ----------
+   Önceden geri tuşu uygulamadan çıkıyordu. Artık Instagram gibi: açık pencereyi kapatır, önceki ekrana döner,
+   sekmedeyken ana sayfaya gelir; ana sayfadayken "Çıkmak için tekrar geri" der, ikinci geri uygulamadan çıkar. */
+setTimeout(()=>{if(NATIVE)return;let armed=false;
+ const arm=()=>{if(armed)return;try{history.pushState({kare:1},'');armed=true}catch(e){}};
+ addEventListener('popstate',()=>{armed=false;if(!S.me)return;
+  const sh=[...document.querySelectorAll('.sheet:not(.out)')].pop();
+  if(sh)close(sh);
+  else if(document.querySelector('.story')&&typeof closeStory==='function')closeStory();
+  else if(document.querySelector('.camwrap'))document.querySelector('.camwrap [data-c="x"]')?.click();
+  else if(document.querySelector('.lightbox'))document.querySelector('.lightbox [data-x],.lightbox')?.click();
+  else if(stack.length)back();
+  else if(cur?.v!=='home')tab('home');
+  else{toast('Çıkmak için tekrar geri git');return}
+  arm()});
+ addEventListener('pointerdown',arm,{capture:true,passive:true});
+},0);

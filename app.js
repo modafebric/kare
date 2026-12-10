@@ -557,7 +557,7 @@ function vExplore(){
   return searchBar+tabs+body}
  if(cur.focus){const rec=ls.json(accountSettingKey('kare-recent'),[]);return searchBar+(rec.length?`<div class="sechd"><b>Son aramalar</b><button data-act="recclear">Tümünü temizle</button></div><div class="ul">${rec.map(r=>{const [k,v]=[r.slice(0,1),r.slice(2)];return k==='u'&&S.users[v]?`<div><button data-go="user" data-a="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left">${av(v,48)}<div class="tx"><b>${esc(handle(v))}</b><small>${esc(U(v).n||'')}</small></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='t'?`<div><button data-hashtag="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.hash}</span><div class="tx"><b>#${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:k==='l'?`<div><button data-place="${esc(v)}" style="display:flex;gap:12px;align-items:center;flex:1;text-align:left"><span class="hic">${I.place}</span><div class="tx"><b>${esc(v)}</b></div></button><button class="ib" data-recdel="${esc(r)}" aria-label="Kaldır">${I.x}</button></div>`:''}).join('')}</div>`:'<div class="empty">Son araman yok.</div>')}
  const ps=exploreRanked(allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)&&p.u!==ME()&&exploreFilter(p)&&!(S.hide&&S.hide.has(p.id))));
- body=exploreChips()+(ps.length?gridHTML(ps,true)+(S.olderDone?'':`<div id="exmore" class="exmore"><i></i></div>`):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b></div>`);
+ body=exploreChips()+(ps.length?gridHTML(ps,true)+(S.olderDone?'':`<div id="exmore" class="exmore"><i></i></div>`):`<div class="empty">${I.img}<b>${cur.cat?'Bu kategoride gönderi yok':'Keşfedilecek gönderi henüz yok'}</b>${cur.cat?'':'Yeni kişileri takip et, paylaştıkları burada görünsün.'}</div>`+(cur.cat?'':suggHTML()));
  return searchBar+body}
 function gridHTML(ps,explore,ar='1:1',pins){return `<div class="grid${explore?' ex':''}${ar==='9:16'?' rl':ar==='3:4'?' tall':''}">${ps.map((p,i)=>{const big=explore&&(i%10===2||i%10===5);return `<button class="${big?'big':''}" data-go="post" data-a="${esc(p.id)}" aria-label="Gönderi">${thumb(p.media?.[0],big?800:420,big?'1:2':ar)}${pins&&p.top?`<span class="gpin">${I.pin}</span>`:''}${p.kind==='reel'&&ar!=='9:16'?I.playS:p.media?.length>1?I.multi:''}${ar==='9:16'?`<span class="vc">${I.play.replace('class="i"','class="i" style="width:14px;height:14px"')} ${arr(p,'likes').length}</span>`:''}</button>`}).join('')}</div>`}
 function tagHeader(title,sub,ic,list){return `<div class="taghd"><div class="tagbig">${list[0]?thumb(list[0].media?.[0],300):`<span>${ic}</span>`}</div><div><b>${title}</b><small>${sub}</small></div></div>`}
@@ -650,7 +650,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2245,6 +2245,23 @@ function focusify(s,mid){const b=document.querySelector(`#main [data-mid="${CSS.
   if(d>0){set(W,EASE);setTimeout(()=>{openCamera('story');done()},190);return}
   set(-W,EASE);setTimeout(()=>{stack.push({...cur,y:scrollY,pt:ptab,ry:0});S.navAnim?.();S.dir='';S.navT=Date.now();cur={v:'dms'};draw();scrollTo(0,0);done()},190)};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
+/* ---------- Android geri tuşu / tarayıcı geri ----------
+   Önceden geri tuşu uygulamadan çıkıyordu. Artık Instagram gibi: açık pencereyi kapatır, önceki ekrana döner,
+   sekmedeyken ana sayfaya gelir; ana sayfadayken "Çıkmak için tekrar geri" der, ikinci geri uygulamadan çıkar. */
+setTimeout(()=>{if(NATIVE)return;let armed=false;
+ const arm=()=>{if(armed)return;try{history.pushState({kare:1},'');armed=true}catch(e){}};
+ addEventListener('popstate',()=>{armed=false;if(!S.me)return;
+  const sh=[...document.querySelectorAll('.sheet:not(.out)')].pop();
+  if(sh)close(sh);
+  else if(document.querySelector('.story')&&typeof closeStory==='function')closeStory();
+  else if(document.querySelector('.camwrap'))document.querySelector('.camwrap [data-c="x"]')?.click();
+  else if(document.querySelector('.lightbox'))document.querySelector('.lightbox [data-x],.lightbox')?.click();
+  else if(stack.length)back();
+  else if(cur?.v!=='home')tab('home');
+  else{toast('Çıkmak için tekrar geri git');return}
+  arm()});
+ addEventListener('pointerdown',arm,{capture:true,passive:true});
+},0);
 
 /* ---------- Reels kırpma (Gemini ile planlandı, GitHub konu #2) ----------
    Video telefonda yeniden kodlanmaz: seçilen aralık Cloudinary adres dönüşümüyle uygulanır
