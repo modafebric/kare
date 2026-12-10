@@ -41,7 +41,8 @@ async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isC
    }else{const start=performance.now();while(!isCancelled()&&!recError&&(performance.now()-start)<duration*1000){const t=(performance.now()-start)/1000;let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(asset,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(asset,alpha);onProgress((done+t)/total);await waitFrame()}}
    done+=duration;onProgress(done/total)
   }
-  if(recError){if(rec.state!=='inactive')try{rec.stop()}catch(_){};await stopped;throw recError}\n  if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
+  if(recError){if(rec.state!=='inactive')try{rec.stop()}catch(_){};await stopped;throw recError}
+  if(isCancelled()){if(rec.state!=='inactive')rec.stop();await stopped;return null}
   draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await stopped;if(recError)throw recError;
   const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
  }finally{cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV&&c.asset){c.asset.pause();c.asset.playbackRate=1;c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
