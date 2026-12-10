@@ -110,6 +110,7 @@ async function allowed(env, to, from) {
   return true;
 }
 
+let LAST_ERR = '';
 async function send(env, to, title, body, data, link) {
   const push = await getDoc(env, `users/${to}/priv/push`);
   const tokens = arr(push, 'tokens').slice(-10);
@@ -131,6 +132,7 @@ async function send(env, to, title, body, data, link) {
     if (r.ok) { sent++; return; }
     const e = await r.json().catch(() => ({}));
     const st = e?.error?.status || '';
+    LAST_ERR = `${r.status} ${st} ${String(e?.error?.message || '').slice(0, 160)}`;
     if (r.status === 404 || st === 'NOT_FOUND' || st === 'UNREGISTERED' || (st === 'INVALID_ARGUMENT' && /token/i.test(e?.error?.message || ''))) bad.push(token);
   }));
   if (bad.length) {
@@ -154,6 +156,14 @@ const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 180e3;
 const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
 
 async function handle(env, uid, b) {
+  if (b.t === 'test') {
+    if (!once('t/' + uid + '/' + Math.floor(Date.now() / 20e3))) return { gonderilen: 0, neden: 'bekle' };
+    const push = await getDoc(env, `users/${uid}/priv/push`);
+    const n = arr(push, 'tokens').length;
+    if (!n) return { gonderilen: 0, neden: 'cihaz-yok' };
+    const sent = await send(env, uid, 'Kare', 'Bildirimler çalışıyor 🎉', {}, '');
+    return { gonderilen: sent, cihaz: n, neden: sent ? 'ok' : 'fcm', hata: sent ? '' : LAST_ERR };
+  }
   if (b.t === 'notif') {
     if (!okId(b.to) || !okId(b.id) || !once('n/' + b.to + '/' + b.id)) return 0;
     const n = await getDoc(env, `users/${b.to}/notifs/${b.id}`);
@@ -207,6 +217,6 @@ export default {
     try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
     let b;
     try { b = await req.json(); } catch (e) { return json({ hata: 'istek' }, 400, origin); }
-    try { return json({ ok: true, gonderilen: await handle(env, uid, b) }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
+    try { const r = await handle(env, uid, b); return json(typeof r === 'object' ? { ok: true, ...r } : { ok: true, gonderilen: r }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
   },
 };

@@ -638,7 +638,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2651,12 +2651,21 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
  try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
   const reg=await navigator.serviceWorker.ready,tok=await S.api.webPushToken?.(reg);if(!tok){if(!silent)toast('Bu tarayıcı bildirimleri desteklemiyor');return}
   await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
- catch(e){console.warn('KARE web push:',e);if(!silent)toast('Bildirimler açılamadı')}}
+ catch(e){console.warn('KARE web push:',e);if(!silent)toast('Bildirimler açılamadı: '+String(e?.code||e?.message||e).slice(0,120))}}
 async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
 /* izin daha önce verildiyse belirteci sessizce tazele (belirteçler zamanla değişebilir) */
 setTimeout(()=>{try{if(ME()&&webPushState()==='acik')webPushEnable(true)}catch(e){}},6000);
 function pushRow(){if(NATIVE)return'';const st=webPushState();if(st==='yok')return'';
- return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)}
+ return srow(I.bell||I.heart||I.info,'Anlık bildirimler',st==='acik'?'data-act="wpoff"':'data-act="wpon"',`<span class="sval">${{acik:'Açık',kapali:'Kapalı',engelli:'İzin kapalı'}[st]}</span>`)
+  +(st==='acik'?srow(I.send||I.bell||I.info,'Deneme bildirimi gönder','data-act="wptest"'):'')}
+/* deneme: sunucu bu hesabın kayıtlı cihazlarına bildirim yollar, sonucu söyler */
+async function pushTest(){try{const u=await pushUrl();if(!u)return toast('Bildirim sunucusu adresi bulunamadı');const t=await S.api.idToken?.();if(!t)return toast('Oturum bulunamadı');
+ if(webPushState()==='acik')await webPushEnable(true);
+ const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify({t:'test'})});const j=await r.json().catch(()=>({}));
+ if(!r.ok)return toast('Sunucu hatası: '+(j.hata||r.status));
+ toast({ok:`Gönderildi (${j.gonderilen}/${j.cihaz} cihaz). Birkaç saniye içinde gelmeli.`,'cihaz-yok':'Bu hesapta kayıtlı cihaz yok. Bildirimleri kapatıp yeniden aç.',bekle:'Biraz bekleyip tekrar dene',fcm:'Gönderilemedi: '+(j.hata||'bilinmeyen hata')}[j.neden]||JSON.stringify(j))}
+ catch(e){toast('Deneme başarısız: '+(e.message||e))}}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wptest"]'))return;e.preventDefault();e.stopPropagation();pushTest()},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act="wpon"],[data-act="wpoff"]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.act==='wpon'?webPushEnable():confirmSheet('Bildirimler kapatılsın mı?','Bu cihaza artık bildirim gelmez.','Kapat',webPushDisable)},true);
 /* bildirime dokununca: açık uygulamaya servis çalışanından gelen haber ya da #c- bağlantısı */
 const pushOpen=d=>{if(!d)return;if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
