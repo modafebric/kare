@@ -29,9 +29,18 @@ const webPushState=()=>!webPushOk()?'yok':Notification.permission==='granted'&&l
 async function webPushEnable(silent){if(!webPushOk()||!ME())return;
  if(/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
  try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
-  const reg=await navigator.serviceWorker.ready,tok=await S.api.webPushToken?.(reg);if(!tok){if(!silent)toast('Bu tarayıcı bildirimleri desteklemiyor');return}
+  const reg=await navigator.serviceWorker.ready;let tok;
+  /* AbortError (kod 20) = tarayıcı bildirim sunucusuna kaydolamadı; çoğu zaman eski aboneliği silip bir kez daha denemek düzeltir */
+  try{tok=await S.api.webPushToken?.(reg)}catch(e1){if(!wpAbort(e1))throw e1;try{await (await reg.pushManager.getSubscription())?.unsubscribe()}catch(e){}await new Promise(r=>setTimeout(r,1500));tok=await S.api.webPushToken?.(reg)}if(!tok){if(!silent)toast('Bu tarayıcı bildirimleri desteklemiyor');return}
   await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
- catch(e){console.warn('KARE web push:',e);if(!silent)toast('Bildirimler açılamadı: '+String(e?.code||e?.message||e).slice(0,120))}}
+ catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp();toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
+const wpAbort=e=>e?.name==='AbortError'||e?.code===20||/push service|Registration failed|AbortError/i.test(String(e?.message||e));
+function wpHelp(){const ua=navigator.userAgent,an=/Android/.test(ua);
+ const how=navigator.brave?'Brave kullanıyorsun: Brave Ayarlar → Gizlilik ve güvenlik → <b>"Anlık mesajlar için Google hizmetlerini kullan"</b> seçeneğini aç, Brave\'i kapatıp aç ve tekrar dene. Olmazsa Kare\'yi Chrome\'da aç.'
+  :/SamsungBrowser|OPR\/|Opera|MiuiBrowser|XiaoMi|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser/.test(ua)?'Bu tarayıcı bildirim sunucusuna bağlanamıyor. Kare\'yi <b>Chrome</b>\'da aç (modafebric.github.io/kare), Chrome menüsünden <b>Ana ekrana ekle</b> de ve bildirimleri oradan aç.'
+  :an?'Telefon Google bildirim hizmetine bağlanamadı. Şunları dene:<br>1. Play Store\'da <b>Google Play Hizmetleri</b> ve <b>Chrome</b>\'u güncelle.<br>2. Telefonun Ayarlar → Uygulamalar → Chrome → Pil: <b>Kısıtlanmamış</b> yap.<br>3. VPN ya da reklam engelleyici varsa kapat.<br>4. Chrome\'u kapatıp aç, tekrar dene.<br><br>Google hizmetleri olmayan telefonlarda (yeni Huawei gibi) tarayıcı bildirimi çalışmaz.'
+  :'Tarayıcı bildirim sunucusuna bağlanamadı. İnternetini kontrol et, tarayıcıyı kapatıp açıp tekrar dene.';
+ sheet('Bildirimler açılamadı',`<div style="padding:4px 18px 18px;line-height:1.5">${how}<br><br><button class="btn pri" style="width:100%" data-wpretry>Tekrar dene</button></div>`).querySelector('[data-wpretry]').onclick=e=>{close(e.target.closest('.sheet'));webPushEnable()}}
 async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
 /* izin daha önce verildiyse belirteci sessizce tazele (belirteçler zamanla değişebilir) */
 /* izin verilmişse bu cihazın belirtecini her açılışta, hesap değişince ve uygulamaya dönünce sunucuya yeniden yaz:
