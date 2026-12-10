@@ -4,6 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
+- [GPT] **Profil/hikâye medya URL temizliği:** başarısız görsel yüklemesinde ve profil fotoğrafı önizlemesi yenilenince/kapanınca oluşturulan Object URL'leri revoke et. (`p5-story.js`, `p6-actions.js`, `p7-events.js`)
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
       hesap kimliği (`ME()`) eklenmeli; eski anahtardan bir kerelik taşıma yapılmalı.
