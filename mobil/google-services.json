@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "299584379838",
+    "project_id": "kare-burak-34e3b",
+    "storage_bucket": "kare-burak-34e3b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:299584379838:android:2712628889e14a1c8577ef",
+        "android_client_info": {
+          "package_name": "com.modafebric.kare"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "299584379838-r6eomqtmolubp1ldrlfdcgijmqro9125.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAAZMZI7xdQQSALEhINqtmpwlsETUwyBg4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "299584379838-r6eomqtmolubp1ldrlfdcgijmqro9125.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "299584379838-f5smitogtnu6srn9g1i5mk8t6ddropm5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.modafebric.kare"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
