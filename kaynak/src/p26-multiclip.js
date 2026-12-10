@@ -32,8 +32,8 @@ async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isC
  const waitFrame=()=>new Promise(resolve=>{raf=requestAnimationFrame(resolve)});
  try{rec.start(500);
   for(let i=0;i<clips.length;i++){
-   if(isCancelled())break;const c=clips[i],duration=c.e-c.s,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
-   if(c.isV){const v=asset,speed=Math.max(.5,Math.min(2,Number(c.speed)||1));v.pause();try{v.playbackRate=speed}catch(_){}await mcSeek(v,c.s,1800);
+   if(isCancelled())break;const c=clips[i],speed=c.isV?Math.max(.5,Math.min(2,Number(c.speed)||1)):1,duration=(c.e-c.s)/speed,asset=c.asset,next=clips[i+1];if(cross&&next?.isV){next.asset.pause();await mcSeek(next.asset,next.s,1200)}
+   if(c.isV){const v=asset;v.pause();try{v.playbackRate=speed}catch(_){}await mcSeek(v,c.s,1800);
     if(isCancelled())break;await v.play().catch(()=>{v.muted=true;return v.play().catch(()=>{})});
     const start=performance.now();while(!isCancelled()&&v.currentTime<c.e-.025&&(performance.now()-start)<(duration+3)*1000){
      const t=Math.max(0,Math.min(duration,(v.currentTime-c.s)/speed));let alpha=1;if(fade&&!cross&&t<fade)alpha=t/fade;if(fade&&!cross&&duration-t<fade)alpha=Math.min(alpha,(duration-t)/fade);if(cross&&next&&t>duration-fade)crossDraw(v,next.asset,Math.min(1,(t-(duration-fade))/fade));else draw(v,alpha);onProgress((done+t)/total);await waitFrame()
