@@ -183,5 +183,4 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor
 })();
 
 /* swipe right from the left edge of the feed opens the camera (like Instagram) */
-{let ex=null;document.addEventListener('touchstart',e=>{ex=(cur?.v==='home'&&S.me&&!document.querySelector('.sheet,.camwrap')&&e.touches.length===1&&e.touches[0].clientX<28)?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
- document.addEventListener('touchend',e=>{if(!ex)return;const t=e.changedTouches[0],dx=t.clientX-ex.x,dy=Math.abs(t.clientY-ex.y);ex=null;if(dx>70&&dy<60)openCamera('story')},{passive:true})}
+

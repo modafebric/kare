@@ -646,7 +646,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 11.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2177,22 +2177,35 @@ function focusify(s,mid){const b=document.querySelector(`#main [data-mid="${CSS.
   const maxT=innerHeight-H-16-kb;if(top>maxT)top=maxT;if(top<40)top=40;card.style.top=top+'px'});
  const prev=s.onclose;s.onclose=()=>{setTimeout(()=>w.style.visibility='',200);prev&&prev()}}
 
-/* ---------- Kenardan kaydırarak geri dönme (iç sayfalar) ----------
-   Plan: Gemini ile birlikte (GitHub konu #2). Sol kenardan (<=24px) başlayan yatay hareket sayfayı parmakla
-   birlikte kaydırır; %35'i geçince ya da hızlı fırlatınca geri gider, yoksa yerine yaylanır.
-   Ana sayfadaki "kenardan kaydır → kamera" (p7-events.js) yalnızca stack boşken çalıştığı için çakışmaz. */
-(()=>{const EDGE=24,COMMIT=.35;let s=null;
+/* ---------- Instagram gibi yatay kaydırma ----------
+   Ana sayfa: sağa kaydır → kamera (hikâye), sola kaydır → mesajlar.
+   İç sayfalar (profil, gönderi, mesajlar, ayarlar...): ekranın herhangi bir yerinden sağa kaydır → geri.
+   Sayfa parmakla birlikte kayar; %30'u geçince ya da hızlı fırlatınca geçer, yoksa yerine yaylanır.
+   Yatay kayan alanlarda (hikâyeler, çoklu fotoğraf, şeritler) ve yazı alanlarında yalnızca sol kenardan çalışır.
+   Sohbette mesajı sağa çekip yanıtlama olduğu için orada yalnızca sol kenardan geri gidilir. */
+(()=>{const EDGE=30,COMMIT=.3;let s=null;
  const els=()=>[$('#main'),$('#hdr')].filter(Boolean);
- const blocked=()=>!stack.length||cur?.v==='chat'&&$('#cin')===document.activeElement||document.querySelector('.sheet:not(.out),.camwrap,.story,.callw,.lightbox,.navghost');
- const set=(x,tr)=>{els().forEach(el=>{el.style.transition=tr||'none';el.style.transform=x?`translate3d(${x}px,0,0)`:'';el.style.boxShadow=x?'-12px 0 24px -12px rgba(0,0,0,.35)':''})};
- document.addEventListener('touchstart',e=>{s=null;if(e.touches.length!==1)return;const t=e.touches[0];if(t.clientX>EDGE||blocked())return;s={x:t.clientX,y:t.clientY,dx:0,lock:0,lt:performance.now(),lx:t.clientX,v:0}},{passive:true});
+ const modal=()=>document.querySelector('.sheet:not(.out),.camwrap,.story,.callw,.lightbox,.navghost,.live-shell');
+ const hScroll=el=>{for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){if(el.matches('input,textarea,select,[contenteditable="true"],canvas,input[type=range],[data-noswipe]'))return true;if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return true}return false};
+ const mode=()=>{if(!S.me||modal())return null;if(cur?.v==='chat'&&$('#cin')===document.activeElement)return null;if(stack.length)return'back';if(cur?.v==='home')return'home';return null};
+ const set=(x,tr)=>{els().forEach(el=>{el.style.transition=tr||'none';el.style.transform=x?`translate3d(${x}px,0,0)`:'';el.style.boxShadow=x?(x>0?'-12px 0 24px -12px rgba(0,0,0,.35)':'12px 0 24px -12px rgba(0,0,0,.35)'):''})};
+ const EASE='transform .2s cubic-bezier(.2,.9,.3,1)';
+ document.addEventListener('touchstart',e=>{s=null;if(e.touches.length!==1)return;const m=mode();if(!m)return;const t=e.touches[0],edge=t.clientX<=EDGE;
+  if(!edge&&(m==='back'&&cur?.v==='chat'||hScroll(e.target)))return;
+  s={m,x:t.clientX,y:t.clientY,dx:0,lock:0,lt:performance.now(),lx:t.clientX,v:0}},{passive:true});
  document.addEventListener('touchmove',e=>{if(!s)return;const t=e.touches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;
-  if(!s.lock){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;if(dx>0&&Math.abs(dx)>Math.abs(dy)*1.2)s.lock=1;else{s=null;return}}
-  if(e.cancelable)e.preventDefault();const now=performance.now();s.v=(t.clientX-s.lx)/Math.max(8,now-s.lt);s.lx=t.clientX;s.lt=now;s.dx=Math.max(0,dx);set(s.dx)},{passive:false});
- const end=()=>{if(!s||!s.lock){s=null;return}const d=s.dx,v=s.v;s=null;const W=innerWidth;
-  if(d>W*COMMIT||(d>40&&v>.5)){set(W,'transform .2s cubic-bezier(.2,.9,.3,1)');haptic();
-   setTimeout(()=>{const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;S.navAnim?.();S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');cur=p;draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(p.y||0));if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry;set(0)},190)}
-  else{set(0.001,'transform .28s cubic-bezier(.32,.72,0,1)');setTimeout(()=>set(0),290)}};
+  if(!s.lock){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dx)>Math.abs(dy)*1.3&&(dx>0||s.m==='home'))s.lock=1;else{s=null;return}}
+  if(e.cancelable)e.preventDefault();const now=performance.now();s.v=(t.clientX-s.lx)/Math.max(8,now-s.lt);s.lx=t.clientX;s.lt=now;
+  s.dx=s.m==='back'?Math.max(0,dx):dx;set(s.dx)},{passive:false});
+ const done=()=>setTimeout(()=>set(0),40);
+ const end=()=>{if(!s||!s.lock){s=null;return}const{m,dx:d,v}=s;s=null;const W=innerWidth;
+  const go_=Math.abs(d)>W*COMMIT||(Math.abs(d)>40&&Math.abs(v)>.5&&Math.sign(v)===Math.sign(d));
+  if(!go_){set(0.001,'transform .28s cubic-bezier(.32,.72,0,1)');setTimeout(()=>set(0),290);return}
+  haptic();
+  if(m==='back'){set(W,EASE);
+   setTimeout(()=>{const p=stack.pop()||{v:'home'};if(p.pt)ptab=p.pt;S.navAnim?.();S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');cur=p;draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(p.y||0));if(p.ry&&$('#reels'))$('#reels').scrollTop=p.ry;set(0)},190);return}
+  if(d>0){set(W,EASE);setTimeout(()=>{openCamera('story');done()},190);return}
+  set(-W,EASE);setTimeout(()=>{stack.push({...cur,y:scrollY,pt:ptab,ry:0});S.navAnim?.();S.dir='';S.navT=Date.now();cur={v:'dms'};draw();scrollTo(0,0);done()},190)};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
 
 /* ---------- Reels kırpma (Gemini ile planlandı, GitHub konu #2) ----------
@@ -2931,5 +2944,4 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor
 })();
 
 /* swipe right from the left edge of the feed opens the camera (like Instagram) */
-{let ex=null;document.addEventListener('touchstart',e=>{ex=(cur?.v==='home'&&S.me&&!document.querySelector('.sheet,.camwrap')&&e.touches.length===1&&e.touches[0].clientX<28)?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
- document.addEventListener('touchend',e=>{if(!ex)return;const t=e.changedTouches[0],dx=t.clientX-ex.x,dy=Math.abs(t.clientY-ex.y);ex=null;if(dx>70&&dy<60)openCamera('story')},{passive:true})}
+
