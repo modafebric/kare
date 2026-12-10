@@ -1,0 +1,34 @@
+name: Anlık bildirim sunucusunu yükle
+# functions/ klasöründeki bildirim göndericiyi Firebase Cloud Functions'a yükler.
+# Firebase projesinin Blaze (kullandıkça öde) planında olması gerekir.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'firebase.json', '.github/workflows/functions.yml']
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA }}
+      - name: Bölgeyi bul (Firestore ile aynı olmalı)
+        env: { P: '${{ steps.auth.outputs.project_id }}' }
+        run: |
+          npm i --silent --no-save google-auth-library@9 >/dev/null
+          T=$(node -e "const {GoogleAuth}=require('google-auth-library');new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']}).getAccessToken().then(t=>console.log(t))")
+          L=$(curl -sS -H "Authorization: Bearer $T" "https://firestore.googleapis.com/v1/projects/$P/databases/(default)" | jq -r .locationId)
+          case "$L" in nam5) R=us-central1;; eur3) R=europe-west1;; null|"") R=us-central1;; *) R=$L;; esac
+          echo "Firestore: $L → fonksiyon bölgesi: $R"
+          echo "REGION=$R" > functions/.env
+      - name: Yükle
+        env: { P: '${{ steps.auth.outputs.project_id }}' }
+        run: |
+          (cd functions && npm install --no-audit --no-fund)
+          npx -y firebase-tools@latest deploy --only functions --project "$P" --force --non-interactive || {
+            echo "::error::Yükleme başarısız. En sık sebepler: Firebase projesi Blaze planında değil ya da hizmet hesabının yetkisi yetmiyor (Cloud Functions Admin, Service Account User, Artifact Registry, Cloud Build rolleri gerekir)."; exit 1; }

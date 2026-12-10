@@ -1,0 +1,11 @@
+{
+  "name": "kare-functions",
+  "private": true,
+  "description": "Kare anlık bildirim gönderici (Firebase Cloud Functions, 2. nesil)",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "latest",
+    "firebase-functions": "latest"
+  }
+}

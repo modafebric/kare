@@ -15,10 +15,11 @@
     "@capacitor/haptics": "latest",
     "@capacitor/ios": "latest",
     "@capacitor/keyboard": "latest",
-    "@capacitor/push-notifications": "latest",
     "@capacitor/share": "latest",
     "@capacitor/splash-screen": "latest",
-    "@capacitor/status-bar": "latest"
+    "@capacitor/status-bar": "latest",
+    "@capacitor-firebase/messaging": "latest",
+    "firebase": "latest"
   },
   "devDependencies": {
     "@capacitor/assets": "latest",

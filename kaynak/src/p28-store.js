@@ -78,11 +78,11 @@ if(NATIVE){document.documentElement.classList.add('native');
    İzin istenir, cihaz belirteci users/{uid}/priv/push belgesine yazılır (yalnızca sahibi okuyabilir).
    Gönderimi sunucu fonksiyonu (functions/) yapar: yeni bildirim ya da mesaj gelince. */
 let pushInit=false;
-async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)return;const PN=NP().PushNotifications;if(!PN)return;pushInit=true;
- try{let p=await PN.checkPermissions();if(p.receive==='prompt')p=await PN.requestPermissions();if(p.receive!=='granted')return;
-  await PN.removeAllListeners?.();
-  PN.addListener('registration',t=>{S.pushTok=t.value;S.api.savePushToken(t.value,window.Capacitor.getPlatform()).catch(e=>console.warn('KARE push token:',e))});
-  PN.addListener('registrationError',e=>console.warn('KARE push:',e));
+async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)return;const FM=NP().FirebaseMessaging;if(!FM)return;pushInit=true;
+ const plat=window.Capacitor.getPlatform(),save=tok=>{if(!tok)return;S.pushTok=tok;S.api.savePushToken(tok,plat).catch(e=>console.warn('KARE push token:',e))};
+ try{let p=await FM.checkPermissions();if(p.receive==='prompt'||p.receive==='prompt-with-rationale')p=await FM.requestPermissions();if(p.receive!=='granted'){pushInit=false;return}
+  await FM.removeAllListeners?.();
+  FM.addListener('tokenReceived',e=>save(e?.token));
   /* bildirime dokununca ilgili ekranı aç */
-  PN.addListener('pushNotificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c){go('chat',d.c)}else if(d.p){go('post',d.p)}else if(d.u){go('user',d.u)}else tab?.('notif')});
-  await PN.register()}catch(e){console.warn('KARE push setup:',e);pushInit=false}}
+  FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')});
+  const{token}=await FM.getToken();save(token)}catch(e){console.warn('KARE push setup:',e);pushInit=false}}

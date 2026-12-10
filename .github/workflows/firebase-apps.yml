@@ -1,0 +1,44 @@
+name: Firebase iOS/Android uygulama kaydı
+# Firebase projesine iOS ve Android uygulamasını kaydeder, yapılandırma dosyalarını
+# (GoogleService-Info.plist, google-services.json) mobil/ klasörüne koyar. Bu dosyalar gizli değildir.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  kayit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA }}
+      - name: Uygulamaları kaydet ve yapılandırmayı al
+        env:
+          P: ${{ steps.auth.outputs.project_id }}
+          ID: com.modafebric.kare
+        run: |
+          npm i -g firebase-tools >/dev/null 2>&1
+          get_or_make(){ # $1=IOS|ANDROID
+            A=$(firebase apps:list "$1" --project "$P" --json | jq -r --arg id "$ID" '.result[]|select((.bundleId//.packageName)==$id)|.appId' | head -1)
+            if [ -z "$A" ]; then
+              if [ "$1" = IOS ]; then firebase apps:create IOS "Kare iOS" --bundle-id "$ID" --project "$P" --json >/dev/null
+              else firebase apps:create ANDROID "Kare Android" --package-name "$ID" --project "$P" --json >/dev/null; fi
+              sleep 5
+              A=$(firebase apps:list "$1" --project "$P" --json | jq -r --arg id "$ID" '.result[]|select((.bundleId//.packageName)==$id)|.appId' | head -1)
+            fi
+            echo "$A"
+          }
+          IA=$(get_or_make IOS); AA=$(get_or_make ANDROID)
+          echo "iOS: $IA  Android: $AA"
+          firebase apps:sdkconfig IOS "$IA" --project "$P" --out mobil/GoogleService-Info.plist
+          firebase apps:sdkconfig ANDROID "$AA" --project "$P" --out mobil/google-services.json
+          ls -la mobil/GoogleService-Info.plist mobil/google-services.json
+      - name: Depoya ekle
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mobil/GoogleService-Info.plist mobil/google-services.json
+          git commit -m "Firebase iOS/Android yapılandırması" || echo "değişiklik yok"
+          git pull --rebase && git push
