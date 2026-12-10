@@ -123,13 +123,20 @@ async function openCamera(mode,opts={}){
   C.vstream=st;vid.srcObject=st;try{await vid.play()}catch(e){}
   const tr=st.getVideoTracks()[0];C.torch=!!tr?.getCapabilities?.().torch;setTimeout(()=>thumbs(true),700)};
  const torch=on=>{const tr=C.vstream?.getVideoTracks()[0];if(C.torch&&tr)return tr.applyConstraints({advanced:[{torch:on}]}).catch(()=>{})};
- // live effect previews: one small shared GL context, fed from a downscaled copy of the current frame; only the thumbs in view are refreshed
- let tg0=null,tsrc=null;const thumbs=all=>{if(!G||vid.readyState<2||C.dead||C.rec||document.hidden||CAM_LAND?.matches)return;
-  if(!tg0){const off=document.createElement('canvas');off.width=off.height=132;tg0={off,g:glFx(off)};tsrc=document.createElement('canvas')}if(!tg0.g)return;
-  const k=180/Math.max(vw(),vh()),sw=Math.max(2,Math.round(vw()*k)),sh=Math.max(2,Math.round(vh()*k));if(tsrc.width!==sw||tsrc.height!==sh){tsrc.width=sw;tsrc.height=sh}tsrc.getContext('2d').drawImage(vid,0,0,sw,sh);
-  const c0=Math.round(fxBox.scrollLeft/ITEM),t=(performance.now()-C.t0)/1000;
-  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{if(all!==true&&Math.abs(i-c0)>3)return;tg0.g.draw(tsrc,sw,sh,{e:i,s:FX_STR[i]??1,t,z:1.6,m:C.face==='user'});cv2.getContext('2d').drawImage(tg0.off,0,0)})};
- C.ti=setInterval(thumbs,500);
+ /* efekt simgeleri: kamera görüntüsü yerine her efekti aynı örnek manzaraya (gün batımı, deniz, tepeler) uygulayıp
+    bir kez çizer; böylece efektler birbirinden ayırt edilir ve pil/işlemci harcanmaz */
+ const fxScene=()=>{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,110);g.addColorStop(0,'#3b6fd8');g.addColorStop(.55,'#f39a6b');g.addColorStop(1,'#ffd27a');x.fillStyle=g;x.fillRect(0,0,180,110);
+  g=x.createRadialGradient(118,78,2,118,78,34);g.addColorStop(0,'#fff8e0');g.addColorStop(.35,'#ffd77a');g.addColorStop(1,'rgba(255,190,90,0)');x.fillStyle=g;x.fillRect(60,30,120,100);
+  g=x.createLinearGradient(0,100,0,180);g.addColorStop(0,'#2b7fa8');g.addColorStop(1,'#0e3550');x.fillStyle=g;x.fillRect(0,100,180,80);
+  x.fillStyle='rgba(255,220,150,.55)';for(let k=0;k<7;k++)x.fillRect(100+((k*13)%30),108+k*8,40-k*4,2);
+  x.fillStyle='#2f6b3f';x.beginPath();x.moveTo(0,118);x.quadraticCurveTo(40,78,82,112);x.quadraticCurveTo(110,128,0,140);x.fill();
+  x.fillStyle='#1f4a2c';x.beginPath();x.moveTo(0,140);x.quadraticCurveTo(50,112,96,150);x.lineTo(96,180);x.lineTo(0,180);x.fill();
+  x.fillStyle='#e8c39e';x.beginPath();x.arc(44,128,11,0,7);x.fill();x.fillStyle='#c0392b';x.beginPath();x.ellipse(44,160,16,20,0,0,7);x.fill();
+  x.fillStyle='#3a2416';x.beginPath();x.arc(44,124,11,Math.PI,0);x.fill();return c};
+ let fxDone=false;const thumbs=()=>{if(fxDone||!G||C.dead)return;fxDone=true;const off=document.createElement('canvas');off.width=off.height=132;const g=glFx(off);if(!g)return;const sc=fxScene();
+  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{g.draw(sc,180,180,{e:i,s:FX_STR[i]??1,t:1.3,z:1,m:false});cv2.getContext('2d').drawImage(off,0,0)});g.kill()};
+ C.ti=0;setTimeout(thumbs,60);
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;

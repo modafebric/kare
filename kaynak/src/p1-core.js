@@ -80,14 +80,16 @@ const USERS_RAW={},UQ=new Set(),UMISS=new Set(),UFLY=new Set(),FOLS={};let UQT=0
 const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constructor','length','valueOf','toString','hasOwnProperty','__proto__']);
 S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
 function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
-function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+function usersPut(l){const n=Date.now();(l||[]).forEach(u=>{if(u?.id){u._t=n;USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+/* bir kişinin profilini gerekirse sunucudan tazele (gizlilik gibi ayarlar değişmiş olabilir) */
+async function userFresh(id,maxAge=30000){if(!id||id===ME()||!S.api?.getUsers)return USERS_RAW[id];const u=USERS_RAW[id];if(u&&Date.now()-(u._t||0)<maxAge)return u;try{const l=await S.api.getUsers([id]);usersPut(l);if(!l.length)UMISS.add(id);drawSoon()}catch(e){}return USERS_RAW[id]}
 function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k]);Object.keys(USRCH).forEach(k=>delete USRCH[k]);Object.keys(HANDLE_Q).forEach(k=>delete HANDLE_Q[k])}
 async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
  try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
  catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
 /* takipçiler artık sunucu sorgusuyla (fol array-contains), 2 dk önbellekli */
 function folsNeed(id,force){if(!S.api?.followersOf||!id)return;const f=FOLS[id];if(f&&(f.busy||(!force&&Date.now()-f.t<120000)))return;FOLS[id]={l:f?.l||[],t:f?.t||0,busy:1};
- S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
+ S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};okPrune(id,l);drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
 function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNeed(id);const c=new Set(FOLS[id]?.l||[]);if(S.me&&arr(S.me,'fol').includes(id))c.add(ME());return[...c]}
 /* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
 const USRCH={};let USRCH_T=0;
@@ -227,3 +229,6 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
 /* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
 function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}
+
+/* gizli hesap: artık takip etmeyenleri onaylı listesinden çıkar; tekrar takip ederse yeniden istek gerekir */
+let OKP=0;function okPrune(id,l){if(id!==ME()||!S.me?.priv||l.length>=1000||Date.now()-OKP<60000)return;const f=new Set(l.map(u=>u.id)),ok=arr(S.me,'ok'),keep=ok.filter(x=>f.has(x));if(keep.length===ok.length)return;OKP=Date.now();S.me.ok=keep;S.api.updateMe({ok:keep}).catch(()=>{})}

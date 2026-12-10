@@ -140,7 +140,7 @@ async function deleteAccount(){const last=+new Date(S.au?.metadata?.lastSignInTi
 /* ---------- post actions ---------- */
 async function toggleLike(p,only){const me=ME(),y=!arr(p,'likes').includes(me);if(only&&!y)return;p.likes=y?[...arr(p,'likes'),me]:arr(p,'likes').filter(x=>x!==me);draw(true);if(y){haptic();document.querySelectorAll(`[data-id="${CSS.escape(p.id)}"] [data-like]`).forEach(b=>{b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')})}
  try{await S.api.like(p.id,y);if(y&&p.u!==me)S.api.notify(p.u,{k:'like',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){p.likes=y?arr(p,'likes').filter(x=>x!==me):[...arr(p,'likes'),me];draw(true);err(e)}}
-async function toggleFollow(u){if(blockedMe(u))return toast('Bu kullanıcıyı takip edemezsin');const was=arr(S.me,'fol').includes(u);
+async function toggleFollow(u){if(blockedMe(u))return toast('Bu kullanıcıyı takip edemezsin');const was=arr(S.me,'fol').includes(u);if(!was)await userFresh(u,3000);
  const doit=async()=>{const fol=was?arr(S.me,'fol').filter(x=>x!==u):[...arr(S.me,'fol'),u];S.me.fol=fol;draw(true);
   try{await S.api.updateMe({fol});if(!was){const pv=U(u).priv&&!arr(U(u),'ok').includes(ME());S.api.notify(u,{k:pv?'req':'follow'}).catch(()=>{});if(pv)toast('Takip isteği gönderildi')}}catch(e){err(e)}};
  if(was&&isFol(u)&&U(u).priv)return confirmSheet(esc(handle(u))+' takipten çıkarılsın mı?','Fotoğraflarını ve videolarını tekrar görmek için takip isteği göndermen gerekir.','Takibi bırak',doit);

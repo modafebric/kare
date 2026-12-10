@@ -80,14 +80,16 @@ const USERS_RAW={},UQ=new Set(),UMISS=new Set(),UFLY=new Set(),FOLS={};let UQT=0
 const UID_OK=/^[A-Za-z0-9_-]{2,64}$/,USER_SKIP=new Set(['then','toJSON','constructor','length','valueOf','toString','hasOwnProperty','__proto__']);
 S.users=new Proxy(USERS_RAW,{get(t,k){if(typeof k==='string'&&!(k in t))userNeed(k);return t[k]}});
 function userNeed(id){if(!S.api?.getUsers||!S.au||USER_SKIP.has(id)||!UID_OK.test(id)||UMISS.has(id)||UFLY.has(id))return;UQ.add(id);if(!UQT)UQT=setTimeout(userFlush,25)}
-function usersPut(l){(l||[]).forEach(u=>{if(u?.id){USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+function usersPut(l){const n=Date.now();(l||[]).forEach(u=>{if(u?.id){u._t=n;USERS_RAW[u.id]=u;UMISS.delete(u.id)}})}
+/* bir kişinin profilini gerekirse sunucudan tazele (gizlilik gibi ayarlar değişmiş olabilir) */
+async function userFresh(id,maxAge=30000){if(!id||id===ME()||!S.api?.getUsers)return USERS_RAW[id];const u=USERS_RAW[id];if(u&&Date.now()-(u._t||0)<maxAge)return u;try{const l=await S.api.getUsers([id]);usersPut(l);if(!l.length)UMISS.add(id);drawSoon()}catch(e){}return USERS_RAW[id]}
 function usersReset(){Object.keys(USERS_RAW).forEach(k=>delete USERS_RAW[k]);UQ.clear();UMISS.clear();Object.keys(FOLS).forEach(k=>delete FOLS[k]);Object.keys(USRCH).forEach(k=>delete USRCH[k]);Object.keys(HANDLE_Q).forEach(k=>delete HANDLE_Q[k])}
 async function userFlush(){UQT=0;const ids=[...UQ].filter(x=>!(x in USERS_RAW));UQ.clear();if(!ids.length)return;ids.forEach(x=>UFLY.add(x));
  try{const l=await S.api.getUsers(ids);const got=new Set(l.map(u=>u.id));usersPut(l);ids.forEach(x=>{if(!got.has(x))UMISS.add(x)});if(l.length){if(S.me&&typeof syncPrivSubs==='function')syncPrivSubs();drawSoon()}}
  catch(e){console.warn('KARE users:',e);ids.forEach(x=>UMISS.add(x));setTimeout(()=>ids.forEach(x=>UMISS.delete(x)),30000)}finally{ids.forEach(x=>UFLY.delete(x))}}
 /* takipçiler artık sunucu sorgusuyla (fol array-contains), 2 dk önbellekli */
 function folsNeed(id,force){if(!S.api?.followersOf||!id)return;const f=FOLS[id];if(f&&(f.busy||(!force&&Date.now()-f.t<120000)))return;FOLS[id]={l:f?.l||[],t:f?.t||0,busy:1};
- S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
+ S.api.followersOf(id).then(l=>{usersPut(l);FOLS[id]={l:l.map(u=>u.id),t:Date.now()};okPrune(id,l);drawSoon()}).catch(e=>{console.warn('KARE followers:',e);FOLS[id]={l:f?.l||[],t:Date.now()}})}
 function folCands(id){if(!S.api?.followersOf)return Object.keys(S.users);folsNeed(id);const c=new Set(FOLS[id]?.l||[]);if(S.me&&arr(S.me,'fol').includes(id))c.add(ME());return[...c]}
 /* kişi arama: yüklü kişilerde anında + sunucuda kullanıcı adı önekiyle (gecikmeli) */
 const USRCH={};let USRCH_T=0;
@@ -227,6 +229,9 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
 /* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
 function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}
+
+/* gizli hesap: artık takip etmeyenleri onaylı listesinden çıkar; tekrar takip ederse yeniden istek gerekir */
+let OKP=0;function okPrune(id,l){if(id!==ME()||!S.me?.priv||l.length>=1000||Date.now()-OKP<60000)return;const f=new Set(l.map(u=>u.id)),ok=arr(S.me,'ok'),keep=ok.filter(x=>f.has(x));if(keep.length===ok.length)return;OKP=Date.now();S.me.ok=keep;S.api.updateMe({ok:keep}).catch(()=>{})}
 
 /* ===================== Firebase veri katmanı ===================== */
 /* perf: realtime callbacks run inside SNAP; soft draws requested there are coalesced into one draw per frame
@@ -584,7 +589,7 @@ function vReqs(){const rq=requests();return rq.length?`<div class="ul">${rq.map(
 function taggedFor(uid){const known=allKnownPosts().concat(Object.values(S.single).filter(x=>x&&!x.gone)).filter((p,i,a)=>a.findIndex(y=>y.id===p.id)===i);let l=known.filter(p=>arr(p,'pu').includes(uid)&&visiblePost(p));
  if(uid===ME())for(const n of S.notifs)if(n.k==='tag'&&n.p&&!(n.p in S.single)&&!known.some(p=>p.id===n.p)){S.single[n.p]=null;S.api.getPost(n.p).then(x=>{S.single[n.p]=x||{gone:1};draw(true)}).catch(()=>{})}
  return l.sort((a,b)=>b.t-a.t)}
-function vProfile(uid){
+function vProfile(uid){if(uid&&uid!==ME())userFresh(uid,30000);
  if(!USERS_RAW[uid]&&!UMISS.has(uid)&&S.api?.getUsers&&UID_OK.test(String(uid))){userNeed(uid);return skelPosts(1)}if(!S.users[uid]||blockedMe(uid))return`<div class="empty"><b>Kullanıcı bulunamadı</b>Bu hesap kullanılamıyor.</div>`;
  const p=U(uid),mine=uid===ME(),fs=followers(uid).filter(u=>!hidden(u)),fg=following(uid).filter(u=>!hidden(u)),see=canSee(uid),st=liveStories(uid).length&&see&&!blocked(uid),hl=S.hl[uid]||[];
  const live=S.privPosts[uid],c0=live||S.cache[uid];if(see&&!S.coCache[uid]){S.coCache[uid]=[];S.api.coPosts?.(uid).then(l=>{S.coCache[uid]=l.filter(x=>x.u!==uid);if(l.length)draw(true)}).catch(()=>{})}const c=c0?[...c0,...(S.coCache[uid]||[]).filter(x=>!c0.some(y=>y.id===x.id))]:c0;
@@ -638,7 +643,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 10.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1290,7 +1295,7 @@ async function deleteAccount(){const last=+new Date(S.au?.metadata?.lastSignInTi
 /* ---------- post actions ---------- */
 async function toggleLike(p,only){const me=ME(),y=!arr(p,'likes').includes(me);if(only&&!y)return;p.likes=y?[...arr(p,'likes'),me]:arr(p,'likes').filter(x=>x!==me);draw(true);if(y){haptic();document.querySelectorAll(`[data-id="${CSS.escape(p.id)}"] [data-like]`).forEach(b=>{b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')})}
  try{await S.api.like(p.id,y);if(y&&p.u!==me)S.api.notify(p.u,{k:'like',p:p.id,th:thumbOf(p)}).catch(()=>{})}catch(e){p.likes=y?arr(p,'likes').filter(x=>x!==me):[...arr(p,'likes'),me];draw(true);err(e)}}
-async function toggleFollow(u){if(blockedMe(u))return toast('Bu kullanıcıyı takip edemezsin');const was=arr(S.me,'fol').includes(u);
+async function toggleFollow(u){if(blockedMe(u))return toast('Bu kullanıcıyı takip edemezsin');const was=arr(S.me,'fol').includes(u);if(!was)await userFresh(u,3000);
  const doit=async()=>{const fol=was?arr(S.me,'fol').filter(x=>x!==u):[...arr(S.me,'fol'),u];S.me.fol=fol;draw(true);
   try{await S.api.updateMe({fol});if(!was){const pv=U(u).priv&&!arr(U(u),'ok').includes(ME());S.api.notify(u,{k:pv?'req':'follow'}).catch(()=>{});if(pv)toast('Takip isteği gönderildi')}}catch(e){err(e)}};
  if(was&&isFol(u)&&U(u).priv)return confirmSheet(esc(handle(u))+' takipten çıkarılsın mı?','Fotoğraflarını ve videolarını tekrar görmek için takip isteği göndermen gerekir.','Takibi bırak',doit);
@@ -1434,13 +1439,20 @@ async function openCamera(mode,opts={}){
   C.vstream=st;vid.srcObject=st;try{await vid.play()}catch(e){}
   const tr=st.getVideoTracks()[0];C.torch=!!tr?.getCapabilities?.().torch;setTimeout(()=>thumbs(true),700)};
  const torch=on=>{const tr=C.vstream?.getVideoTracks()[0];if(C.torch&&tr)return tr.applyConstraints({advanced:[{torch:on}]}).catch(()=>{})};
- // live effect previews: one small shared GL context, fed from a downscaled copy of the current frame; only the thumbs in view are refreshed
- let tg0=null,tsrc=null;const thumbs=all=>{if(!G||vid.readyState<2||C.dead||C.rec||document.hidden||CAM_LAND?.matches)return;
-  if(!tg0){const off=document.createElement('canvas');off.width=off.height=132;tg0={off,g:glFx(off)};tsrc=document.createElement('canvas')}if(!tg0.g)return;
-  const k=180/Math.max(vw(),vh()),sw=Math.max(2,Math.round(vw()*k)),sh=Math.max(2,Math.round(vh()*k));if(tsrc.width!==sw||tsrc.height!==sh){tsrc.width=sw;tsrc.height=sh}tsrc.getContext('2d').drawImage(vid,0,0,sw,sh);
-  const c0=Math.round(fxBox.scrollLeft/ITEM),t=(performance.now()-C.t0)/1000;
-  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{if(all!==true&&Math.abs(i-c0)>3)return;tg0.g.draw(tsrc,sw,sh,{e:i,s:FX_STR[i]??1,t,z:1.6,m:C.face==='user'});cv2.getContext('2d').drawImage(tg0.off,0,0)})};
- C.ti=setInterval(thumbs,500);
+ /* efekt simgeleri: kamera görüntüsü yerine her efekti aynı örnek manzaraya (gün batımı, deniz, tepeler) uygulayıp
+    bir kez çizer; böylece efektler birbirinden ayırt edilir ve pil/işlemci harcanmaz */
+ const fxScene=()=>{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,110);g.addColorStop(0,'#3b6fd8');g.addColorStop(.55,'#f39a6b');g.addColorStop(1,'#ffd27a');x.fillStyle=g;x.fillRect(0,0,180,110);
+  g=x.createRadialGradient(118,78,2,118,78,34);g.addColorStop(0,'#fff8e0');g.addColorStop(.35,'#ffd77a');g.addColorStop(1,'rgba(255,190,90,0)');x.fillStyle=g;x.fillRect(60,30,120,100);
+  g=x.createLinearGradient(0,100,0,180);g.addColorStop(0,'#2b7fa8');g.addColorStop(1,'#0e3550');x.fillStyle=g;x.fillRect(0,100,180,80);
+  x.fillStyle='rgba(255,220,150,.55)';for(let k=0;k<7;k++)x.fillRect(100+((k*13)%30),108+k*8,40-k*4,2);
+  x.fillStyle='#2f6b3f';x.beginPath();x.moveTo(0,118);x.quadraticCurveTo(40,78,82,112);x.quadraticCurveTo(110,128,0,140);x.fill();
+  x.fillStyle='#1f4a2c';x.beginPath();x.moveTo(0,140);x.quadraticCurveTo(50,112,96,150);x.lineTo(96,180);x.lineTo(0,180);x.fill();
+  x.fillStyle='#e8c39e';x.beginPath();x.arc(44,128,11,0,7);x.fill();x.fillStyle='#c0392b';x.beginPath();x.ellipse(44,160,16,20,0,0,7);x.fill();
+  x.fillStyle='#3a2416';x.beginPath();x.arc(44,124,11,Math.PI,0);x.fill();return c};
+ let fxDone=false;const thumbs=()=>{if(fxDone||!G||C.dead)return;fxDone=true;const off=document.createElement('canvas');off.width=off.height=132;const g=glFx(off);if(!g)return;const sc=fxScene();
+  fxBox.querySelectorAll('.fxi canvas').forEach((cv2,i)=>{g.draw(sc,180,180,{e:i,s:FX_STR[i]??1,t:1.3,z:1,m:false});cv2.getContext('2d').drawImage(off,0,0)});g.kill()};
+ C.ti=0;setTimeout(thumbs,60);
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;
