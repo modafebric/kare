@@ -110,7 +110,7 @@ function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?
  const d=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});const nu=S.notifs?.filter?.(x=>!x.r&&x.t>(S.me?.nr||0)).length||0;
  return `<div class="greet"><small>${esc(d)}</small><h2>${esc(g)}${n?`, <em>${esc(n)}</em>`:''}<i class="gsq"></i></h2></div>`}
 function vHome(){
- const list=feedPosts();let h=greetHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();
+ const list=feedPosts();let h=greetHTML()+onboardHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();
  if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;
  if(!S.postsReady)return h+skelPosts(2);
  if(!list.length&&S.feedMode==='fav')return h+`<div class="empty">${I.star}<b>${favs().length?'Favorilerinden gönderi yok':'Favori listen boş'}</b>Favorilere eklediğin kişilerin gönderileri burada, en yeniden eskiye görünür.<br><button class="btn pri" style="margin-top:14px" data-act="favedit">Favorileri düzenle</button></div>`;
@@ -248,7 +248,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');

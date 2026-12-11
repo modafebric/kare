@@ -44,3 +44,15 @@ function admStatsHTML(){admStatsLoad();const d=ADS.d,v=x=>x==null?'–':typeof x
   ${box(d.posts,'Toplam gönderi',d.posts7!=null?`+${v(d.posts7)} bu hafta`:null)}${box(d.posts1,'Bugün paylaşılan')}
   ${box(d.reels,'Toplam Reels')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-ads-refresh]'))return;e.preventDefault();e.stopPropagation();admStatsLoad(true);draw(true)},true);
+/* ---------- Yeni kullanıcı: "Kare'ye başla" kontrol listesi (ana sayfada, ilk 7 gün) ----------
+   Profil fotoğrafı, 3 kişiyi takip, bildirimler, ilk gönderi, arkadaş daveti. Hepsi bitince ya da kapatılınca kaybolur. */
+const OBK=()=>'kare-ob-'+ME();
+function onboardHTML(){try{if(!S.me||Date.now()-(+S.me.t||0)>7*864e5||localStorage.getItem(OBK()))return''}catch(e){return''}
+ const myPosts=(typeof allKnownPosts==='function'?allKnownPosts():[]).some(p=>p.u===ME());
+ let pushOn=true;try{pushOn=NATIVE||webPushState()==='acik'||webPushState()==='yok'}catch(e){}
+ const st=[[okUrl(S.me.av),'Profil fotoğrafı ekle','data-act="edit"'],[arr(S.me,'fol').length>=3,'En az 3 kişiyi takip et','data-go="people" data-sugg="1"'],[pushOn,'Bildirimleri aç','data-act="wpon"'],[myPosts,'İlk gönderini paylaş','data-act="create"'],[S.invN>0,'Bir arkadaşını davet et','data-act="invite"']];
+ const done=st.filter(x=>x[0]).length;if(done===st.length){try{localStorage.setItem(OBK(),'1')}catch(e){}return''}
+ return `<div class="obc"><div class="obc-h"><b>Kare'ye başla</b><span>${done}/${st.length}</span><button class="pbn-x" data-act="obx" aria-label="Kapat">${I.x}</button></div><div class="obc-bar"><i style="width:${done/st.length*100}%"></i></div>
+  ${st.map(([ok,t,a])=>`<button class="obc-r${ok?' ok':''}" ${ok?'disabled':a}><i>${ok?'✓':''}</i><span>${t}</span>${ok?'':I.fwd}</button>`).join('')}</div>`}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="obx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(OBK(),'1')}catch(_){}draw(true)},true);
+setTimeout(()=>{if(ME()&&S.me&&Date.now()-(+S.me.t||0)<7*864e5)inviteCount()},6000);

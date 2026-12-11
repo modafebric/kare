@@ -330,3 +330,7 @@ body.kb .tmodal{padding-bottom:10px}
 .invbtns{display:flex;gap:8px;margin-top:10px}.invbtns .btn{flex:1}
 .ads{margin:12px 16px 6px;padding:14px;border-radius:18px;background:var(--soft)}.ads-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ads-h button{font-size:18px;width:32px;height:32px}
 .ads-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ads-b{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ads-b b{font-size:22px;letter-spacing:-.02em}.ads-b span{font-size:12.5px;color:var(--mute)}.ads-b small{font-size:11.5px;color:#22a55a}
+.obc{margin:6px 14px 14px;padding:14px;border-radius:18px;background:var(--soft)}.obc-h{display:flex;align-items:center;gap:8px}.obc-h b{flex:1;font-size:16px}.obc-h span{font-size:13px;color:var(--mute)}
+.obc-bar{height:6px;border-radius:6px;background:var(--line);margin:10px 0 6px;overflow:hidden}.obc-bar i{display:block;height:100%;background:linear-gradient(90deg,#8b3dff,#e0246b);border-radius:6px;transition:width .4s}
+.obc-r{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;text-align:left;font-size:14.5px}.obc-r i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}.obc-r span{flex:1}.obc-r .i{width:16px;height:16px;opacity:.5}
+.obc-r.ok{opacity:.55}.obc-r.ok i{background:#22a55a;border-color:#22a55a;color:#fff}.obc-r.ok span{text-decoration:line-through}
