@@ -198,7 +198,7 @@ async function upload(file,onp){
 const uploadBlob=(blob,onp)=>{blob.preprocessed=true;return upload(blob,onp)};
 /* iPhone: a file input that is not in the page can be garbage-collected while the photo picker is open, so the chosen photo never arrives. Keep it attached until it answers. */
 let PICK_I=null;
-function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{PICK_I?.remove();const i=document.createElement('input');PICK_I=i;i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';i.setAttribute('aria-hidden','true');i.tabIndex=-1;let done=false;const fin=fs=>{if(done)return;done=true;res(fs);setTimeout(()=>{i.remove();if(PICK_I===i)PICK_I=null},1000)};i.addEventListener('change',()=>fin([...(i.files||[])]));i.addEventListener('input',()=>{if(i.files?.length)fin([...i.files])});i.addEventListener('cancel',()=>fin([]));document.body.appendChild(i);i.click()})}
+function pick(multi,accept='image/*,video/*',capture){return new Promise(res=>{PICK_I?.remove();const i=document.createElement('input');PICK_I=i;i.type='file';i.accept=accept;i.multiple=!!multi;if(capture)i.setAttribute('capture',capture);i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';i.setAttribute('aria-hidden','true');i.tabIndex=-1;let done=false;const fin=fs=>{if(done)return;done=true;try{if(typeof prepVideo==='function')fs.forEach(f=>prepVideo(f))}catch(_){}res(fs);setTimeout(()=>{i.remove();if(PICK_I===i)PICK_I=null},1000)};i.addEventListener('change',()=>fin([...(i.files||[])]));i.addEventListener('input',()=>{if(i.files?.length)fin([...i.files])});i.addEventListener('cancel',()=>fin([]));document.body.appendChild(i);i.click()})}
 
 /* ---------- photo pipeline: adjustments baked into pixels ---------- */
 const ADJ=[['b','Parlaklık'],['c','Kontrast'],['s','Doygunluk'],['w','Sıcaklık'],['f','Solgunluk'],['h','Vurgular'],['v','Vinyet'],['sh','Netlik']];
@@ -652,7 +652,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -1539,7 +1539,7 @@ async function openCamera(mode,opts={}){
  /* --- finish / close --- */
  const shut=()=>{if(C.dead)return;C.dead=true;AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua)C.mua.pause();G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
  const thumbOfFile=async f=>{try{if(f.type.startsWith('image/')){const im=await fileImage(f),c=document.createElement('canvas');c.width=c.height=96;const k=Math.max(96/im.width,96/im.height);c.getContext('2d').drawImage(im,(96-im.width*k)/2,(96-im.height*k)/2,im.width*k,im.height*k);S.camThumb=c.toDataURL('image/jpeg',.7)}}catch(e){}};
- const route=(files,mode,mu)=>{const back=()=>openCamera(mode,opts);if(mode==='story')return addStory({file:files[0],back,ov:opts.ov?opts.ov.map(o=>({...o})):undefined});if(mode==='post')return newPost(files);return newReel(files[0],mu)};
+ const route=(files,mode,mu)=>{try{if(typeof prepVideo==='function')files.forEach(f=>prepVideo(f))}catch(_){}const back=()=>openCamera(mode,opts);if(mode==='story')return addStory({file:files[0],back,ov:opts.ov?opts.ov.map(o=>({...o})):undefined});if(mode==='post')return newPost(files);return newReel(files[0],mu)};
  async function finish(file){if(C.dead)return;if(file.size>95e6)return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(file);const m=C.mode,mu=C.mu;shut();route([file],m,mu)}
  const gallery=async()=>{const m=C.mode,mu=C.mu;const files=await pick(m==='post',m==='reel'?'video/*':'image/*,video/*');if(!files.length)return;if(files.some(f=>f.size>95e6))return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(files[0]);shut();route(m==='post'?files:[files[0]],m,mu)};
  const vis=()=>{if(document.hidden){if(C.rec)recStop();return}if(C.dead)return;const tr=C.vstream?.getVideoTracks()[0];if(!tr||tr.readyState==='ended'||tr.muted)return start();if(vid.paused)vid.play().catch(()=>{})};document.addEventListener('visibilitychange',vis);
@@ -2860,7 +2860,7 @@ let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()
 let MB_P=null;
 const mbLoad=()=>MB_P||(MB_P=import(new URL('lib/mediabunny.mjs',document.baseURI).href).catch(e=>{MB_P=null;throw e}));
 const fastVideoOk=()=>typeof VideoEncoder!=='undefined'&&typeof VideoDecoder!=='undefined'&&typeof VideoFrame!=='undefined';
-async function fastVideo(file,onp){
+async function fastVideoRun(file,onp){
  if(!file||!String(file.type||'').startsWith('video/')||file.preprocessed||!fastVideoOk())return file;
  if(file.size<5e6&&/mp4/i.test(file.type))return file; // zaten küçük ve uyumlu
  const t0=performance.now();let conv=null,timer=null;
@@ -2883,6 +2883,13 @@ async function fastVideo(file,onp){
   return out}
  catch(e){console.warn('KARE video küçültme atlandı:',e);try{window.Sentry?.captureException(e,{tags:{alan:'video-kucultme'}})}catch(_){}return file}
  finally{clearTimeout(timer)}}
+/* Arka planda başlat: video seçildiği anda küçültme başlar, kullanıcı açıklama yazarken biter.
+   Yükleme anında hazırsa hiç beklenmez; hâlâ sürüyorsa kaldığı yerden ilerleme gösterilir. Videolar sırayla işlenir. */
+const FV=new WeakMap();let FVQ=Promise.resolve();
+const fvWorth=f=>f&&String(f.type||'').startsWith('video/')&&!f.preprocessed&&fastVideoOk()&&!(f.size<5e6&&/mp4/i.test(f.type));
+function prepVideo(f){if(!fvWorth(f))return null;let st=FV.get(f);if(st)return st.pr;st={p:0,subs:new Set()};
+ st.pr=FVQ=FVQ.catch(()=>{}).then(()=>fastVideoRun(f,p=>{st.p=p;st.subs.forEach(fn=>{try{fn(p)}catch(_){}})}));FV.set(f,st);mbLoad().catch(()=>{});return st.pr}
+async function fastVideo(f,onp){if(!fvWorth(f))return f;prepVideo(f);const st=FV.get(f);if(!st)return f;if(onp){onp(st.p);st.subs.add(onp)}try{return await st.pr}finally{if(onp)st.subs.delete(onp)}}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

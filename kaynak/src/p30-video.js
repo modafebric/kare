@@ -5,7 +5,7 @@
 let MB_P=null;
 const mbLoad=()=>MB_P||(MB_P=import(new URL('lib/mediabunny.mjs',document.baseURI).href).catch(e=>{MB_P=null;throw e}));
 const fastVideoOk=()=>typeof VideoEncoder!=='undefined'&&typeof VideoDecoder!=='undefined'&&typeof VideoFrame!=='undefined';
-async function fastVideo(file,onp){
+async function fastVideoRun(file,onp){
  if(!file||!String(file.type||'').startsWith('video/')||file.preprocessed||!fastVideoOk())return file;
  if(file.size<5e6&&/mp4/i.test(file.type))return file; // zaten küçük ve uyumlu
  const t0=performance.now();let conv=null,timer=null;
@@ -28,3 +28,10 @@ async function fastVideo(file,onp){
   return out}
  catch(e){console.warn('KARE video küçültme atlandı:',e);try{window.Sentry?.captureException(e,{tags:{alan:'video-kucultme'}})}catch(_){}return file}
  finally{clearTimeout(timer)}}
+/* Arka planda başlat: video seçildiği anda küçültme başlar, kullanıcı açıklama yazarken biter.
+   Yükleme anında hazırsa hiç beklenmez; hâlâ sürüyorsa kaldığı yerden ilerleme gösterilir. Videolar sırayla işlenir. */
+const FV=new WeakMap();let FVQ=Promise.resolve();
+const fvWorth=f=>f&&String(f.type||'').startsWith('video/')&&!f.preprocessed&&fastVideoOk()&&!(f.size<5e6&&/mp4/i.test(f.type));
+function prepVideo(f){if(!fvWorth(f))return null;let st=FV.get(f);if(st)return st.pr;st={p:0,subs:new Set()};
+ st.pr=FVQ=FVQ.catch(()=>{}).then(()=>fastVideoRun(f,p=>{st.p=p;st.subs.forEach(fn=>{try{fn(p)}catch(_){}})}));FV.set(f,st);mbLoad().catch(()=>{});return st.pr}
+async function fastVideo(f,onp){if(!fvWorth(f))return f;prepVideo(f);const st=FV.get(f);if(!st)return f;if(onp){onp(st.p);st.subs.add(onp)}try{return await st.pr}finally{if(onp)st.subs.delete(onp)}}
