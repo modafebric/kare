@@ -43,12 +43,12 @@ async function kcJoinSheet(refresh){
 async function kcDetail(id,refresh){
  const s=sheet('Zaman kapsülü',`<div class="kc-top"><h3 id="kc-title">Yükleniyor…</h3><button class="btn" data-kc-add>＋ Anı ekle</button></div><div id="kc-lock" class="kc-lock">Kapsül bilgileri yükleniyor…</div><div class="kc-items" id="kc-items"></div>`);
  if(!S.api?.capsuleWatch||!S.api?.capsuleAddItem){s.querySelector('#kc-lock').textContent='Kapsül veri servisi henüz bağlanmadı.';return}
- let off=null,dead=false;
- const render=x=>{if(dead||!x)return;s.querySelector('#kc-title').textContent=x.title||'Zaman kapsülü';const locked=Number(x.openAt)>Date.now();s.querySelector('#kc-lock').innerHTML=locked?`🔒<strong>Bu kapsül henüz kapalı</strong><span>${esc(kcDate(x.openAt))} tarihinde açılacak.</span>`:'🔓<strong>Kapsül açıldı</strong><span>Anılarınız artık görüntülenebilir.</span>';
+ let off=null,dead=false,openAt=0;
+ const render=x=>{if(dead||!x)return;s.querySelector('#kc-title').textContent=x.title||'Zaman kapsülü';openAt=Number(x.openAt)||0;const locked=openAt>Date.now();s.querySelector('#kc-lock').innerHTML=locked?`🔒<strong>Bu kapsül henüz kapalı</strong><span>${esc(kcDate(x.openAt))} tarihinde açılacak.</span>`:'🔓<strong>Kapsül açıldı</strong><span>Anılarınız artık görüntülenebilir.</span>';
   const items=x.items||[];s.querySelector('#kc-items').innerHTML=items.map(it=>`<article class="kc-item">${it.type==='image'?'<img loading="lazy" src="'+esc(it.url)+'" alt="Kapsüle eklenen fotoğraf">':it.type==='video'?'<video controls playsinline preload="metadata" src="'+esc(it.url)+'"></video>':''}<p>${esc(it.caption||'')}</p><small class="mute">${esc(it.byName||'Bir üye')} · ${kcDate(it.createdAt||Date.now())}</small></article>`).join('')||'<div class="kc-empty">Henüz anı eklenmemiş.</div>';
   s.querySelector('[data-kc-add]').hidden=!!locked;
  };
  try{off=S.api.capsuleWatch(id,render)}catch(e){s.querySelector('#kc-lock').textContent='Kapsül açılamadı.'}
- s.addEventListener('click',async e=>{if(!e.target.closest('[data-kc-add]'))return;if(Number(s.dataset.openAt)>Date.now())return toast('Kapsül açılmadan yeni anı eklenemez');const files=await pick(true,'image/*,video/*');if(!files?.length)return;for(const f of files.slice(0,5)){if(tooBig(f)){toast('95 MB üzerindeki dosya atlandı');continue}try{const u=await upload(f);if(u?.url)await S.api.capsuleAddItem(id,{url:u.url,type:f.type.startsWith('video/')?'video':'image',caption:''})}catch(er){err(er)}}});
+ s.addEventListener('click',async e=>{if(!e.target.closest('[data-kc-add]'))return;if(openAt>Date.now())return toast('Kapsül açılmadan yeni anı eklenemez');const files=await pick(true,'image/*,video/*');if(!files?.length)return;for(const f of files.slice(0,5)){if(tooBig(f)){toast('95 MB üzerindeki dosya atlandı');continue}try{await S.api.capsuleAddItem(id,f,{type:f.type.startsWith('video/')?'video':'image',caption:''})}catch(er){err(er)}}});
  const old=s.onclose;s.onclose=()=>{dead=true;off?.();old?.()};
 }
