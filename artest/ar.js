@@ -16,12 +16,12 @@ const [BASE, VID, OUT] = process.argv.slice(2);
   fs.mkdirSync(OUT, { recursive: true });
   const keys = (process.env.KEYS || 'glasses,crown,dog,cat,hearts,halo,devil,neon,makeup,beauty').split(',');
   for (const k of keys) {
-    await c('[data-t=arfx]'); await pg.waitForTimeout(500);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.locator('[data-t=arfx]').first().click({ timeout: 8000, force: true }); await pg.waitForTimeout(600);
     await pg.locator(`[data-ar-pick="${k}"]`).click(); 
     for (let i = 0; i < 40; i++) { await pg.waitForTimeout(500); const ok = await pg.evaluate(() => { const c = document.querySelector('#carfx'); if (!c) return false; const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < x.length; i += 400) if (x[i] > 0) return true; return false }); if (ok) break }
     await pg.waitForTimeout(1200);
     await pg.locator('#cview').screenshot({ path: `${OUT}/${k}.jpg`, type: 'jpeg', quality: 80 });
-    console.log('efekt', k);
+    console.log('efekt', k, JSON.stringify(errs.splice(0)));
   }
   // fotoğraf çek: efekt fotoğrafa da işlenmeli
   await pg.locator('#cshut').click(); await pg.waitForTimeout(3500); await pg.screenshot({ path: `${OUT}/cekim.jpg`, type: 'jpeg', quality: 70 });
