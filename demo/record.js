@@ -11,11 +11,11 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await pg.addInitScript({ path: MOCK }); await pg.addInitScript(TAP);
   const marks = [], t0 = Date.now(), mark = n => marks.push([n, (Date.now() - t0) / 1000]); const wait = ms => pg.waitForTimeout(ms);
-  const tap = async (sel, w = 900) => { console.log('tap', sel); const el = pg.locator(sel).first; await el.waitFor({ state: 'visible', timeout: 5000 }); await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.click(x, y); await wait(w); };
+  const tap = async (sel, w = 900) => { console.log('tap', sel); const el = pg.locator(sel).first(); await el.waitFor({ state: 'visible', timeout: 5000 }); await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.click(x, y); await wait(w); };
   const smooth = (dy, ms) => pg.evaluate(([dy, ms]) => new Promise(r => { const s = scrollY, t0 = performance.now(); const f = t => { const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; scrollTo(0, s + dy * e); k < 1 ? requestAnimationFrame(f) : r() }; requestAnimationFrame(f) }), [dy, ms]);
   await pg.goto(BASE); await wait(2200); mark('akış'); await wait(800);
   await smooth(1500, 3200); await wait(500); await smooth(-1500, 1600); await wait(500);
-  mark('beğeni'); const m = pg.locator('.post[data-id=p1] .media').first; await m.scrollIntoViewIfNeeded(); let bb = await m.boundingBox();
+  mark('beğeni'); const m = pg.locator('.post[data-id=p1] .media').first(); await m.scrollIntoViewIfNeeded(); let bb = await m.boundingBox();
   const x = bb.x + bb.width / 2, y = bb.y + Math.min(bb.height, H - bb.y - 60) / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.dblclick(x, y); await wait(1600);
   await pg.evaluate(() => scrollTo({ top: 0, behavior: 'smooth' })); await wait(700);
   mark('hikâye'); await tap('[data-story=elif]', 3200); await pg.mouse.click(W * .85, H * .5); await wait(2600); await pg.keyboard.press('Escape'); await wait(900);
@@ -24,7 +24,7 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
   mark('mesaj'); await tap('[data-go=chat][data-a=me_zeynep]', 1300); await tap('#cin', 300);
   await pg.keyboard.type('Merhaba! Şehir fotoğrafın çok güzel 😍', { delay: 55 }); await wait(400); await pg.keyboard.press('Enter'); await wait(1500);
   await pg.evaluate(() => window.__demoReply('me_zeynep', 'Teşekkürler! 🧡 Bir dahaki sefere birlikte çekelim 📸', 'zeynep')); await wait(2800);
-  for (let i = 0; i < 3 && !(await pg.locator('[data-tab=reels]').first.isVisible()); i++) await tap('[data-back]:visible', 700);
+  for (let i = 0; i < 3 && !(await pg.locator('[data-tab=reels]').first().isVisible()); i++) await tap('[data-back]:visible', 700);
   mark('klipler'); await tap('[data-tab=reels]', 5000); await pg.mouse.move(W / 2, H * .6); await pg.mouse.wheel(0, 700); await wait(4200);
   mark('keşfet'); await tap('[data-tab=explore]', 2600); mark('son');
   await ctx.close(); await b.close();
