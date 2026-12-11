@@ -22,5 +22,7 @@ jobs:
         run: python3 kaynak/build.py ..
       - name: Validate generated JavaScript
         run: node --check app.js
+      - name: Check duplicate top-level declarations
+        run: python3 kaynak/check_dupes.py
       - name: Verify compiled files are not committed by CI
         run: git status --short

@@ -4,6 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
+- [x] GPT **Çift tanım denetimi:** kaynak/src/p*.js dosyalarında aynı global function/const/let/class adının tekrar tanımlanmasını CI'da yakala. (`kaynak/check_dupes.py`, `.github/workflows/gpt-quality.yml`)
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
       hesap kimliği (`ME()`) eklenmeli; eski anahtardan bir kerelik taşıma yapılmalı.
