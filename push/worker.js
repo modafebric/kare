@@ -254,6 +254,6 @@ export default {
     try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
     let b;
     try { b = await req.json(); } catch (e) { return json({ hata: 'istek' }, 400, origin); }
-    try { const r = await handle(env, uid, b, ctx); return json(typeof r === 'object' ? { ok: true, ...r } : { ok: true, gonderilen: r }, 200, origin); } catch (e) { return json({ hata: String(e.message || e) }, 500, origin); }
+    try { const r = await handle(env, uid, b, ctx); try { console.log(JSON.stringify({ tur: b && b.t, gonderilen: r && r.gonderilen, cihaz: r && r.cihaz, neden: r && r.neden, hata: r && r.hata ? String(r.hata).slice(0, 120) : '' })); } catch (_) {} return json(typeof r === 'object' ? { ok: true, ...r } : { ok: true, gonderilen: r }, 200, origin); } catch (e) { console.error('kare-push hata', b && b.t, String(e && e.message || e)); return json({ hata: String(e.message || e) }, 500, origin); }
   },
 };
