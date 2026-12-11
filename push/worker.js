@@ -15,7 +15,7 @@ const NOTIF = {
   coacc: 'ortak gönderi davetini kabul etti', tag: 'seni bir gönderide etiketledi',
   follow: 'seni takip etmeye başladı', req: 'seni takip etmek istiyor', acc: 'takip isteğini kabul etti',
   repost: 'gönderini yeniden paylaştı', slike: 'hikâyeni beğendi', smention: 'hikâyesinde senden bahsetti',
-  ans: 'hikâyene yanıt verdi', wave: 'sana el salladı 👋', join: 'davetinle Kare\'ye katıldı 🎉',
+  ans: 'hikâyene yanıt verdi', wave: 'sana el salladı 👋', remix: 'klibini remixledi 🎬', join: 'davetinle Kare\'ye katıldı 🎉',
 };
 const MSG = { img: '📷 Fotoğraf', video: '🎥 Video', voice: '🎤 Sesli mesaj', post: 'Bir gönderi paylaştı',
   reel: 'Bir reels paylaştı', story: 'Bir hikâyeye yanıt verdi', poll: '📊 Anket', call: '📞 Arama', gif: 'GIF', sticker: 'Çıkartma' };

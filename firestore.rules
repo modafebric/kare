@@ -137,7 +137,7 @@ service cloud.firestore {
         allow read, delete: if signed() && uid == me();
         allow create: if active() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
           && request.resource.data.keys().hasOnly(['k', 'p', 'x', 'th', 'from', 't'])
-          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans', 'join', 'wave']
+          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans', 'join', 'wave', 'remix']
           && (!(request.resource.data.k in ['follow', 'req']) || uid in userDoc(me()).get('fol', []))
           && (request.resource.data.k != 'acc' || uid in userDoc(me()).get('ok', []))
           && (request.resource.data.k != 'join' || userDoc(me()).get('ref', '') == uid)
@@ -165,7 +165,8 @@ service cloud.firestore {
         && (request.resource.data.rt == 0 || (request.resource.data.rt == request.resource.data.t && request.resource.data.kind == 'reel' && !isPrivate()))
         && request.resource.data.keys().size() <= 30 && request.resource.data.get('media', []).size() <= 20 && request.resource.data.get('tags', []).size() <= 30
         && request.resource.data.get('pp', []).size() <= 20 && request.resource.data.get('pu', []).size() <= 20
-        && request.resource.data.get('loc', '').size() <= 60 && request.resource.data.get('alt', '').size() <= 200;
+        && request.resource.data.get('loc', '').size() <= 60 && request.resource.data.get('alt', '').size() <= 200
+        && (!('rmx' in request.resource.data) || (request.resource.data.rmx.keys().hasOnly(['p', 'u']) && request.resource.data.rmx.p is string && request.resource.data.rmx.p.size() <= 64 && request.resource.data.rmx.u is string && request.resource.data.rmx.u.size() <= 64 && request.resource.data.kind == 'reel'));
       allow delete: if signed() && (resource.data.u == me() || isAdmin());
       allow update: if signed() && (
         (resource.data.u == me() && changed().hasOnly(['cap', 'loc', 'arc', 'pt', 'rt', 'pub', 'tags', 'alt', 'hl', 'nc', 'pin', 'ptags', 'top'])

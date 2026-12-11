@@ -24,3 +24,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-avz]');if(
  ['pointerup','pointercancel','pointerleave','scroll'].forEach(k=>document.addEventListener(k,clear,true));
  document.addEventListener('click',e=>{if(fired&&e.target.closest('[data-avlp]')){e.preventDefault();e.stopPropagation();fired=false}},true);
  document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-avlp]'))e.preventDefault()},true)})();
+
+/* ---------- Mesaj taslakları: yazıp gönderilmeyen mesaj sohbete geri dönünce yerinde durur ---------- */
+const CD_K=cid=>'kare-cd-'+ME()+'-'+cid;
+function chatDraft(cid){try{return localStorage.getItem(CD_K(cid))||''}catch(e){return ''}}
+function chatDraftSet(cid,v){try{v=String(v||'').slice(0,1000);v.trim()?localStorage.setItem(CD_K(cid),v):localStorage.removeItem(CD_K(cid))}catch(e){}}
+let CD_T=0;
+document.addEventListener('input',e=>{if(e.target.id!=='cin'||cur.v!=='chat')return;const cid=cur.a,v=e.target.value;clearTimeout(CD_T);CD_T=setTimeout(()=>chatDraftSet(cid,v),250)});
+document.addEventListener('submit',e=>{if(e.target.id==='cform'&&cur.v==='chat'){clearTimeout(CD_T);chatDraftSet(cur.a,'')}},true);
+/* sohbet açıldığında taslağı geri koy (yalnızca kutu boşsa) */
+new MutationObserver(()=>{const i=document.getElementById('cin');if(!i||cur.v!=='chat'||i.dataset.cd===cur.a)return;i.dataset.cd=cur.a;if(!i.value){const d=chatDraft(cur.a);if(d){i.value=d}}}).observe(document.body,{childList:true,subtree:true});
