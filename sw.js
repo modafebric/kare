@@ -1,4 +1,4 @@
-const C='kare-da48e405';
+const C='kare-978c01f0';
 const CORE=['./','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'no-cache'}))).then(()=>c.match('./')).then(r=>r&&r.text()).then(h=>h&&c.addAll([...h.matchAll(/(?:src|href)="(app\.(?:js|css)\?v=\w+)"/g)].map(m=>'./'+m[1])))).catch(()=>{}))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
@@ -20,3 +20,14 @@ self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_)
  e.waitUntil(self.registration.showNotification(n.title||'Kare',opt).catch(()=>self.registration.showNotification(n.title||'Kare',{body:n.body||'Yeni bildirim',data:{link}})))});
 self.addEventListener('notificationclick',e=>{e.notification.close();const d=e.notification.data||{};let url=d.link||'./';if(d.c)url='./#c-'+d.c;
  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const w=cs.find(c=>c.url.includes('/kare'));if(w){w.postMessage({kare:'open',url,c:d.c,p:d.p,u:d.u});return w.focus()}return self.clients.openWindow(url)}))});
+/* ---------- Bildirim aboneliğini kendi kendine onar ----------
+   Tarayıcı aboneliği yenilediğinde ya da düşürdüğünde, uygulama açılmasa bile yeni abonelik alınıp sunucuya bildirilir. */
+const kvGet=()=>new Promise(res=>{try{const r=indexedDB.open('kare-push',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{const db=r.result;try{const q=db.transaction('kv').objectStore('kv').get('me');q.onsuccess=()=>{res(q.result||null);db.close()};q.onerror=()=>{res(null);db.close()}}catch(e){res(null)}}}catch(e){res(null)}});
+const kvPut=v=>new Promise(res=>{try{const r=indexedDB.open('kare-push',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res();r.onsuccess=()=>{const db=r.result;const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,'me');t.oncomplete=()=>{db.close();res()};t.onerror=()=>{db.close();res()}}}catch(e){res()}});
+const b64k=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='==='.slice((s.length+3)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function pushHeal(newSub){const st=await kvGet();if(!st||!st.uid||!st.rk||!st.url)return;
+ let sub=newSub;try{if(!sub)sub=await self.registration.pushManager.getSubscription();if(!sub&&st.key)sub=await self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64k(st.key)})}catch(e){return}
+ if(!sub)return;const js=JSON.stringify(sub.toJSON());if(js===st.sub)return;
+ try{const r=await fetch(st.url+'/resub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:st.uid,rk:st.rk,old:st.sub,sub:js})});if(r.ok)await kvPut({...st,sub:js})}catch(e){}}
+self.addEventListener('pushsubscriptionchange',e=>e.waitUntil(pushHeal(e.newSubscription||null)));
+self.addEventListener('push',e=>e.waitUntil(new Promise(r=>setTimeout(r,50)).then(()=>pushHeal()).catch(()=>{})));

@@ -337,6 +337,25 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, ad: 'Kare bildirim sunucusu' }, 200, origin);
+    /* servis çalışanı aboneliği yeniledi: cihaz anahtarıyla (rk) doğrulanır, Firebase oturumu gerekmez */
+    if (req.method === 'POST' && url.pathname === '/resub') {
+      try {
+        const b = await req.json();
+        if (!/^[A-Za-z0-9]{1,64}$/.test(b.uid || '') || typeof b.rk !== 'string' || b.rk.length < 20 || b.rk.length > 64 || typeof b.sub !== 'string' || b.sub.length > 1000) return json({ hata: 'geçersiz' }, 400, origin);
+        const ns = JSON.parse(b.sub); const u = new URL(ns.endpoint);
+        if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname) || !ns.keys?.p256dh || !ns.keys?.auth) return json({ hata: 'geçersiz abonelik' }, 400, origin);
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', te(b.rk)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+        const push = await getDoc(env, `users/${b.uid}/priv/push`);
+        if (!arr(push, 'rks').includes(h)) return json({ hata: 'yetkisiz' }, 403, origin);
+        const at = await accessToken(env);
+        const tr = [{ fieldPath: 'subs', appendMissingElements: { values: [{ stringValue: b.sub }] } }];
+        if (typeof b.old === 'string' && b.old && b.old !== b.sub) tr.unshift({ fieldPath: 'subs', removeAllFromArray: { values: [{ stringValue: b.old }] } });
+        await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, { method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+          body: JSON.stringify({ writes: tr.map((t) => ({ transform: { document: `projects/${PROJECT}/databases/(default)/documents/users/${b.uid}/priv/push`, fieldTransforms: [t] } })) }) });
+        console.log(JSON.stringify({ tur: 'resub', ok: true }));
+        return json({ ok: true }, 200, origin);
+      } catch (e) { return json({ hata: 'resub' }, 500, origin); }
+    }
     if (req.method === 'GET' && url.pathname === '/vapid') { try { return json({ pub: (await vapid(env)).pub }, 200, origin); } catch (e) { return json({ hata: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST' || url.pathname !== '/n') return json({ hata: 'yok' }, 404, origin);
     let uid;

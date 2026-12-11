@@ -38,8 +38,8 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
   if(!sub){try{sub=await reg.pushManager.subscribe(opts)}catch(e1){if(!wpAbort(e1))throw e1;await new Promise(r=>setTimeout(r,1500));sub=await reg.pushManager.subscribe(opts)}}
   const js=JSON.stringify(sub.toJSON());let old=null;try{old=localStorage.getItem(wpSubKey())}catch(e){}
   if(old&&old!==js)S.api.dropPushSub?.(old).catch(()=>{});
-  if(old!==js||!silent||Date.now()-(+localStorage.getItem(wpSubKey()+'-t')||0)>864e5){await S.api.savePushSub(js);try{localStorage.setItem(wpSubKey()+'-t',Date.now())}catch(e){}}
-  S.pushSub=js;try{localStorage.setItem(wpSubKey(),js);localStorage.setItem(wpKey(),sub.endpoint.slice(-12))}catch(e){}
+  if(old!==js||!silent||Date.now()-(+localStorage.getItem(wpSubKey()+'-t')||0)>864e5){const rk=await pushRk();await S.api.savePushSub(js,rk.h);try{localStorage.setItem(wpSubKey()+'-t',Date.now())}catch(e){}}
+  S.pushSub=js;pushIdbSave(js).catch(()=>{});try{localStorage.setItem(wpSubKey(),js);localStorage.setItem(wpKey(),sub.endpoint.slice(-12))}catch(e){}
   if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
  catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp(e);toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
 const wpSubKey=()=>'kare-wps-'+ME();
@@ -105,3 +105,13 @@ try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare===
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
+
+/* ---------- Bildirim aboneliğini kendi kendine onarma ----------
+   Tarayıcı aboneliği yenilerse (pushsubscriptionchange) ya da iptal ederse, servis çalışanı uygulama açılmadan
+   yeni aboneliği alıp sunucuya bildirir. Kimlik için cihaza özel gizli anahtar (rk) kullanılır; sunucuda yalnızca özeti (SHA-256) saklanır. */
+async function pushRk(){const k='kare-rk-'+ME();let rk=null;try{rk=localStorage.getItem(k)}catch(e){}
+ if(!rk){const a=crypto.getRandomValues(new Uint8Array(24));rk=btoa(String.fromCharCode(...a)).replace(/[+/=]/g,c=>({'+':'-','/':'_','=':''}[c]));try{localStorage.setItem(k,rk)}catch(e){}}
+ const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rk)))].map(x=>x.toString(16).padStart(2,'0')).join('');return{rk,h}}
+function pushIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('kare-push',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function pushIdbSave(js){const u=await pushUrl();if(!u||!VAPID_K)return;const {rk}=await pushRk();const db=await pushIdb();
+ await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put({uid:ME(),rk,sub:js,url:u,key:btoa(String.fromCharCode(...VAPID_K)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},'me');t.oncomplete=res;t.onerror=()=>rej(t.error)});db.close()}

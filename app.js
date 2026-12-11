@@ -344,7 +344,7 @@ async function firebaseApi(slot=0){
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
   setChatPresence:c=>setDoc(doc(db,'users',uid(),'priv','push'),{in:c?{c:String(c).slice(0,128),t:Date.now()}:deleteField()},{merge:true}),
-  savePushSub:sub=>setDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayUnion(String(sub).slice(0,1000)),plat:'webpush',t:Date.now()},{merge:true}),
+  savePushSub:(sub,rkh)=>setDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayUnion(String(sub).slice(0,1000)),...(rkh?{rks:arrayUnion(String(rkh).slice(0,64))}:{}),plat:'webpush',t:Date.now()},{merge:true}),
   dropPushSub:sub=>updateDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayRemove(String(sub))}),
   dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
   idToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(null),
@@ -669,7 +669,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -2811,8 +2811,8 @@ async function webPushEnable(silent){if(!webPushOk()||!ME())return;
   if(!sub){try{sub=await reg.pushManager.subscribe(opts)}catch(e1){if(!wpAbort(e1))throw e1;await new Promise(r=>setTimeout(r,1500));sub=await reg.pushManager.subscribe(opts)}}
   const js=JSON.stringify(sub.toJSON());let old=null;try{old=localStorage.getItem(wpSubKey())}catch(e){}
   if(old&&old!==js)S.api.dropPushSub?.(old).catch(()=>{});
-  if(old!==js||!silent||Date.now()-(+localStorage.getItem(wpSubKey()+'-t')||0)>864e5){await S.api.savePushSub(js);try{localStorage.setItem(wpSubKey()+'-t',Date.now())}catch(e){}}
-  S.pushSub=js;try{localStorage.setItem(wpSubKey(),js);localStorage.setItem(wpKey(),sub.endpoint.slice(-12))}catch(e){}
+  if(old!==js||!silent||Date.now()-(+localStorage.getItem(wpSubKey()+'-t')||0)>864e5){const rk=await pushRk();await S.api.savePushSub(js,rk.h);try{localStorage.setItem(wpSubKey()+'-t',Date.now())}catch(e){}}
+  S.pushSub=js;pushIdbSave(js).catch(()=>{});try{localStorage.setItem(wpSubKey(),js);localStorage.setItem(wpKey(),sub.endpoint.slice(-12))}catch(e){}
   if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
  catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp(e);toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
 const wpSubKey=()=>'kare-wps-'+ME();
@@ -2878,6 +2878,16 @@ try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare===
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
+
+/* ---------- Bildirim aboneliğini kendi kendine onarma ----------
+   Tarayıcı aboneliği yenilerse (pushsubscriptionchange) ya da iptal ederse, servis çalışanı uygulama açılmadan
+   yeni aboneliği alıp sunucuya bildirir. Kimlik için cihaza özel gizli anahtar (rk) kullanılır; sunucuda yalnızca özeti (SHA-256) saklanır. */
+async function pushRk(){const k='kare-rk-'+ME();let rk=null;try{rk=localStorage.getItem(k)}catch(e){}
+ if(!rk){const a=crypto.getRandomValues(new Uint8Array(24));rk=btoa(String.fromCharCode(...a)).replace(/[+/=]/g,c=>({'+':'-','/':'_','=':''}[c]));try{localStorage.setItem(k,rk)}catch(e){}}
+ const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rk)))].map(x=>x.toString(16).padStart(2,'0')).join('');return{rk,h}}
+function pushIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('kare-push',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function pushIdbSave(js){const u=await pushUrl();if(!u||!VAPID_K)return;const {rk}=await pushRk();const db=await pushIdb();
+ await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put({uid:ME(),rk,sub:js,url:u,key:btoa(String.fromCharCode(...VAPID_K)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},'me');t.oncomplete=res;t.onerror=()=>rej(t.error)});db.close()}
 
 /* ---------- Telefonda video sığdırma ----------
    mediabunny (lib/, açık kaynak, MPL-2.0) + WebCodecs: video telefonun kendi video çipinde 720p H.264'e çevrilir.
