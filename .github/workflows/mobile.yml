@@ -64,13 +64,16 @@ jobs:
           import glob,shutil
           d='android/app/src/main/java/com/modafebric/kare'
           os.makedirs(d,exist_ok=True)
+          src=sorted(glob.glob('yerli/android/*.java'))
+          assert len(src)>=3 and any(x.endswith('MainActivity.java') for x in src), 'yerli Android kodu bulunamadı: '+str(src)
           for f in glob.glob(d+'/MainActivity.*'): os.remove(f)
-          for f in glob.glob('yerli/android/*.java'): shutil.copy(f,d)
+          for f in src: shutil.copy(f,d)
           s=open(p).read()
           act='<activity android:name=".CiftKameraActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AppCompat.NoActionBar" android:configChanges="orientation|screenSize|keyboardHidden" />'
           if 'CiftKameraActivity' not in s: s=s.replace('</application>','    '+act+'\n    </application>',1)
           open(p,'w').write(s)
-          print('yerli kod eklendi:',os.listdir(d))
+          got=os.listdir(d);print('yerli kod eklendi:',got)
+          assert 'MainActivity.java' in got and 'CiftKameraPlugin.java' in got and 'CiftKameraActivity.java' in got, got
           PY
           npx cap sync android
       - name: Yükleme anahtarı (şifreli, depoda)
