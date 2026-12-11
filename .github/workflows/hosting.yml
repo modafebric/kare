@@ -1,0 +1,59 @@
+name: Firebase Hosting (kısa adres)
+# Kare'yi github.io'nun yanında kısa bir Firebase adresinde de yayınlar: https://<site>.web.app
+on:
+  push:
+    branches: [main]
+    paths: [index.html, app.js, app.css, sw.js, 'lib/**', manifest.webmanifest, '*.png', gizlilik.html, kosullar.html, push.json, apk.json, .github/workflows/hosting.yml]
+  workflow_dispatch:
+concurrency: { group: hosting, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Araçlar
+        run: npm i -g --silent firebase-tools@14 >/dev/null
+      - name: Site adını ayarla (ilk boş olan alınır)
+        id: site
+        env:
+          P: ${{ steps.auth.outputs.project_id }}
+        run: |
+          for S in kare-sosyal karesosyal kare-sosyal-app kare-tr kare-app-tr; do
+            if firebase hosting:sites:get "$S" --project "$P" >/dev/null 2>&1; then echo "mevcut: $S"; break; fi
+            if firebase hosting:sites:create "$S" --project "$P" --non-interactive >/dev/null 2>&1; then echo "oluşturuldu: $S"; break; fi
+            echo "alınmış: $S"; S=""
+          done
+          [ -n "$S" ] || { echo "::error::Uygun site adı bulunamadı"; exit 1; }
+          echo "s=$S" >> "$GITHUB_OUTPUT"
+          echo "### Kare adresi: https://$S.web.app" >> "$GITHUB_STEP_SUMMARY"
+      - name: Girişe izin verilen alan adlarına ekle
+        env:
+          P: ${{ steps.auth.outputs.project_id }}
+          S: ${{ steps.site.outputs.s }}
+        run: |
+          npm i --silent --no-save google-auth-library@9 >/dev/null
+          T=$(node -e "const {GoogleAuth}=require('google-auth-library');new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']}).getAccessToken().then(t=>console.log(t))")
+          echo "::add-mask::$T"
+          API="https://identitytoolkit.googleapis.com/admin/v2/projects/$P/config"
+          CUR=$(curl -sS --fail-with-body -H "Authorization: Bearer $T" -H "x-goog-user-project: $P" "$API")
+          NEW=$(echo "$CUR" | jq -c --arg a "$S.web.app" --arg b "$S.firebaseapp.com" '{authorizedDomains: ((.authorizedDomains // []) + [$a,$b] | unique)}')
+          curl -sS --fail-with-body -X PATCH -H "Authorization: Bearer $T" -H "x-goog-user-project: $P" -H "Content-Type: application/json" "$API?updateMask=authorizedDomains" -d "$NEW" | jq -c .authorizedDomains
+      - name: Yayınla
+        env:
+          P: ${{ steps.auth.outputs.project_id }}
+          S: ${{ steps.site.outputs.s }}
+        run: |
+          mkdir -p _h/public
+          cp -r index.html app.js app.css sw.js lib manifest.webmanifest *.png gizlilik.html kosullar.html push.json apk.json _h/public/
+          cd _h
+          jq -n --arg s "$S" '{hosting:{site:$s,public:"public",cleanUrls:false,
+            headers:[{source:"**/*.@(html|js|css|json|webmanifest)",headers:[{key:"Cache-Control",value:"no-cache"}]},
+                     {source:"**/*.@(png|jpg|svg|woff2|wasm|task|tflite)",headers:[{key:"Cache-Control",value:"public, max-age=86400"}]}]}}' > firebase.json
+          firebase deploy --only "hosting:$S" --project "$P" --non-interactive
+          curl -sSf -o /dev/null -w "kontrol: %{http_code}\n" "https://$S.web.app/"
