@@ -61,6 +61,15 @@ let sil = 0;
 for (const d of (await db.collection('users').select().get()).docs) { const r = db.doc(`users/${d.id}/notifs/kare-takip`); if ((await r.get()).exists) { await r.delete(); sil++; } }
 console.log('silinen takip bildirimi:', sil);
 
+// 3c) ilk 100 rozeti: kayıt sırasına göre numara (Kare hariç); sayaç meta/sayac.e100
+{
+  const all = (await db.collection('users').get()).docs.filter((d) => d.id !== KARE && d.data().h).sort((a, b) => (+a.data().t || 0) - (+b.data().t || 0));
+  let n = 0;
+  for (const d of all) { n++; if (n > 100) break; if (+d.data().e100 !== n) await d.ref.update({ e100: n }); }
+  await db.doc('meta/sayac').set({ e100: Math.min(n, 100) }, { merge: true });
+  console.log('ilk 100 rozeti:', Math.min(n, 100));
+}
+
 // 4) mevcut kullanıcıları karşıla (worker ile aynı içerik)
 const us = await db.collection('users').get();
 let n = 0;

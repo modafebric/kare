@@ -1129,3 +1129,5 @@ body.kb .tmodal{padding-bottom:10px}
 @keyframes a2zipla{50%{transform:translate(-50%,10px)}}
 .a2ok.ust .a2ok-ok{animation-name:a2zipla2}@keyframes a2zipla2{50%{transform:translate(-50%,-10px)}}
 .vf{display:inline-block;vertical-align:-2px;margin-left:4px;flex:0 0 auto}
+
+.e100{display:inline-block;margin:4px 0 2px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c);white-space:nowrap}

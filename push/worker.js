@@ -385,6 +385,15 @@ async function welcomeNew(env) {
       { update: { name: doc(`chats/${cid}`), fields: fdoc({ m: [KARE, u].sort(), by: KARE, t, last: { x: x.slice(0, 120), k: 't', from: KARE, t }, seen: { [KARE]: t }, acc: { [KARE]: true, [u]: true } }) } },
       { update: { name: doc(`chats/${cid}/msgs/${mid}`), fields: fdoc({ k: 't', x, from: KARE, t }) } },
     ];
+    /* ilk 100 rozeti: sayaç belgesi aynı işlemde, updateTime koşuluyla artar (çakışmada işlem iptal, sonraki turda tekrar) */
+    if (!d.e100) {
+      const sr = await fetch(`${FS}/meta/sayac`, { headers: H }), sd = sr.ok ? await sr.json() : null, sn = sd ? +(fields(sd.fields).e100 || 0) : 0;
+      if (sn < 100) {
+        writes[0].update.fields.e100 = fv(sn + 1); writes[0].updateMask.fieldPaths.push('e100');
+        writes.push(sd ? { update: { name: doc('meta/sayac'), fields: fdoc({ e100: sn + 1 }) }, updateMask: { fieldPaths: ['e100'] }, currentDocument: { updateTime: sd.updateTime } }
+          : { update: { name: doc('meta/sayac'), fields: fdoc({ e100: sn + 1 }) }, currentDocument: { exists: false } });
+      }
+    }
     const c = await fetch(`${base}/documents:commit`, { method: 'POST', headers: H, body: JSON.stringify({ writes }) });
     if (!c.ok) { console.log(JSON.stringify({ tur: 'karsilama', u, hata: c.status, m: (await c.text()).slice(0, 200) })); continue; }
     n++;

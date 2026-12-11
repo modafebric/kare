@@ -117,12 +117,12 @@ service cloud.firestore {
       allow read: if signed();
       allow create: if signed() && uid == me() && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me()
         && request.resource.data.t is int && request.resource.data.t <= request.time.toMillis() + 600000
-        && !('vf' in request.resource.data) && !('wk' in request.resource.data);
+        && !('vf' in request.resource.data) && !('wk' in request.resource.data) && !('e100' in request.resource.data);
       allow delete: if signed() && uid == me();
       allow update: if signed() && uid == me()
         && (!changed().hasAny(['h']) || getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me())
         && request.resource.data.get('fol', []).size() <= 2000 && request.resource.data.get('ok', []).size() <= 5000
-        && !changed().hasAny(['t', 'vf', 'wk']) && request.resource.data.keys().size() <= 60
+        && !changed().hasAny(['t', 'vf', 'wk', 'e100']) && request.resource.data.keys().size() <= 60
         && (!changed().hasAny(['ref']) || (resource.data.get('ref', null) == null && request.resource.data.ref is string && request.resource.data.ref != uid))
         && request.resource.data.get('n', '').size() <= 30 && request.resource.data.get('bio', '').size() <= 150
         && request.resource.data.get('blk', []).size() <= 5000 && request.resource.data.get('rst', []).size() <= 500 && request.resource.data.get('rp', []).size() <= 5000;

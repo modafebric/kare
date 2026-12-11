@@ -115,6 +115,8 @@ const ME=()=>S.au?.uid;
 const U=id=>S.users[id]||{h:'kullanıcı',n:'',fol:[]};
 const handle=id=>U(id).h||'kullanıcı';
 /* resmi hesap rozeti (vf yalnızca sunucu tarafından yazılır; kurallar kullanıcının kendine vermesini engeller) */
+/* ilk 100 kullanıcı rozeti (e100: kayıt sırası, sunucu yazar) */
+const e100B=id=>{const n=+U(id).e100;return n>0&&n<=100?`<span class="e100" title="Kare'nin ilk 100 kullanıcısından">🏅 İlk 100 · #${n}</span>`:''};
 const vfB=id=>U(id).vf===true?'<svg class="vf" viewBox="0 0 24 24" width="15" height="15" aria-label="Resmi hesap"><path fill="#3b82f6" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3 3.2.1z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.8 12.3l2.8 2.8 5.6-5.8"/></svg>':'';
 const arr=(o,k)=>Array.isArray(o?.[k])?o[k]:[];
 const approved=(u,by)=>!U(u).priv||arr(U(u),'ok').includes(by);
