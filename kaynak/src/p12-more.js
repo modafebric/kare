@@ -14,7 +14,7 @@ const syncDrafts=()=>DB.all().then(l=>S.draftCount=l.length).catch(()=>{});syncD
 
 /* explore category chips */
 function exploreChips(){const counts={};allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10),c=cur.cat||'';
- return `<div class="xchips"><button class="shchip" data-act="shake">📳 Çevremi getir</button>${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
+ return `<div class="xchips"><button class="shchip" data-act="shake">📳 Çevremi getir</button><button class="shchip" data-act="capsule">⌛ Zaman kapsülü</button>${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
 const exploreFilter=p=>{const c=cur.cat||'';return !c||(c==='_reel'?p.kind==='reel':c==='_photo'?p.kind!=='reel'&&!(p.media||[]).some(m=>m.type==='video'):c==='_fol'?isFol(p.u):arr(p,'tags').includes(c))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if(!b)return;cur.cat=b.dataset.xcat||'';haptic();draw(true);b.scrollIntoView?.({inline:'center',block:'nearest',behavior:'smooth'})});
 

@@ -50,6 +50,30 @@ async function firebaseApi(slot=0){
   shakePut:d=>setDoc(doc(db,'shakes',uid()),d),
   shakeFind:async cells=>list(await getDocs(q(col(db,'shakes'),w('g','in',cells.slice(0,10)),lim(60)))),
   shakeDel:()=>deleteDoc(doc(db,'shakes',uid())),
+  /* ---------- Zaman kapsülü ----------
+     Kilit sunucuda: anılar açılış anına kadar kurallarca kimseye okunmaz (sahibi dahil, sunucu saatiyle).
+     Medya telefonda şifrelenir; anahtarı kilitli anı kaydındadır. Davet kodunun yalnızca SHA-256 özeti saklanır. */
+  capsuleCreate:async({title,description,openAt})=>{const me=uid(),r=doc(col(db,'capsules')),t=Date.now(),b=writeBatch(db);
+   b.set(r,{owner:me,title:String(title).slice(0,60),desc:String(description||'').slice(0,240),openAt:Math.round(openAt),t,n:0,m:1});
+   b.set(doc(db,'capsules',r.id,'members',me),{uid:me,t,role:'owner'});b.set(doc(db,'users',me,'caps',r.id),{t});await b.commit();return r.id},
+  capsuleList:async()=>{const me=uid(),ids=list(await getDocs(q(col(db,'users',me,'caps'),lim(100))));
+   const out=await Promise.all(ids.map(x=>getDoc(doc(db,'capsules',x.id)).then(d=>d.exists()?{id:d.id,...d.data(),count:d.data().n||0}:(deleteDoc(doc(db,'users',me,'caps',x.id)).catch(()=>{}),null)).catch(e=>{if(e?.code==='permission-denied')deleteDoc(doc(db,'users',me,'caps',x.id)).catch(()=>{});return null})));
+   return out.filter(Boolean).sort((a,b)=>(a.openAt<=Date.now())-(b.openAt<=Date.now())||a.openAt-b.openAt)},
+  capsuleWatch:(id,cb,er)=>{let cap=null,items=[],uI=null,tm=null,dead=false,retry=null;
+   const emit=()=>{if(!dead&&cap)cb({...cap,items,locked:cap.openAt>Date.now()})};
+   const sub=()=>{if(uI||dead)return;uI=on(q(col(db,'capsules',id,'items'),ob('t','asc'),lim(300)),s=>{items=list(s);emit()},e=>{uI=null;/* telefon saati sunucudan ileride olabilir: biraz sonra yeniden dene */if(e?.code==='permission-denied'&&!dead)retry=setTimeout(sub,15000);else er?.(e)})};
+   const uC=on(doc(db,'capsules',id),d=>{if(!d.exists()){cap=null;er?.(Object.assign(new Error('Kapsül bulunamadı'),{code:'not-found'}));return}cap={id:d.id,...d.data()};
+    clearTimeout(tm);const left=cap.openAt-Date.now();if(left<=0)sub();else if(left<2147e6)tm=setTimeout(()=>{sub();emit()},left+1500);emit()},e=>er?.(e));
+   return()=>{dead=true;clearTimeout(tm);clearTimeout(retry);uC();uI&&uI()}},
+  capsuleMembers:async id=>list(await getDocs(q(col(db,'capsules',id,'members'),lim(60)))),
+  capsuleInvite:async(id,hash,exp)=>{await setDoc(doc(db,'capsInv',hash),{c:id,by:uid(),exp,t:Date.now()})},
+  capsuleJoinHash:async hash=>{const me=uid(),s=await getDoc(doc(db,'capsInv',hash));if(!s.exists())throw new Error('Davet kodu geçersiz.');const v=s.data();
+   if(v.exp<Date.now())throw new Error('Bu davetin süresi dolmuş. Arkadaşından yeni kod iste.');
+   const m=await getDoc(doc(db,'capsules',v.c,'members',me)).catch(()=>null);if(m?.exists()){await setDoc(doc(db,'users',me,'caps',v.c),{t:Date.now()});return v.c}
+   const t=Date.now(),b=writeBatch(db);b.set(doc(db,'capsules',v.c,'members',me),{uid:me,t,inv:hash});b.update(doc(db,'capsules',v.c),{m:increment(1)});b.set(doc(db,'users',me,'caps',v.c),{t});await b.commit();return v.c},
+  capsuleItem:async(id,data)=>{const b=writeBatch(db);b.set(doc(col(db,'capsules',id,'items')),{...data,by:uid(),t:Date.now()});b.update(doc(db,'capsules',id),{n:increment(1)});await b.commit()},
+  capsuleLeave:async id=>{const me=uid(),b=writeBatch(db);b.delete(doc(db,'capsules',id,'members',me));b.update(doc(db,'capsules',id),{m:increment(-1)});b.delete(doc(db,'users',me,'caps',id));await b.commit()},
+  capsuleDelete:async id=>{const me=uid();await deleteDoc(doc(db,'capsules',id));await deleteDoc(doc(db,'users',me,'caps',id)).catch(()=>{})},
   invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],

@@ -331,7 +331,33 @@ async function handle(env, uid, b, ctx) {
   return R(0, 'tur');
 }
 
+/* ---------- Zaman kapsülü açıldı: 10 dakikada bir, yeni açılan kapsüllerin üyelerine haber ver ---------- */
+async function capsuleOpenings(env) {
+  const at = await accessToken(env), now = Date.now();
+  const r = await fetch(`${FS.replace(/\/documents$/, '')}/documents:runQuery`, { method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'capsules' }], where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'openAt' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(now) } } },
+      { fieldFilter: { field: { fieldPath: 'openAt' }, op: 'GREATER_THAN', value: { integerValue: String(now - 3 * 86400e3) } } }] } }, limit: 50 } }) });
+  if (!r.ok) throw new Error('capsule query ' + r.status);
+  let n = 0;
+  for (const row of await r.json()) {
+    if (!row.document) continue;
+    const id = row.document.name.split('/').pop(), c = fields(row.document.fields);
+    if (c.ny) continue;
+    /* önce işaretle: aynı kapsül için iki kez bildirim gitmesin */
+    const pr = await fetch(`${FS}/capsules/${id}?updateMask.fieldPaths=ny&currentDocument.exists=true`, { method: 'PATCH', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { ny: { booleanValue: true } } }) });
+    if (!pr.ok) continue;
+    const ml = await fetch(`${FS}/capsules/${id}/members?pageSize=60`, { headers: { authorization: 'Bearer ' + at } });
+    const uids = ml.ok ? ((await ml.json()).documents || []).map((d) => d.name.split('/').pop()) : [];
+    const title = String(c.title || 'Zaman kapsülü').slice(0, 50);
+    await Promise.all(uids.map((u) => send(env, u, '⌛ Zaman kapsülü açıldı!', `"${title}" artık açık. İçinde ${c.n || 0} anı seni bekliyor.`, { kc: id, k: 'capsule' }, '#kc-' + id).then((x) => { n += x || 0; }).catch(() => {})));
+  }
+  console.log(JSON.stringify({ tur: 'kapsul', gonderilen: n }));
+  return n;
+}
+
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(capsuleOpenings(env).catch((e) => console.log(JSON.stringify({ tur: 'kapsul', hata: String(e.message || e) })))); },
   async fetch(req, env, ctx) {
     const origin = req.headers.get('origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });

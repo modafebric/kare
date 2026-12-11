@@ -38,6 +38,73 @@ service cloud.firestore {
       allow delete: if me() == u;
     }
 
+    /* ---------- Zaman kapsülü ----------
+       Anılar açılış anına kadar kimseye okunmaz (sahibi dahil); saat sunucudan (request.time) gelir.
+       Üyelik yalnızca kapsülü kurarken ya da geçerli davet koduyla; davet kodunun yalnızca SHA-256 özeti saklanır. */
+    function capPath(c) { return /databases/$(database)/documents/capsules/$(c); }
+    function capMemberOf(c) { return exists(/databases/$(database)/documents/capsules/$(c)/members/$(me())); }
+    function nowMs() { return request.time.toMillis(); }
+    match /capsInv/{h} {
+      allow get: if active();
+      allow create: if active() && h.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(['c', 'by', 'exp', 't'])
+        && request.resource.data.by == me() && request.resource.data.c is string && capMemberOf(request.resource.data.c)
+        && request.resource.data.exp is int && request.resource.data.exp > nowMs() && request.resource.data.exp <= nowMs() + 8 * 86400000
+        && request.resource.data.t is int && request.resource.data.t > nowMs() - 600000 && request.resource.data.t < nowMs() + 600000;
+      allow delete: if signed() && resource.data.by == me();
+    }
+    match /capsules/{cid} {
+      allow get: if signed() && capMemberOf(cid);
+      allow create: if active() && request.resource.data.owner == me()
+        && request.resource.data.keys().hasOnly(['owner', 'title', 'desc', 'openAt', 't', 'n', 'm'])
+        && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 60
+        && shortText(request.resource.data.desc, 240)
+        && request.resource.data.openAt is int && request.resource.data.openAt >= nowMs() + 86400000 - 900000 && request.resource.data.openAt <= nowMs() + 3660 * 86400000
+        && request.resource.data.t is int && request.resource.data.t > nowMs() - 600000 && request.resource.data.t < nowMs() + 600000
+        && request.resource.data.n == 0 && request.resource.data.m == 1
+        && getAfter(/databases/$(database)/documents/capsules/$(cid)/members/$(me())).data.role == 'owner';
+      allow update: if signed() && (
+        // anı eklendi: sayaç tam 1 artar (anı kaydıyla aynı anda)
+        (capMemberOf(cid) && changed().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1 && resource.data.n < 300)
+        // davetle katıldı
+        || (changed().hasOnly(['m']) && request.resource.data.m == resource.data.m + 1 && resource.data.m < 50
+            && !capMemberOf(cid) && existsAfter(/databases/$(database)/documents/capsules/$(cid)/members/$(me())))
+        // ayrıldı (sahibi ayrılamaz, silebilir)
+        || (changed().hasOnly(['m']) && request.resource.data.m == resource.data.m - 1 && resource.data.owner != me()
+            && capMemberOf(cid) && !existsAfter(/databases/$(database)/documents/capsules/$(cid)/members/$(me())))
+      );
+      allow delete: if signed() && resource.data.owner == me();
+      match /members/{u} {
+        allow get: if signed() && (u == me() || capMemberOf(cid));
+        allow list: if signed() && capMemberOf(cid);
+        allow create: if active() && u == me() && request.resource.data.uid == me()
+          && request.resource.data.t is int && request.resource.data.t > nowMs() - 600000 && request.resource.data.t < nowMs() + 600000
+          && (
+            // kapsülü kuran
+            (request.resource.data.keys().hasOnly(['uid', 't', 'role']) && request.resource.data.role == 'owner'
+              && !exists(capPath(cid)) && getAfter(capPath(cid)).data.owner == me())
+            // geçerli davet koduyla katılan
+            || (request.resource.data.keys().hasOnly(['uid', 't', 'inv']) && request.resource.data.inv is string
+              && get(/databases/$(database)/documents/capsInv/$(request.resource.data.inv)).data.c == cid
+              && get(/databases/$(database)/documents/capsInv/$(request.resource.data.inv)).data.exp > nowMs()
+              && getAfter(capPath(cid)).data.m == get(capPath(cid)).data.m + 1)
+          );
+        allow delete: if signed() && ((u == me() && get(capPath(cid)).data.owner != me()) || get(capPath(cid)).data.owner == me());
+      }
+      match /items/{iid} {
+        allow read: if signed() && capMemberOf(cid) && get(capPath(cid)).data.openAt <= nowMs();
+        allow create: if active() && capMemberOf(cid) && request.resource.data.by == me()
+          && request.resource.data.keys().hasOnly(['by', 'nm', 'type', 'parts', 'k', 'iv', 'mime', 'cap', 't', 'w', 'h', 'size'])
+          && request.resource.data.type in ['image', 'video', 'note']
+          && shortText(request.resource.data.get('cap', ''), 1000) && shortText(request.resource.data.get('nm', ''), 40)
+          && request.resource.data.get('parts', []).size() <= 12
+          && shortText(request.resource.data.get('k', ''), 64) && shortText(request.resource.data.get('iv', ''), 32) && shortText(request.resource.data.get('mime', ''), 60)
+          && (request.resource.data.type == 'note' || (request.resource.data.parts.size() >= 1 && request.resource.data.k.size() > 20))
+          && request.resource.data.t is int && request.resource.data.t > nowMs() - 600000 && request.resource.data.t < nowMs() + 600000
+          && getAfter(capPath(cid)).data.n == get(capPath(cid)).data.n + 1;
+      }
+    }
+
     match /handles/{h} {
       allow read: if signed();
       allow create: if signed() && request.resource.data.uid == me() && h.matches('^[a-z0-9._]{3,24}$')
@@ -60,6 +127,12 @@ service cloud.firestore {
         && request.resource.data.get('blk', []).size() <= 5000 && request.resource.data.get('rst', []).size() <= 500 && request.resource.data.get('rp', []).size() <= 5000;
       match /priv/{d} { allow read, write: if signed() && uid == me(); }
       match /saved/{pid} { allow read, write: if signed() && uid == me(); }
+      // kendi kapsül listem: yalnızca gerçekten üyesi olduğum kapsüller
+      match /caps/{cid} {
+        allow read, delete: if signed() && uid == me();
+        allow create, update: if signed() && uid == me() && request.resource.data.keys().hasOnly(['t'])
+          && existsAfter(/databases/$(database)/documents/capsules/$(cid)/members/$(me()));
+      }
       match /notifs/{nid} {
         allow read, delete: if signed() && uid == me();
         allow create: if active() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)

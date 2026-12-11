@@ -2,10 +2,24 @@ name: Firestore kurallarini yukle
 on:
   push:
     branches: [main]
-    paths: [firestore.rules, .github/workflows/rules.yml]
+    paths: [firestore.rules, .github/workflows/rules.yml, kaynak/test/rules-*.mjs]
   workflow_dispatch:
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Kural testleri (Firebase Emulator)
+        run: |
+          npm i --silent --no-save firebase-tools@14 @firebase/rules-unit-testing@4 firebase@11 >/dev/null
+          echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
+          npx firebase emulators:exec --only firestore --project kare-rules-test "node kaynak/test/rules-capsule.test.mjs"
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

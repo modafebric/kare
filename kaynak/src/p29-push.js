@@ -100,7 +100,7 @@ function pushBanner(){if(NATIVE&&S.apkOld&&ME())return `<div class="pbn"><div cl
  return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Bildirimleri aç</b><span>${txt}</span></div>${iosSafari?'':'<button class="btn pri" data-act="wpon">Aç</button>'}<button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="pbx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(pbKey(),Date.now())}catch(_){}draw(true)},true);
 /* bildirime dokununca: açık uygulamaya servis çalışanından gelen haber ya da #c- bağlantısı */
-const pushOpen=d=>{if(!d)return;if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
+const pushOpen=d=>{if(!d)return;if(d.kc&&typeof kcDetail==='function')return kcDetail(d.kc);if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
