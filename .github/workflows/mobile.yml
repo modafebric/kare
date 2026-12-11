@@ -42,7 +42,7 @@ jobs:
           python3 - <<'PY'
           import re
           p='android/app/src/main/AndroidManifest.xml';s=open(p).read()
-          perms=['android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.MODIFY_AUDIO_SETTINGS','android.permission.POST_NOTIFICATIONS','android.permission.INTERNET']
+          perms=['android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.MODIFY_AUDIO_SETTINGS','android.permission.POST_NOTIFICATIONS','android.permission.INTERNET','android.permission.ACCESS_COARSE_LOCATION','android.permission.ACCESS_FINE_LOCATION']
           add=''.join(f'    <uses-permission android:name="{x}" />\n' for x in perms if x not in s)
           s=s.replace('</manifest>',add+'</manifest>');open(p,'w').write(s)
           g='android/app/build.gradle';b=open(g).read()
@@ -125,6 +125,8 @@ jobs:
           set_s NSMicrophoneUsageDescription "Video kaydı, sesli mesaj, arama ve canlı yayın için mikrofonun kullanılır."
           set_s NSPhotoLibraryUsageDescription "Galerindeki fotoğraf ve videoları paylaşabilmen için."
           set_s NSPhotoLibraryAddUsageDescription "Fotoğraf ve videoları galerine kaydedebilmen için."
+          set_s NSLocationWhenInUseUsageDescription "Salla ve bul: yakınında aynı anda telefonunu sallayan kişileri bulmak için yaklaşık konumun kullanılır."
+          set_s NSMotionUsageDescription "Salla ve bul: telefonunu salladığını algılamak için."
           $PB -c "Delete :ITSAppUsesNonExemptEncryption" "$P" 2>/dev/null || true; $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$P"
           $PB -c "Delete :UIBackgroundModes" "$P" 2>/dev/null || true; $PB -c "Add :UIBackgroundModes array" "$P"; $PB -c "Add :UIBackgroundModes:0 string remote-notification" "$P"
           cat > ios/App/App/App.entitlements <<'XML'
