@@ -1,4 +1,4 @@
-/* ---------- Reels kırpma (Gemini ile planlandı, GitHub konu #2) ----------
+/* ---------- Klipler kırpma (Gemini ile planlandı, GitHub konu #2) ----------
    Video telefonda yeniden kodlanmaz: seçilen aralık Cloudinary adres dönüşümüyle uygulanır
    (/video/upload/so_<s>,eo_<e>/...). Böylece akış, reels ve kapak resmi kırpılmış hali kullanır. */
 const TRIM_MIN=1,TRIM_MAX=90;
@@ -13,7 +13,7 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
  /* küçük resim şeridi: gizli video, sırayla seeked bekleyerek (iOS Safari'de güvenilir yol) */
  (async()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
   await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r;setTimeout(r,8000)});const d=isFinite(v.duration)?v.duration:0;if(!d){lab.textContent='Video süresi okunamadı, kırpmadan paylaşılacak.';return}
-  T.d=d;T.s=0;T.e=Math.min(d,TRIM_MAX);T.ready=true;paint();if(d>TRIM_MAX)toast(`Reels en fazla ${TRIM_MAX} saniye olabilir, ilk ${TRIM_MAX} saniye seçildi`);
+  T.d=d;T.s=0;T.e=Math.min(d,TRIM_MAX);T.ready=true;paint();if(d>TRIM_MAX)toast(`Klip en fazla ${TRIM_MAX} saniye olabilir, ilk ${TRIM_MAX} saniye seçildi`);
   try{await v.play();v.pause()}catch(_){}
   const N=8,H=56,W=Math.round(H*9/16)*2;for(let i=0;i<N;i++){const c=document.createElement('canvas');c.width=W;c.height=H*2;strip.appendChild(c)}
   const cs=[...strip.children],span=Math.min(d,TRIM_MAX*2);for(let i=0;i<N;i++){if(!box.isConnected)break;v.currentTime=Math.min(d-.05,(i+.5)*span/N);

@@ -19,7 +19,7 @@ const I={
  x:sv('<path d="M6 6l12 12M18 6 6 18"/>'),
  check:sv('<path d="m5 12 5 5 9-10"/>'),
  grid:sv('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>'),
- reel:sv('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5M10 12v5l4.5-2.5z"/>'),
+ reel:sv('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h2.2M4 12h2.2M4 16.5h2.2M17.8 7.5H20M17.8 12H20M17.8 16.5H20M10.2 9.2v5.6l4.6-2.8z"/>'),
  tag:sv('<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18a6.5 6.5 0 0 1 11 0"/>'),
  cam:sv('<path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.8"/>'),
  img:sv('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),

@@ -42,7 +42,7 @@ function admStatsHTML(){admStatsLoad();const d=ADS.d,v=x=>x==null?'–':typeof x
   ${box(d.users,'Toplam kullanıcı',d.new7!=null?`+${v(d.new7)} bu hafta`:null)}${box(d.new1,'Bugün katılan')}
   ${box(d.act1,'Son 24 saatte aktif')}${box(d.act7,'Son 7 günde aktif')}
   ${box(d.posts,'Toplam gönderi',d.posts7!=null?`+${v(d.posts7)} bu hafta`:null)}${box(d.posts1,'Bugün paylaşılan')}
-  ${box(d.reels,'Toplam Reels')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
+  ${box(d.reels,'Toplam klip')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-ads-refresh]'))return;e.preventDefault();e.stopPropagation();admStatsLoad(true);draw(true)},true);
 /* ---------- Yeni kullanıcı: "Kare'ye başla" kontrol listesi (ana sayfada, ilk 7 gün) ----------
    Profil fotoğrafı, 3 kişiyi takip, bildirimler, ilk gönderi, arkadaş daveti. Hepsi bitince ya da kapatılınca kaybolur. */

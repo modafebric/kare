@@ -14,7 +14,7 @@ const syncDrafts=()=>DB.all().then(l=>S.draftCount=l.length).catch(()=>{});syncD
 
 /* explore category chips */
 function exploreChips(){const counts={};allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10),c=cur.cat||'';
- return `<div class="xchips">${[['','Senin için'],['_reel','Reels'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
+ return `<div class="xchips">${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
 const exploreFilter=p=>{const c=cur.cat||'';return !c||(c==='_reel'?p.kind==='reel':c==='_photo'?p.kind!=='reel'&&!(p.media||[]).some(m=>m.type==='video'):c==='_fol'?isFol(p.u):arr(p,'tags').includes(c))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if(!b)return;cur.cat=b.dataset.xcat||'';haptic();draw(true);b.scrollIntoView?.({inline:'center',block:'nearest',behavior:'smooth'})});
 
@@ -56,7 +56,7 @@ async function exploreMore(){if(S.loadingMore||S.olderDone||!S.postsReady)return
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)&&!S.older.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;if(cur.v==='explore')draw(true)}
 let exIO=null;function bindExploreMore(){const el=$('#exmore');exIO&&exIO.disconnect();if(!el)return;exIO=new IntersectionObserver(es=>{if(es[0].isIntersecting)exploreMore()},{rootMargin:'900px'});exIO.observe(el)}
 document.addEventListener('click',e=>{const b=e.target.closest('.grid.ex [data-go="post"]');if(b&&ME())exMarkSeen(b.dataset.a)},true);
-/* ---------- Reels: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
+/* ---------- Klipler: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
 const RS_KEY=()=>'kare-rseen-'+ME();
 function reelSeen(id){if(!id||!ME())return;try{const a=JSON.parse(localStorage.getItem(RS_KEY())||'[]').filter(x=>x!==id);a.push(id);localStorage.setItem(RS_KEY(),JSON.stringify(a.slice(-500)))}catch(e){}}
 let RSO={k:null,ids:[]};

@@ -1,7 +1,7 @@
 {
   "name": "Kare",
   "short_name": "Kare",
-  "description": "Arkadaşlarınla fotoğraf, video ve Reels paylaş",
+  "description": "Arkadaşlarınla fotoğraf, video ve klip paylaş",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

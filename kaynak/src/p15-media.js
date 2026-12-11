@@ -1,33 +1,18 @@
 /* ---------- v6.5: music library, view-once media, hold-to-record voice ---------- */
-const muOk=u=>okUrl(u)||/^https:\/\/[a-z0-9.-]+\.(itunes\.apple\.com|mzstatic\.com|dzcdn\.net|deezer\.com)\//.test(u||'');
+/* yalnızca Kare'ye yüklenmiş sesler çalınır; eski katalog (Apple Music / Deezer) önizlemeleri artık çalınmaz */
+const muOk=u=>okUrl(u);
 mus.addEventListener('timeupdate',()=>{const m=mus._mu;if(m&&m.len&&(mus.currentTime>(m.st||0)+m.len||mus.currentTime<(m.st||0)-1))mus.currentTime=m.st||0});
 function playMu(m,key){if(!m||!muOk(m.url)){mus.pause();return}if(mus.dataset.p!==key){mus.src=m.url;mus.dataset.p=key;mus._mu=m;try{mus.currentTime=m.st||0}catch(e){}mus.addEventListener('loadedmetadata',()=>{if(mus._mu===m&&mus.currentTime<(m.st||0))mus.currentTime=m.st||0},{once:true})}mus.play().catch(()=>{})}
 
 /* music library (Apple Music previews via the public iTunes Search API) */
-function jsonp(url,timeout=9000){return new Promise((res,rej)=>{const cb='kj'+Date.now()+Math.floor(Math.random()*1e5),sc=document.createElement('script');const T=setTimeout(()=>{done();rej(new Error('network'))},timeout);
- const done=()=>{clearTimeout(T);setTimeout(()=>delete window[cb],100);sc.remove()};window[cb]=j=>{done();res(j)};sc.onerror=()=>{done();rej(new Error('network'))};sc.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(sc)})}
-async function itunesSearch(term){const u=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=tr&limit=25`;let j;
- try{const r=await fetch(u);j=await r.json()}catch(e){j=await jsonp(u)}
- return (j.results||[]).filter(x=>x.previewUrl).map(x=>({url:x.previewUrl,n:x.trackName,ar:x.artistName,cv:(x.artworkUrl100||'').replace('100x100','300x300'),dur:30}))}
-async function deezerSearch(term){const j=await jsonp(`https://api.deezer.com/search?q=${encodeURIComponent(term)}&limit=25&output=jsonp`);
- return (j.data||[]).filter(x=>x.preview).map(x=>({url:x.preview.replace(/^http:/,'https:'),n:x.title,ar:x.artist?.name||'',cv:x.album?.cover_medium||'',dur:30}))}
-async function itunes(term){if(window.KARE_MUSIC)return window.KARE_MUSIC(term);const rs=await Promise.allSettled([itunesSearch(term),deezerSearch(term)]);const seen=new Set(),out=[];
- rs.forEach(r=>{if(r.status==='fulfilled')r.value.forEach(m=>{const k=(m.n+'|'+m.ar).toLocaleLowerCase('tr');if(!seen.has(k)){seen.add(k);out.push(m)}})});
- if(!out.length&&rs.every(r=>r.status==='rejected'))throw new Error('network');return out}
-const MU_TABS=[['Senin için','türkçe pop 2025'],['Popüler','top hits 2025'],['Rap','türkçe rap'],['Arabesk','arabesk'],['Rock','türkçe rock'],['Akustik','akustik türkçe']];
-function musicSheet(){return new Promise(done=>{let fin=false,pv=new Audio(),pvKey='',list=[],T=null;const stop=()=>{pv.pause();pvKey='';s.querySelectorAll('.mrow2.play').forEach(x=>x.classList.remove('play'))};
- const s=sheet('Müzik',`<div class="search" style="position:static;padding:0 0 8px"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="msq" type="search" placeholder="Şarkı veya sanatçı ara" autocomplete="off" enterkeyhint="search"></label></div>
-  <div class="xchips" style="padding:0 0 8px;margin:0 -4px">${MU_TABS.map(([t,q],i)=>`<button class="${i?'':'on'}" data-mq="${esc(q)}">${t}</button>`).join('')}</div>
-  <div id="mlist" class="mlist"><div class="empty">Yükleniyor…</div></div><button class="srow" data-mfile style="border-top:1px solid var(--line);margin-top:6px"><span class="sic">${I.note}</span><span class="st1">Cihazdan ses dosyası seç<small>Kendi şarkını ya da ses kaydını yükle</small></span><span class="chev">${I.fwd}</span></button><p class="hint" style="text-align:center">Şarkı önizlemeleri Apple Music ve Deezer'dan gelir.</p>`,{full:false});
- s.classList.add('musheet');s.onclose=()=>{stop();if(!fin){fin=true;done(null)}};
- const render=()=>{const el=s.querySelector('#mlist');el.innerHTML=list.length?list.map((m,i)=>`<div class="mrow2" data-mi2="${i}"><button class="mcov" data-mplay="${i}" aria-label="Dinle">${m.cv?`<img src="${esc(m.cv)}" alt="">`:`<span>${I.note}</span>`}<i class="pp"></i></button><button class="mtx" data-mpick="${i}"><b>${esc(m.n)}</b><small>${esc(m.ar)}</small></button><button class="ib" data-mpick="${i}" aria-label="Seç">${I.plus}</button></div>`).join(''):'<div class="empty">Sonuç bulunamadı</div>'};
- const load=async q=>{const el=s.querySelector('#mlist');el.innerHTML=`<div class="mlist-sk">${'<div class="sk"></div>'.repeat(6)}</div>`;try{list=await itunes(q);render()}catch(e){el.innerHTML=`<div class="empty">${I.note}<b>Şarkılar yüklenemedi</b>İnternet bağlantını kontrol et ya da cihazından bir ses dosyası seç.</div>`}};
- load(MU_TABS[0][1]);
- s.querySelector('#msq').addEventListener('input',e=>{clearTimeout(T);const v=e.target.value.trim();T=setTimeout(()=>{s.querySelectorAll('[data-mq]').forEach(b=>b.classList.remove('on'));if(v.length>1)load(v)},350)});
- s.addEventListener('click',async e=>{const q=e.target.closest('[data-mq]');if(q){s.querySelectorAll('[data-mq]').forEach(b=>b.classList.toggle('on',b===q));s.querySelector('#msq').value='';return load(q.dataset.mq)}
-  const p=e.target.closest('[data-mplay]');if(p){const m=list[+p.dataset.mplay],row=p.closest('.mrow2');if(pvKey===m.url){stop();return}stop();pv.src=m.url;pv.play().catch(()=>{});pvKey=m.url;row.classList.add('play');pv.onended=stop;return}
-  const k=e.target.closest('[data-mpick]');if(k){stop();const m=list[+k.dataset.mpick];const r=await clipSheet(m);if(r){fin=true;close(s);done(r)}return}
-  if(e.target.closest('[data-mfile]')){fin=true;close(s);done(await fileMusicSheet())}})})}
+/* Müzik: telif güvenliği için hazır şarkı kataloğu (Apple Music / Deezer önizlemeleri) kaldırıldı.
+   Kullanıcı yalnızca kendi ses dosyasını ya da hakkına sahip olduğu / telifsiz müziği ekler. */
+function musicSheet(){return new Promise(done=>{let fin=false;
+ const s=sheet('Ses ekle',`<div style="padding:4px 18px 18px;line-height:1.5">
+  <button class="srow" data-mfile><span class="sic">${I.note}</span><span class="st1">Cihazdan ses dosyası seç<small>Kendi kaydın, kendi şarkın ya da telifsiz müzik</small></span><span class="chev">${I.fwd}</span></button>
+  <p class="hint" style="margin:12px 0 0">Yalnızca kullanma hakkına sahip olduğun sesleri ekle. Başkasına ait şarkılar telif hakkı şikâyetiyle kaldırılabilir.</p></div>`);
+ s.onclose=()=>{if(!fin){fin=true;done(null)}};
+ s.addEventListener('click',async e=>{if(e.target.closest('[data-mfile]')){fin=true;close(s);done(await fileMusicSheet())}})})}
 function clipSheet(m){return new Promise(done=>{const pv=new Audio(m.url);pv.preload='auto';let st=0,len=15,ok=false,tm;const dur=30;
  const s=sheet('',`<div class="clip"><div class="clipcov">${m.cv?`<img src="${esc(m.cv)}" alt="">`:I.note}</div><b>${esc(m.n)}</b><small>${esc(m.ar)}</small>
   <div class="seg" style="margin:14px 0 6px">${[5,10,15,30].map(x=>`<button data-clen="${x}" class="${x===len?'on':''}">${x} sn</button>`).join('')}</div>

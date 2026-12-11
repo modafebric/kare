@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kare">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Kare — arkadaşlarınla fotoğraf, video ve Reels paylaş">
+<meta name="description" content="Kare — arkadaşlarınla fotoğraf, video ve klip paylaş">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kare">
 <meta property="og:title" content="Kare — arkadaşlarınla paylaş">
-<meta property="og:description" content="Fotoğraf, Reels, hikâye, mesaj ve canlı yayın. Ücretsiz katıl.">
+<meta property="og:description" content="Fotoğraf, klip, hikâye, mesaj ve canlı yayın. Ücretsiz katıl.">
 <meta property="og:url" content="https://modafebric.github.io/kare/">
 <meta property="og:image" content="https://modafebric.github.io/kare/og.png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://www.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Fraunces:ital,opsz,wght@1,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=bc04a8d0">
+<link rel="stylesheet" href="app.css?v=96a7eeb8">
 </head>
 <body>
 <div class="app">
@@ -34,7 +34,7 @@
   <button data-tab="home" aria-label="Ana sayfa"><svg class="i home" viewBox="0 0 24 24"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg></button>
   <button data-tab="explore" aria-label="Keşfet"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg></button>
   <button data-act="create" aria-label="Oluştur"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M12 8v8M8 12h8"/></svg></button>
-  <button data-tab="reels" aria-label="Reels"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5M10 12v5l4.5-2.5z"/></svg></button>
+  <button data-tab="reels" aria-label="Klipler"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h2.2M4 12h2.2M4 16.5h2.2M17.8 7.5H20M17.8 12H20M17.8 16.5H20M10.2 9.2v5.6l4.6-2.8z"/></svg></button>
   <button data-tab="me" aria-label="Profil" id="meTab"></button>
 </nav>
 </div>
@@ -46,6 +46,6 @@ window.sentryOnLoad=function(){Sentry.init({environment:location.hostname.endsWi
  beforeSend:function(ev){try{if(ev.request&&ev.request.url)ev.request.url=ev.request.url.split('#')[0]}catch(e){}return ev}})};
 </script>
 <script src="https://js-de.sentry-cdn.com/94c287ad819b415066b24538a57e1cb7.min.js" crossorigin="anonymous"></script>
-<script type="module" src="app.js?v=bc04a8d0"></script>
+<script type="module" src="app.js?v=96a7eeb8"></script>
 </body>
 </html>

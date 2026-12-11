@@ -1,4 +1,4 @@
-/* ---------- Çok klipli Reels düzenleyici (GPT) ----------
+/* ---------- Çok klipli Klipler düzenleyici (GPT) ----------
    Klipleri cihazda canvas + MediaRecorder ile tek videoya dönüştürür.
    Kaynak dosyalar değişmeden kalır; her video için ayrı başlangıç/bitiş noktası tutulur.
    iOS'ta MP4 desteklenmiyorsa tarayıcının desteklediği WebM türüne düşer. */
@@ -52,7 +52,7 @@ function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div id="mc-list"></div>
  <div class="mc-tools"><button class="btn" type="button" data-mc-add>＋ Klip ekle</button><button class="btn" type="button" data-mc-music>♫ Müzik ekle</button></div>
  <label class="mc-label">Videonun üzerine yazı <textarea id="mc-text" rows="2" maxlength="140" placeholder="Kısa bir başlık ekle…"></textarea></label>
- <label class="mc-label">Açıklama <textarea id="ncap" rows="2" maxlength="2200" placeholder="Reels açıklaması yaz… #etiket ve @kişi"></textarea><div id="nac"></div></label>
+ <label class="mc-label">Açıklama <textarea id="ncap" rows="2" maxlength="2200" placeholder="Klip açıklaması yaz… #etiket ve @kişi"></textarea><div id="nac"></div></label>
  <label class="mc-label">Klip geçişi <select id="mc-transition"><option value="cut">Kesme</option><option value="fade">Kararma</option><option value="cross">Çapraz geçiş</option></select></label>
  <div class="mc-total" id="mc-total"></div>
  <div class="prog"><i id="mc-progress"></i></div><p class="hint" id="mc-status">Kliplerini sırala, kırp ve videonu oluştur.</p>
@@ -67,7 +67,7 @@ async function newReelMulti(files,mu0){
  if(!clips.length)return;
  let mu=mu0||null,cancelled=false,rendering=false,uploading=false;
  const opts={hl:false,nc:false};
- const s=sheet('Çok klipli Reels',mcEditorMarkup(clips));
+ const s=sheet('Çok klipli Klipler',mcEditorMarkup(clips));
  const pv=s.querySelector('#mc-preview'),im=s.querySelector('#mc-image'),list=s.querySelector('#mc-list'),totalEl=s.querySelector('#mc-total'),count=s.querySelector('#mc-count'),status=s.querySelector('#mc-status'),share=s.querySelector('[data-mc-share]'),progress=s.querySelector('#mc-progress');
  const cleanup=()=>{cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load()}if(im){im.removeAttribute('src')}clips.forEach(mcReleaseClip);clips._ac?.close?.().catch(()=>{})};
  s.onclose=cleanup;
@@ -98,7 +98,7 @@ async function newReelMulti(files,mu0){
     uploading=true;rendering=false;status.textContent='Video yükleniyor…';const uploaded=await upload(file,p=>{progress.style.width=(75+Math.round(p*25))+'%';status.textContent='Yükleniyor %'+Math.round(p*100)});
     if(uploaded.type!=='video')throw new Error('Video sunucuya yüklenemedi.');
     const m=mu?await uploadMusic(mu):null,cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
-    notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Reels paylaşıldı');
+    notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Klip paylaşıldı');
    }catch(er){console.warn('KARE multi-clip:',er);err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}
   }
  });

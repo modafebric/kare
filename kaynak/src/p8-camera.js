@@ -1,7 +1,7 @@
 /* ---------- camera (Instagram-style, live WebGL effects) ---------- */
 /* Efektler: önce günlük fotoğraf için doğal renk filtreleri, sonra yaratıcı efektler.
    Kaydırırken iki efekt arasında yumuşak geçiş (A→B, X), efekt gücü (S), ince film greni. */
-const FX=['Normal','Canlı','Altın Saat','Paris','Los Angeles','Oslo','Pastel','Film','Mat','Siyah Beyaz','Vintage','Rüya','Işık Sızıntısı','Duotone','Neon','Çizgi Roman','Glitch','VHS','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü'];
+const FX=['Normal','Canlı','Altın Saat','Pembe','Sahil','Ayaz','Pastel','Film','Mat','Siyah Beyaz','Vintage','Rüya','Işık Sızıntısı','Duotone','Neon','Çizgi Roman','Glitch','VHS','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü'];
 /* doğal filtrelerde varsayılan güç biraz düşük: yüz ve ten daha doğal kalır */
 const FX_STR=[1,.8,.8,.85,.85,.85,.85,.85,.85,1,.9,.85,.9,1,1,1,1,1,1,1,1,1,1];
 const FX_VS='attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
@@ -83,7 +83,7 @@ const CI={
 const LAYS={'2':[1,2],'2h':[2,1],'4':[2,2],'6':[2,3]};
 const CREATE_BG=[['#833ab4','#fd1d1d','#fcb045'],['#4158d0','#c850c0','#ffcc70'],['#0f2027','#2c5364'],['#ff5f6d','#ffc371'],['#11998e','#38ef7d'],['#8e2de2','#4a00e0'],['#f7797d','#fbd786','#c6ffdd']];
 const ROT_HTML=t=>`<div class="crot"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/><path d="M21 9a5 5 0 0 0-3-4.6M3 15a5 5 0 0 0 3 4.6"/></svg><b>${t}</b></div>`,CAM_LAND=window.matchMedia?.('(orientation:landscape) and (max-height:540px)');
-const CAM_MODES=['post','story','reel'],CAM_LBL={post:'GÖNDERİ',story:'HİKAYE',reel:'REELS'};
+const CAM_MODES=['post','story','reel'],CAM_LBL={post:'GÖNDERİ',story:'HİKAYE',reel:'KLİP'};
 
 async function openCamera(mode,opts={}){
  mode=CAM_MODES.includes(mode)?mode:(ls.get('kare-cam')||'story');
@@ -140,7 +140,7 @@ async function openCamera(mode,opts={}){
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;
-  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Boomerang',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('hands',CI.hands,'Eller Serbest',C.hands));
+  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   if(C.mode==='reel')T.push(tb('music',I.note,C.mu?esc(C.mu.n):'Ses',!!C.mu),tb('dur',CI.dur,C.dur+' sn'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   T.push(tb('arfx','✨','Yüz filtresi',!!C.arFx));T.push(tb('timer',CI.timer,C.timer?C.timer+' sn':'Zamanlayıcı',!!C.timer));
   const sd=$c('#cside');sd.innerHTML=T.join('');clearTimeout(C.mt);if(C.tool==='layout')sd.classList.add('mini');else{sd.classList.remove('mini');C.mt=setTimeout(()=>sd.classList.add('mini'),3500)}
@@ -190,9 +190,9 @@ async function openCamera(mode,opts={}){
  const recStop=()=>{const R=C.rec;if(!R){if(C.busy)C.wantStop=true;return}C.rec=null;cancelAnimationFrame(C.rt);cancelAnimationFrame(C.recRAF);w.classList.remove('rec');torch(false);if(C.mua){C.mua.pause();URL.revokeObjectURL(C.mua.src);C.mua=null}C.z=1;
   const dur=(performance.now()-R.t0)/1000,release=()=>R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});R.r.onstop=()=>{try{if(dur<.6){toast('Video için basılı tut');return}const type=(R.mt||'video/webm').split(';')[0],bl=new Blob(R.chunks,{type});if(bl.size<2000){toast('Video kaydedilemedi, tekrar dene ya da galeriden seç');return}finish(new File([bl],'kare-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))}finally{release()}};R.r.onerror=()=>{release();toast('Video kaydında hata oluştu')};try{R.r.requestData?.()}catch(e){}try{R.r.stop()}catch(e){release();toast('Video kaydı durdurulamadı')}};
  const busy=(on,t)=>{C.busy=on;const b=$c('#cbusy');b.classList.toggle('on',on);b.querySelector('span').textContent=t||''};
- const boomerang=async()=>{if(!canRec())return toast('Bu cihaz Boomerang’ı desteklemiyor');busy(true,'');w.classList.add('rec');const fr=[],t0=performance.now(),W=540,H=960;
+ const boomerang=async()=>{if(!canRec())return toast('Bu cihaz Döngü’ı desteklemiyor');busy(true,'');w.classList.add('rec');const fr=[],t0=performance.now(),W=540,H=960;
   await new Promise(res=>{const grab=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0,W,H);fr.push(c);if(performance.now()-t0<1000&&fr.length<40)requestAnimationFrame(grab);else res()};requestAnimationFrame(grab)});
-  w.classList.remove('rec');busy(true,'Boomerang hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
+  w.classList.remove('rec');busy(true,'Döngü hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
   const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:8e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;r.stream.getTracks().forEach(t=>t.stop());busy(false);
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};

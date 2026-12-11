@@ -19,7 +19,7 @@ const I={
  x:sv('<path d="M6 6l12 12M18 6 6 18"/>'),
  check:sv('<path d="m5 12 5 5 9-10"/>'),
  grid:sv('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>'),
- reel:sv('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5M10 12v5l4.5-2.5z"/>'),
+ reel:sv('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h2.2M4 12h2.2M4 16.5h2.2M17.8 7.5H20M17.8 12H20M17.8 16.5H20M10.2 9.2v5.6l4.6-2.8z"/>'),
  tag:sv('<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18a6.5 6.5 0 0 1 11 0"/>'),
  cam:sv('<path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.8"/>'),
  img:sv('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),
@@ -585,7 +585,7 @@ function vPlace(){const t=cur.a,pg=S.tagPages['l:'+t];if(!pg){S.tagPages['l:'+t]
 /* ---------- reels ---------- */
 function vReels(){
  const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).filter(p=>p.u===ME()||!U(p.u).priv||isFol(p.u));const rsOrd=reelsRanked(rs);
- if(!rsOrd.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
+ if(!rsOrd.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden klip yok':'Henüz klip yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Klip paylaş</button></div></div>`;
  return `<div class="reels" id="reels">${rsOrd.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
   return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'c_limit,w_1080,q_auto,vc_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline ${S.rauto?'':'loop'} muted preload="metadata"></video>
   <div class="mute-ind"><span>${I.mute}</span></div><div class="pop"><svg viewBox="0 0 24 24">${HP}</svg></div><div class="rprog"><i></i></div>
@@ -628,9 +628,9 @@ function vProfile(uid){if(uid&&uid!==ME())userFresh(uid,30000);
  if(!see)return top+`<div class="lock">${I.lock}<b>Bu hesap gizli</b>Fotoğraf ve videolarını görmek için takip et.</div>`;
  if(S.colSel&&!colNames().includes(S.colSel))S.colSel=null;
  const shown=ptab==='reels'?reels:ptab==='saved'&&mine?svd.filter(x=>!S.colSel||S.saved[x.id]?.c===S.colSel):ptab==='rp'?repostsFor(uid):ptab==='tagged'?taggedFor(uid):posts;
- const empty={grid:mine?`${I.cam}<b>Paylaşımlarını burada gör</b>İlk fotoğrafını ya da videonu paylaş.<br><button class="btn pri" style="margin-top:14px" data-act="create">Paylaş</button>`:`${I.cam}<b>Henüz gönderi yok</b>`,reels:`${I.reel}<b>Reels yok</b>`,saved:`${I.save}<b>Kaydedilenler</b>Kaydettiğin gönderiler burada, sadece sana görünür.`,rp:`${I.repost}<b>${mine?'Yeniden paylaştıkların':'Yeniden paylaşım yok'}</b>${mine?'Bir gönderideki ↻ simgesine dokunarak takipçilerinle paylaşabilirsin.':''}`,tagged:`${I.tag}<b>${mine?'Etiketlendiğin fotoğraflar':'Etiketlendiği fotoğraf yok'}</b>${mine?'Birisi seni etiketlediğinde burada görünür.':''}`};
+ const empty={grid:mine?`${I.cam}<b>Paylaşımlarını burada gör</b>İlk fotoğrafını ya da videonu paylaş.<br><button class="btn pri" style="margin-top:14px" data-act="create">Paylaş</button>`:`${I.cam}<b>Henüz gönderi yok</b>`,reels:`${I.reel}<b>Klip yok</b>`,saved:`${I.save}<b>Kaydedilenler</b>Kaydettiğin gönderiler burada, sadece sana görünür.`,rp:`${I.repost}<b>${mine?'Yeniden paylaştıkların':'Yeniden paylaşım yok'}</b>${mine?'Bir gönderideki ↻ simgesine dokunarak takipçilerinle paylaşabilirsin.':''}`,tagged:`${I.tag}<b>${mine?'Etiketlendiğin fotoğraflar':'Etiketlendiği fotoğraf yok'}</b>${mine?'Birisi seni etiketlediğinde burada görünür.':''}`};
  return top+`<div class="hl">${mine?`<button data-act="newhl"><div class="c"><div>${I.plus}</div></div><span>Yeni</span></button>`:''}${hl.map(h=>`<button data-hl="${esc(h.id)}" data-u="${esc(uid)}"><div class="c">${thumb(h.cover||h.items?.[0],200)}</div><span>${esc(h.title)}</span></button>`).join('')}</div>
- <div class="ptabs sticky"><button class="${ptab==='grid'?'on':''}" data-pt="grid" aria-label="Gönderiler">${I.grid}</button><button class="${ptab==='reels'?'on':''}" data-pt="reels" aria-label="Reels">${I.reel}</button>${mine?`<button class="${ptab==='saved'?'on':''}" data-pt="saved" aria-label="Kaydedilenler">${I.save}</button>`:''}<button class="${ptab==='rp'?'on':''}" data-pt="rp" aria-label="Yeniden paylaşılanlar">${I.repost}</button><button class="${ptab==='tagged'?'on':''}" data-pt="tagged" aria-label="Etiketlenenler">${I.tag}</button></div>
+ <div class="ptabs sticky"><button class="${ptab==='grid'?'on':''}" data-pt="grid" aria-label="Gönderiler">${I.grid}</button><button class="${ptab==='reels'?'on':''}" data-pt="reels" aria-label="Klipler">${I.reel}</button>${mine?`<button class="${ptab==='saved'?'on':''}" data-pt="saved" aria-label="Kaydedilenler">${I.save}</button>`:''}<button class="${ptab==='rp'?'on':''}" data-pt="rp" aria-label="Yeniden paylaşılanlar">${I.repost}</button><button class="${ptab==='tagged'?'on':''}" data-pt="tagged" aria-label="Etiketlenenler">${I.tag}</button></div>
  ${!c&&ptab!=='saved'?'<div class="grid tall">'+'<div class="sk" style="aspect-ratio:3/4"></div>'.repeat(9)+'</div>':shown.length?(ptab==='saved'&&mine?colChips():'')+gridHTML(shown,false,ptab==='reels'?'9:16':'3:4',ptab==='grid'):`<div class="empty">${empty[ptab]||empty.grid}</div>`}`}
 async function loadUser(uid){if(S.loading?.[uid])return;(S.loading||(S.loading={}))[uid]=1;try{S.cache[uid]=await S.api.userPosts(uid)}catch(e){S.cache[uid]=[];console.warn(e)}await loadHl(uid,true);delete S.loading[uid];draw(true)}
 async function loadHl(uid,quiet){if(S.hlLoading?.[uid])return;(S.hlLoading||(S.hlLoading={}))[uid]=1;try{S.hl[uid]=(await S.api.highlights(uid)).sort((a,b)=>(a.t||0)-(b.t||0))}catch(e){S.hl[uid]=[]}delete S.hlLoading[uid];if(!quiet)draw(true)}
@@ -665,7 +665,15 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+ <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
+ Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
+ • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
+ • <b>mediabunny</b> — Mozilla Kamu Lisansı 2.0 (Vanilagy); değiştirilmemiş kaynak: <a href="lib/mediabunny.mjs" target="_blank" rel="noopener">lib/mediabunny.mjs</a>, lisans: <a href="lib/LICENSE" target="_blank" rel="noopener">lib/LICENSE</a><br>
+ • <b>Sentry JavaScript SDK</b> — MIT Lisansı (Functional Software, Inc.)<br>
+ • <b>Capacitor</b> (Android/iOS uygulaması) — MIT Lisansı (Ionic)<br>
+ • <b>Inter, Bricolage Grotesque, Fraunces</b> yazı tipleri — SIL Open Font Lisansı 1.1 (Google Fonts)<br>
+ Simgeler ve arayüz tasarımı Kare'ye aittir. Kare; Instagram, Meta, TikTok veya başka bir şirketle bağlantılı değildir.</div></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -802,7 +810,7 @@ async function uploadMusic(m,onp){if(!m)return null;if(m.remote)return{url:m.rem
 const mrow=m=>`${I.note}<span>${m?esc(m.n)+(m.ar?' · '+esc(m.ar):''):'Müzik ekle'}</span>${m?'<b class="mute">Değiştir</b>':I.fwd}`;
 
 /* ---------- create menu ---------- */
-function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Reels',ic:I.reel,f:newReel},{t:'Hikâye',ic:I.plus,f:()=>addStory()},{t:'Öne çıkan hikâye',ic:I.star,f:newHighlight},{t:'Canlı yayın',ic:I.cam||I.plus,f:()=>liveStart()}])}
+function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Klip',ic:I.reel,f:newReel},{t:'Hikâye',ic:I.plus,f:()=>addStory()},{t:'Öne çıkan hikâye',ic:I.star,f:newHighlight},{t:'Canlı yayın',ic:I.cam||I.plus,f:()=>liveStart()}])}
 const visFor=(t,kind)=>S.me?.priv?{pt:0,rt:0,pub:false}:{pt:t,rt:kind==='reel'?t:0,pub:true};
 
 /* ---------- post editor: crop → edit → share ---------- */
@@ -904,7 +912,7 @@ function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.ur
 async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;
  /* tek video: kırpmalı klasik düzenleyici; birden çok klip ya da fotoğraf: çok klipli düzenleyici (p26) */
  if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(tooBig(file))return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
- const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
+ const s=sheet('Yeni Klipler',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>
  <div class="prog"><i></i></div><button class="btn pri big w" data-share>Paylaş</button>`);
@@ -913,7 +921,7 @@ async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/
   if(e.target.closest('[data-addmu]')){const m=await musicSheet();if(m){mu=m;s.querySelector('#mut').textContent=m.n+(m.ar?' · '+m.ar:'')}return}
   const sh=e.target.closest('[data-share]');if(!sh||sh.disabled)return;sh.disabled=true;const bar=s.querySelector('.prog i');
   try{sh.textContent='Video yükleniyor…';const r=await upload(file,f=>{bar.style.width=f*100*(mu?.85:1)+'%';sh.textContent='Yükleniyor %'+Math.round(f*100)});if(r.type!=='video')throw new Error('video');if(mu)sh.textContent='Müzik yükleniyor…';const m=await uploadMusic(mu);const cap=s.querySelector('#ncap').value.trim().slice(0,2200),t2=Date.now();
-   const vurl=trimUrl(r.url,TR);const id=await S.api.createPost({kind:'reel',media:[{url:vurl,type:'video'}],f:'',cap,loc:'',t:t2,...visFor(t2,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:o.hl,nc:o.nc,...(m?{mu:m}:{})});notifyNew(cap,id,{url:vurl,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Reels paylaşıldı')}
+   const vurl=trimUrl(r.url,TR);const id=await S.api.createPost({kind:'reel',media:[{url:vurl,type:'video'}],f:'',cap,loc:'',t:t2,...visFor(t2,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:o.hl,nc:o.nc,...(m?{mu:m}:{})});notifyNew(cap,id,{url:vurl,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Klip paylaşıldı')}
   catch(er){err(er);sh.disabled=false;sh.textContent='Paylaş'}})}
 
 /* ===================== Hikâyeler: düzenleyici ve izleyici ===================== */
@@ -1348,7 +1356,7 @@ async function sendVoice(f,dur,cid=cur.a,retry=null){const loc=URL.createObjectU
 /* ---------- camera (Instagram-style, live WebGL effects) ---------- */
 /* Efektler: önce günlük fotoğraf için doğal renk filtreleri, sonra yaratıcı efektler.
    Kaydırırken iki efekt arasında yumuşak geçiş (A→B, X), efekt gücü (S), ince film greni. */
-const FX=['Normal','Canlı','Altın Saat','Paris','Los Angeles','Oslo','Pastel','Film','Mat','Siyah Beyaz','Vintage','Rüya','Işık Sızıntısı','Duotone','Neon','Çizgi Roman','Glitch','VHS','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü'];
+const FX=['Normal','Canlı','Altın Saat','Pembe','Sahil','Ayaz','Pastel','Film','Mat','Siyah Beyaz','Vintage','Rüya','Işık Sızıntısı','Duotone','Neon','Çizgi Roman','Glitch','VHS','Ayna','Kaleydoskop','Termal','Piksel','Balık Gözü'];
 /* doğal filtrelerde varsayılan güç biraz düşük: yüz ve ten daha doğal kalır */
 const FX_STR=[1,.8,.8,.85,.85,.85,.85,.85,.85,1,.9,.85,.9,1,1,1,1,1,1,1,1,1,1];
 const FX_VS='attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
@@ -1430,7 +1438,7 @@ const CI={
 const LAYS={'2':[1,2],'2h':[2,1],'4':[2,2],'6':[2,3]};
 const CREATE_BG=[['#833ab4','#fd1d1d','#fcb045'],['#4158d0','#c850c0','#ffcc70'],['#0f2027','#2c5364'],['#ff5f6d','#ffc371'],['#11998e','#38ef7d'],['#8e2de2','#4a00e0'],['#f7797d','#fbd786','#c6ffdd']];
 const ROT_HTML=t=>`<div class="crot"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/><path d="M21 9a5 5 0 0 0-3-4.6M3 15a5 5 0 0 0 3 4.6"/></svg><b>${t}</b></div>`,CAM_LAND=window.matchMedia?.('(orientation:landscape) and (max-height:540px)');
-const CAM_MODES=['post','story','reel'],CAM_LBL={post:'GÖNDERİ',story:'HİKAYE',reel:'REELS'};
+const CAM_MODES=['post','story','reel'],CAM_LBL={post:'GÖNDERİ',story:'HİKAYE',reel:'KLİP'};
 
 async function openCamera(mode,opts={}){
  mode=CAM_MODES.includes(mode)?mode:(ls.get('kare-cam')||'story');
@@ -1487,7 +1495,7 @@ async function openCamera(mode,opts={}){
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;
-  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Boomerang',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('hands',CI.hands,'Eller Serbest',C.hands));
+  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   if(C.mode==='reel')T.push(tb('music',I.note,C.mu?esc(C.mu.n):'Ses',!!C.mu),tb('dur',CI.dur,C.dur+' sn'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   T.push(tb('arfx','✨','Yüz filtresi',!!C.arFx));T.push(tb('timer',CI.timer,C.timer?C.timer+' sn':'Zamanlayıcı',!!C.timer));
   const sd=$c('#cside');sd.innerHTML=T.join('');clearTimeout(C.mt);if(C.tool==='layout')sd.classList.add('mini');else{sd.classList.remove('mini');C.mt=setTimeout(()=>sd.classList.add('mini'),3500)}
@@ -1537,9 +1545,9 @@ async function openCamera(mode,opts={}){
  const recStop=()=>{const R=C.rec;if(!R){if(C.busy)C.wantStop=true;return}C.rec=null;cancelAnimationFrame(C.rt);cancelAnimationFrame(C.recRAF);w.classList.remove('rec');torch(false);if(C.mua){C.mua.pause();URL.revokeObjectURL(C.mua.src);C.mua=null}C.z=1;
   const dur=(performance.now()-R.t0)/1000,release=()=>R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});R.r.onstop=()=>{try{if(dur<.6){toast('Video için basılı tut');return}const type=(R.mt||'video/webm').split(';')[0],bl=new Blob(R.chunks,{type});if(bl.size<2000){toast('Video kaydedilemedi, tekrar dene ya da galeriden seç');return}finish(new File([bl],'kare-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))}finally{release()}};R.r.onerror=()=>{release();toast('Video kaydında hata oluştu')};try{R.r.requestData?.()}catch(e){}try{R.r.stop()}catch(e){release();toast('Video kaydı durdurulamadı')}};
  const busy=(on,t)=>{C.busy=on;const b=$c('#cbusy');b.classList.toggle('on',on);b.querySelector('span').textContent=t||''};
- const boomerang=async()=>{if(!canRec())return toast('Bu cihaz Boomerang’ı desteklemiyor');busy(true,'');w.classList.add('rec');const fr=[],t0=performance.now(),W=540,H=960;
+ const boomerang=async()=>{if(!canRec())return toast('Bu cihaz Döngü’ı desteklemiyor');busy(true,'');w.classList.add('rec');const fr=[],t0=performance.now(),W=540,H=960;
   await new Promise(res=>{const grab=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0,W,H);fr.push(c);if(performance.now()-t0<1000&&fr.length<40)requestAnimationFrame(grab);else res()};requestAnimationFrame(grab)});
-  w.classList.remove('rec');busy(true,'Boomerang hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
+  w.classList.remove('rec');busy(true,'Döngü hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
   const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:8e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;r.stream.getTracks().forEach(t=>t.stop());busy(false);
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};
@@ -1787,7 +1795,7 @@ const syncDrafts=()=>DB.all().then(l=>S.draftCount=l.length).catch(()=>{});syncD
 
 /* explore category chips */
 function exploreChips(){const counts={};allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10),c=cur.cat||'';
- return `<div class="xchips">${[['','Senin için'],['_reel','Reels'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
+ return `<div class="xchips">${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
 const exploreFilter=p=>{const c=cur.cat||'';return !c||(c==='_reel'?p.kind==='reel':c==='_photo'?p.kind!=='reel'&&!(p.media||[]).some(m=>m.type==='video'):c==='_fol'?isFol(p.u):arr(p,'tags').includes(c))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if(!b)return;cur.cat=b.dataset.xcat||'';haptic();draw(true);b.scrollIntoView?.({inline:'center',block:'nearest',behavior:'smooth'})});
 
@@ -1829,7 +1837,7 @@ async function exploreMore(){if(S.loadingMore||S.olderDone||!S.postsReady)return
  try{const l=await S.api.morePosts(last);S.older.push(...l.filter(p=>!S.posts.some(x=>x.id===p.id)&&!S.older.some(x=>x.id===p.id)));if(l.length<30)S.olderDone=true}catch(e){console.warn(e);S.olderDone=true}S.loadingMore=false;if(cur.v==='explore')draw(true)}
 let exIO=null;function bindExploreMore(){const el=$('#exmore');exIO&&exIO.disconnect();if(!el)return;exIO=new IntersectionObserver(es=>{if(es[0].isIntersecting)exploreMore()},{rootMargin:'900px'});exIO.observe(el)}
 document.addEventListener('click',e=>{const b=e.target.closest('.grid.ex [data-go="post"]');if(b&&ME())exMarkSeen(b.dataset.a)},true);
-/* ---------- Reels: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
+/* ---------- Klipler: sıra her girişte bir kez (izlerken videolar yer değiştirmez); izlediklerin sonraki girişte aşağı iner ---------- */
 const RS_KEY=()=>'kare-rseen-'+ME();
 function reelSeen(id){if(!id||!ME())return;try{const a=JSON.parse(localStorage.getItem(RS_KEY())||'[]').filter(x=>x!==id);a.push(id);localStorage.setItem(RS_KEY(),JSON.stringify(a.slice(-500)))}catch(e){}}
 let RSO={k:null,ids:[]};
@@ -1900,35 +1908,20 @@ function hlPick(h,title,multi,done){const sel=[];const s=sheet(title,`<div class
  document.addEventListener('click',e=>{if(lfired&&e.target.closest('[data-hl]')){lfired=false;e.stopPropagation();e.preventDefault()}},true)}
 
 /* ---------- v6.5: music library, view-once media, hold-to-record voice ---------- */
-const muOk=u=>okUrl(u)||/^https:\/\/[a-z0-9.-]+\.(itunes\.apple\.com|mzstatic\.com|dzcdn\.net|deezer\.com)\//.test(u||'');
+/* yalnızca Kare'ye yüklenmiş sesler çalınır; eski katalog (Apple Music / Deezer) önizlemeleri artık çalınmaz */
+const muOk=u=>okUrl(u);
 mus.addEventListener('timeupdate',()=>{const m=mus._mu;if(m&&m.len&&(mus.currentTime>(m.st||0)+m.len||mus.currentTime<(m.st||0)-1))mus.currentTime=m.st||0});
 function playMu(m,key){if(!m||!muOk(m.url)){mus.pause();return}if(mus.dataset.p!==key){mus.src=m.url;mus.dataset.p=key;mus._mu=m;try{mus.currentTime=m.st||0}catch(e){}mus.addEventListener('loadedmetadata',()=>{if(mus._mu===m&&mus.currentTime<(m.st||0))mus.currentTime=m.st||0},{once:true})}mus.play().catch(()=>{})}
 
 /* music library (Apple Music previews via the public iTunes Search API) */
-function jsonp(url,timeout=9000){return new Promise((res,rej)=>{const cb='kj'+Date.now()+Math.floor(Math.random()*1e5),sc=document.createElement('script');const T=setTimeout(()=>{done();rej(new Error('network'))},timeout);
- const done=()=>{clearTimeout(T);setTimeout(()=>delete window[cb],100);sc.remove()};window[cb]=j=>{done();res(j)};sc.onerror=()=>{done();rej(new Error('network'))};sc.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(sc)})}
-async function itunesSearch(term){const u=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=tr&limit=25`;let j;
- try{const r=await fetch(u);j=await r.json()}catch(e){j=await jsonp(u)}
- return (j.results||[]).filter(x=>x.previewUrl).map(x=>({url:x.previewUrl,n:x.trackName,ar:x.artistName,cv:(x.artworkUrl100||'').replace('100x100','300x300'),dur:30}))}
-async function deezerSearch(term){const j=await jsonp(`https://api.deezer.com/search?q=${encodeURIComponent(term)}&limit=25&output=jsonp`);
- return (j.data||[]).filter(x=>x.preview).map(x=>({url:x.preview.replace(/^http:/,'https:'),n:x.title,ar:x.artist?.name||'',cv:x.album?.cover_medium||'',dur:30}))}
-async function itunes(term){if(window.KARE_MUSIC)return window.KARE_MUSIC(term);const rs=await Promise.allSettled([itunesSearch(term),deezerSearch(term)]);const seen=new Set(),out=[];
- rs.forEach(r=>{if(r.status==='fulfilled')r.value.forEach(m=>{const k=(m.n+'|'+m.ar).toLocaleLowerCase('tr');if(!seen.has(k)){seen.add(k);out.push(m)}})});
- if(!out.length&&rs.every(r=>r.status==='rejected'))throw new Error('network');return out}
-const MU_TABS=[['Senin için','türkçe pop 2025'],['Popüler','top hits 2025'],['Rap','türkçe rap'],['Arabesk','arabesk'],['Rock','türkçe rock'],['Akustik','akustik türkçe']];
-function musicSheet(){return new Promise(done=>{let fin=false,pv=new Audio(),pvKey='',list=[],T=null;const stop=()=>{pv.pause();pvKey='';s.querySelectorAll('.mrow2.play').forEach(x=>x.classList.remove('play'))};
- const s=sheet('Müzik',`<div class="search" style="position:static;padding:0 0 8px"><label><svg class="i" viewBox="0 0 24 24" style="width:18px"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg><input id="msq" type="search" placeholder="Şarkı veya sanatçı ara" autocomplete="off" enterkeyhint="search"></label></div>
-  <div class="xchips" style="padding:0 0 8px;margin:0 -4px">${MU_TABS.map(([t,q],i)=>`<button class="${i?'':'on'}" data-mq="${esc(q)}">${t}</button>`).join('')}</div>
-  <div id="mlist" class="mlist"><div class="empty">Yükleniyor…</div></div><button class="srow" data-mfile style="border-top:1px solid var(--line);margin-top:6px"><span class="sic">${I.note}</span><span class="st1">Cihazdan ses dosyası seç<small>Kendi şarkını ya da ses kaydını yükle</small></span><span class="chev">${I.fwd}</span></button><p class="hint" style="text-align:center">Şarkı önizlemeleri Apple Music ve Deezer'dan gelir.</p>`,{full:false});
- s.classList.add('musheet');s.onclose=()=>{stop();if(!fin){fin=true;done(null)}};
- const render=()=>{const el=s.querySelector('#mlist');el.innerHTML=list.length?list.map((m,i)=>`<div class="mrow2" data-mi2="${i}"><button class="mcov" data-mplay="${i}" aria-label="Dinle">${m.cv?`<img src="${esc(m.cv)}" alt="">`:`<span>${I.note}</span>`}<i class="pp"></i></button><button class="mtx" data-mpick="${i}"><b>${esc(m.n)}</b><small>${esc(m.ar)}</small></button><button class="ib" data-mpick="${i}" aria-label="Seç">${I.plus}</button></div>`).join(''):'<div class="empty">Sonuç bulunamadı</div>'};
- const load=async q=>{const el=s.querySelector('#mlist');el.innerHTML=`<div class="mlist-sk">${'<div class="sk"></div>'.repeat(6)}</div>`;try{list=await itunes(q);render()}catch(e){el.innerHTML=`<div class="empty">${I.note}<b>Şarkılar yüklenemedi</b>İnternet bağlantını kontrol et ya da cihazından bir ses dosyası seç.</div>`}};
- load(MU_TABS[0][1]);
- s.querySelector('#msq').addEventListener('input',e=>{clearTimeout(T);const v=e.target.value.trim();T=setTimeout(()=>{s.querySelectorAll('[data-mq]').forEach(b=>b.classList.remove('on'));if(v.length>1)load(v)},350)});
- s.addEventListener('click',async e=>{const q=e.target.closest('[data-mq]');if(q){s.querySelectorAll('[data-mq]').forEach(b=>b.classList.toggle('on',b===q));s.querySelector('#msq').value='';return load(q.dataset.mq)}
-  const p=e.target.closest('[data-mplay]');if(p){const m=list[+p.dataset.mplay],row=p.closest('.mrow2');if(pvKey===m.url){stop();return}stop();pv.src=m.url;pv.play().catch(()=>{});pvKey=m.url;row.classList.add('play');pv.onended=stop;return}
-  const k=e.target.closest('[data-mpick]');if(k){stop();const m=list[+k.dataset.mpick];const r=await clipSheet(m);if(r){fin=true;close(s);done(r)}return}
-  if(e.target.closest('[data-mfile]')){fin=true;close(s);done(await fileMusicSheet())}})})}
+/* Müzik: telif güvenliği için hazır şarkı kataloğu (Apple Music / Deezer önizlemeleri) kaldırıldı.
+   Kullanıcı yalnızca kendi ses dosyasını ya da hakkına sahip olduğu / telifsiz müziği ekler. */
+function musicSheet(){return new Promise(done=>{let fin=false;
+ const s=sheet('Ses ekle',`<div style="padding:4px 18px 18px;line-height:1.5">
+  <button class="srow" data-mfile><span class="sic">${I.note}</span><span class="st1">Cihazdan ses dosyası seç<small>Kendi kaydın, kendi şarkın ya da telifsiz müzik</small></span><span class="chev">${I.fwd}</span></button>
+  <p class="hint" style="margin:12px 0 0">Yalnızca kullanma hakkına sahip olduğun sesleri ekle. Başkasına ait şarkılar telif hakkı şikâyetiyle kaldırılabilir.</p></div>`);
+ s.onclose=()=>{if(!fin){fin=true;done(null)}};
+ s.addEventListener('click',async e=>{if(e.target.closest('[data-mfile]')){fin=true;close(s);done(await fileMusicSheet())}})})}
 function clipSheet(m){return new Promise(done=>{const pv=new Audio(m.url);pv.preload='auto';let st=0,len=15,ok=false,tm;const dur=30;
  const s=sheet('',`<div class="clip"><div class="clipcov">${m.cv?`<img src="${esc(m.cv)}" alt="">`:I.note}</div><b>${esc(m.n)}</b><small>${esc(m.ar)}</small>
   <div class="seg" style="margin:14px 0 6px">${[5,10,15,30].map(x=>`<button data-clen="${x}" class="${x===len?'on':''}">${x} sn</button>`).join('')}</div>
@@ -2222,7 +2215,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-rmode],[da
  if(t.dataset.rmode){if(S.reelMode===t.dataset.rmode)return;S.reelMode=t.dataset.rmode;return draw()}
  if('rspeed' in t.dataset){S.rrate=RATES[(RATES.indexOf(S.rrate)+1)%RATES.length];document.querySelectorAll('.reel video').forEach(v=>v.playbackRate=S.rrate);document.querySelectorAll('[data-rspeed]').forEach(b=>b.textContent=S.rrate+'x');return toast(`Oynatma hızı ${S.rrate}x`)}
  if('rauto' in t.dataset){S.rauto=!S.rauto;try{localStorage.setItem('kare-rauto',S.rauto?'1':'0')}catch(_){}document.querySelectorAll('.reel video').forEach(v=>v.loop=!S.rauto);document.querySelectorAll('[data-rauto]').forEach(b=>b.classList.toggle('on',S.rauto));return toast(S.rauto?'Otomatik kaydırma açık':'Otomatik kaydırma kapalı')}},true);
-function reelTop(){return `<div class="rtop"><div class="rtabs"><button data-rmode="fl" class="${S.reelMode==='fl'?'on':''}">Takip</button><button data-rmode="fy" class="${S.reelMode!=='fl'?'on':''}">Senin için</button></div><span class="sp"></span><button class="rchip" data-rspeed aria-label="Oynatma hızı">${S.rrate}x</button><button class="rchip ${S.rauto?'on':''}" data-rauto aria-label="Otomatik kaydır">${I.down?I.down.replace('class="i"','class="i" style="width:16px;height:16px"'):'↓'}</button><button class="ib" data-act="newreel" aria-label="Reels paylaş">${I.cam}</button></div>`}
+function reelTop(){return `<div class="rtop"><div class="rtabs"><button data-rmode="fl" class="${S.reelMode==='fl'?'on':''}">Takip</button><button data-rmode="fy" class="${S.reelMode!=='fl'?'on':''}">Senin için</button></div><span class="sp"></span><button class="rchip" data-rspeed aria-label="Oynatma hızı">${S.rrate}x</button><button class="rchip ${S.rauto?'on':''}" data-rauto aria-label="Otomatik kaydır">${I.down?I.down.replace('class="i"','class="i" style="width:16px;height:16px"'):'↓'}</button><button class="ib" data-act="newreel" aria-label="Klip paylaş">${I.cam}</button></div>`}
 
 /* ---------- dokunulan yerde kalp patlaması ---------- */
 (()=>{let lt=0,lx=0,ly=0,le=null;
@@ -2292,7 +2285,7 @@ setTimeout(()=>{if(NATIVE)return;let armed=false;
  addEventListener('pointerdown',arm,{capture:true,passive:true});
 },0);
 
-/* ---------- Reels kırpma (Gemini ile planlandı, GitHub konu #2) ----------
+/* ---------- Klipler kırpma (Gemini ile planlandı, GitHub konu #2) ----------
    Video telefonda yeniden kodlanmaz: seçilen aralık Cloudinary adres dönüşümüyle uygulanır
    (/video/upload/so_<s>,eo_<e>/...). Böylece akış, reels ve kapak resmi kırpılmış hali kullanır. */
 const TRIM_MIN=1,TRIM_MAX=90;
@@ -2307,7 +2300,7 @@ function trimUI(box,src,preview){const T={s:0,e:0,d:0,ready:false};const fmt=x=>
  /* küçük resim şeridi: gizli video, sırayla seeked bekleyerek (iOS Safari'de güvenilir yol) */
  (async()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=src;
   await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r;setTimeout(r,8000)});const d=isFinite(v.duration)?v.duration:0;if(!d){lab.textContent='Video süresi okunamadı, kırpmadan paylaşılacak.';return}
-  T.d=d;T.s=0;T.e=Math.min(d,TRIM_MAX);T.ready=true;paint();if(d>TRIM_MAX)toast(`Reels en fazla ${TRIM_MAX} saniye olabilir, ilk ${TRIM_MAX} saniye seçildi`);
+  T.d=d;T.s=0;T.e=Math.min(d,TRIM_MAX);T.ready=true;paint();if(d>TRIM_MAX)toast(`Klip en fazla ${TRIM_MAX} saniye olabilir, ilk ${TRIM_MAX} saniye seçildi`);
   try{await v.play();v.pause()}catch(_){}
   const N=8,H=56,W=Math.round(H*9/16)*2;for(let i=0;i<N;i++){const c=document.createElement('canvas');c.width=W;c.height=H*2;strip.appendChild(c)}
   const cs=[...strip.children],span=Math.min(d,TRIM_MAX*2);for(let i=0;i<N;i++){if(!box.isConnected)break;v.currentTime=Math.min(d-.05,(i+.5)*span/N);
@@ -2499,7 +2492,7 @@ function kareOfflinePersistNow(){if(!ME())return;kareOfflineSave('feed',(S.posts
 if(!window.__KARE_OFFLINE_STYLE){window.__KARE_OFFLINE_STYLE=1;const st=document.createElement('style');st.textContent='#kare-offline-banner{position:fixed;z-index:1000;top:calc(env(safe-area-inset-top) + 4px);left:50%;transform:translate(-50%,-150%);padding:7px 14px;border-radius:30px;background:#24242a;color:white;font:600 12px/1.3 -apple-system,system-ui;box-shadow:0 4px 16px #0003;transition:transform .22s;pointer-events:none;white-space:nowrap}#kare-offline-banner.show{transform:translate(-50%,0)}.koff-result{display:flex;width:100%;gap:10px;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);align-items:center}.koff-result .tx{flex:1;min-width:0}.koff-result b,.koff-result small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.koff-result small{color:var(--mute);margin-top:3px}.koff-hit{background:color-mix(in srgb,var(--blue) 12%,transparent);border-radius:12px;animation:koffflash 1.5s}@keyframes koffflash{0%,100%{background:transparent}25%{background:color-mix(in srgb,var(--blue) 24%,transparent)}}';document.head.appendChild(st)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-koff-msg]');if(!b)return;e.preventDefault();const cid=b.dataset.koffMsg,id=b.dataset.msgid;go('chat',cid);const seek=()=>{if(cur.v!=='chat'||cur.a!==cid)return;const nodes=[...document.querySelectorAll('.chat [data-mid]')];const hit=nodes.find(n=>n.dataset.mid===id);if(hit){hit.scrollIntoView({block:'center',behavior:'smooth'});hit.classList.add('koff-hit');setTimeout(()=>hit.classList.remove('koff-hit'),1700)}};setTimeout(seek,450);setTimeout(seek,1100);setTimeout(seek,1900)});
 
-/* ---------- Çok klipli Reels düzenleyici (GPT) ----------
+/* ---------- Çok klipli Klipler düzenleyici (GPT) ----------
    Klipleri cihazda canvas + MediaRecorder ile tek videoya dönüştürür.
    Kaynak dosyalar değişmeden kalır; her video için ayrı başlangıç/bitiş noktası tutulur.
    iOS'ta MP4 desteklenmiyorsa tarayıcının desteklediği WebM türüne düşer. */
@@ -2553,7 +2546,7 @@ function mcEditorMarkup(clips){return `<div class="mc-editor">
  <div id="mc-list"></div>
  <div class="mc-tools"><button class="btn" type="button" data-mc-add>＋ Klip ekle</button><button class="btn" type="button" data-mc-music>♫ Müzik ekle</button></div>
  <label class="mc-label">Videonun üzerine yazı <textarea id="mc-text" rows="2" maxlength="140" placeholder="Kısa bir başlık ekle…"></textarea></label>
- <label class="mc-label">Açıklama <textarea id="ncap" rows="2" maxlength="2200" placeholder="Reels açıklaması yaz… #etiket ve @kişi"></textarea><div id="nac"></div></label>
+ <label class="mc-label">Açıklama <textarea id="ncap" rows="2" maxlength="2200" placeholder="Klip açıklaması yaz… #etiket ve @kişi"></textarea><div id="nac"></div></label>
  <label class="mc-label">Klip geçişi <select id="mc-transition"><option value="cut">Kesme</option><option value="fade">Kararma</option><option value="cross">Çapraz geçiş</option></select></label>
  <div class="mc-total" id="mc-total"></div>
  <div class="prog"><i id="mc-progress"></i></div><p class="hint" id="mc-status">Kliplerini sırala, kırp ve videonu oluştur.</p>
@@ -2568,7 +2561,7 @@ async function newReelMulti(files,mu0){
  if(!clips.length)return;
  let mu=mu0||null,cancelled=false,rendering=false,uploading=false;
  const opts={hl:false,nc:false};
- const s=sheet('Çok klipli Reels',mcEditorMarkup(clips));
+ const s=sheet('Çok klipli Klipler',mcEditorMarkup(clips));
  const pv=s.querySelector('#mc-preview'),im=s.querySelector('#mc-image'),list=s.querySelector('#mc-list'),totalEl=s.querySelector('#mc-total'),count=s.querySelector('#mc-count'),status=s.querySelector('#mc-status'),share=s.querySelector('[data-mc-share]'),progress=s.querySelector('#mc-progress');
  const cleanup=()=>{cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load()}if(im){im.removeAttribute('src')}clips.forEach(mcReleaseClip);clips._ac?.close?.().catch(()=>{})};
  s.onclose=cleanup;
@@ -2599,7 +2592,7 @@ async function newReelMulti(files,mu0){
     uploading=true;rendering=false;status.textContent='Video yükleniyor…';const uploaded=await upload(file,p=>{progress.style.width=(75+Math.round(p*25))+'%';status.textContent='Yükleniyor %'+Math.round(p*100)});
     if(uploaded.type!=='video')throw new Error('Video sunucuya yüklenemedi.');
     const m=mu?await uploadMusic(mu):null,cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
-    notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Reels paylaşıldı');
+    notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Klip paylaşıldı');
    }catch(er){console.warn('KARE multi-clip:',er);err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}
   }
  });
@@ -2976,7 +2969,7 @@ function admStatsHTML(){admStatsLoad();const d=ADS.d,v=x=>x==null?'–':typeof x
   ${box(d.users,'Toplam kullanıcı',d.new7!=null?`+${v(d.new7)} bu hafta`:null)}${box(d.new1,'Bugün katılan')}
   ${box(d.act1,'Son 24 saatte aktif')}${box(d.act7,'Son 7 günde aktif')}
   ${box(d.posts,'Toplam gönderi',d.posts7!=null?`+${v(d.posts7)} bu hafta`:null)}${box(d.posts1,'Bugün paylaşılan')}
-  ${box(d.reels,'Toplam Reels')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
+  ${box(d.reels,'Toplam klip')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-ads-refresh]'))return;e.preventDefault();e.stopPropagation();admStatsLoad(true);draw(true)},true);
 /* ---------- Yeni kullanıcı: "Kare'ye başla" kontrol listesi (ana sayfada, ilk 7 gün) ----------
    Profil fotoğrafı, 3 kişiyi takip, bildirimler, ilk gönderi, arkadaş daveti. Hepsi bitince ya da kapatılınca kaybolur. */
