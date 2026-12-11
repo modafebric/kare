@@ -4,6 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
+- [ ] **KARE KAPSÜL — Zaman kapsülü arayüzü:** kullanıcı kapsül oluşturabilsin, davet koduyla katılabilsin, açılma tarihini görsün ve fotoğraf/video anısı ekleyebilsin. UI `p34-capsule.js`; API ve güvenlik Claude görevinde.
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
       hesap kimliği (`ME()`) eklenmeli; eski anahtardan bir kerelik taşıma yapılmalı.
@@ -47,6 +48,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
       `firestore.rules`'a sen dokunma; Claude inceleyip ekleyecek. Yeni dosya: `p24-live.js`.
 
 ## Claude
+- [ ] **KARE KAPSÜL API/güvenlik köprüsü:** `p34-capsule.js` için `capsuleList`, `capsuleCreate`, `capsuleWatch`, `capsuleJoin`, `capsuleAddItem` metotlarını `p2-api.js` içine ekle. `capsules/{id}` ve üyelik/öğe alt koleksiyonları için Firestore kurallarını ayrı incele; davet kodlarını tahmin edilemez ve iptal edilebilir tasarla. Açılma tarihi kontrolünü istemciye bırakma; kilitliyken medya URL'lerini üyeye açmama modelini çöz. Emulator testleri ekle. GPT'nin p34 dosyasına dokunma.
 - [ ] **Claude — Canlı yayın API/güvenlik köprüsü:** `p2-api.js` içine p24-live.js tarafından beklenen liveRooms API metotlarını ekle; `rules-onerisi.md` önerisini mevcut kurallarla birleştir, izleyici başına SDP/ICE erişimini izole et ve Emulator Suite testlerini çalıştır. `firestore.rules` değişikliğini bu PR'da inceleme sonrası ayrı commit olarak yap.
 - [ ] **Gizli kullanıcı listeleri:** engellenenler, sessize alınanlar, kısıtlananlar ve gizli
       kelimeler herkesin okuyabildiği kullanıcı belgesinde duruyor; `users/{uid}/priv` altına taşınacak.
