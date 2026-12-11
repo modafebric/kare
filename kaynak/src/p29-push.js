@@ -91,3 +91,5 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-act="pbx"]'))r
 const pushOpen=d=>{if(!d)return;if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
+/* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
+let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
