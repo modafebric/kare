@@ -8,10 +8,10 @@ addEventListener('DOMContentLoaded',()=>document.head.appendChild(st));
 addEventListener('pointerdown',e=>{const d=document.createElement('div');d.className='__tap';d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';document.documentElement.appendChild(d);setTimeout(()=>d.remove(),500)},true)})();`;
 (async () => {
   let b, ctx, pg;
-  if (X) { // uygulama penceresi: adres çubuğu/çeviri çubuğu yok, ekranı tam kaplar
-    ctx = await chromium.launchPersistentContext('/tmp/kare-prof-' + Date.now(), { headless: false, viewport: null, locale: 'tr-TR', ignoreDefaultArgs: ['--enable-automation'],
-      args: ['--app=about:blank', '--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=3', '--window-position=0,0', '--window-size=360,640', '--hide-scrollbars', '--disable-infobars', '--no-first-run', '--lang=tr', '--disable-features=Translate,TranslateUI'] });
-    b = { close: async () => {} }; pg = ctx.pages()[0] || await ctx.newPage();
+  if (X) { // Chromium'u kendimiz uygulama penceresi olarak açıp bağlanıyoruz: adres/çeviri çubuğu yok, pencere tam 360x640 (3x = 1080x1920)
+    const cp = spawn(chromium.executablePath(), ['--user-data-dir=/tmp/kare-prof-' + Date.now(), '--remote-debugging-port=9333', '--app=about:blank', '--force-device-scale-factor=3', '--window-position=0,0', '--window-size=360,640', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,TranslateUI', '--lang=tr', '--hide-scrollbars', '--disable-infobars', '--autoplay-policy=no-user-gesture-required', '--password-store=basic'], { stdio: 'ignore', env: process.env });
+    let br = null; for (let i = 0; i < 40 && !br; i++) { await new Promise(r => setTimeout(r, 250)); br = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
+    ctx = br.contexts()[0]; pg = ctx.pages()[0] || await ctx.newPage(); b = { close: async () => { await br.close().catch(() => {}); cp.kill(); } };
   } else {
     b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
     ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 3, locale: 'tr-TR', recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } }); pg = await ctx.newPage();
