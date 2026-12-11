@@ -35,8 +35,8 @@ for (const u of users) {
   const r = await fetch(`${FS}/users/${u.id}/priv/push`, { headers: H });
   if (r.status === 404) { rows.push(`${mask(u.h)}: belirteç YOK (bildirimleri hiç açmamış ya da kayıt başarısız)`); continue; }
   const p = obj((await r.json()).fields);
-  const toks = (p.tokens || []).slice(-10);
-  if (!toks.length) { rows.push(`${mask(u.h)}: belirteç listesi BOŞ`); continue; }
+  const toks = (p.tokens || []).slice(-10);const subs=(p.subs||[]).length;
+  if (!toks.length) { rows.push(`${mask(u.h)}: FCM belirteci yok · doğrudan web push aboneliği: ${subs}`); if(subs) withTok++; continue; }
   withTok++;
   const res = [];
   for (const t of toks) {
@@ -44,7 +44,7 @@ for (const u of users) {
     const x = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(m) });
     if (x.ok) { okTok++; res.push('geçerli'); } else { badTok++; const e = await x.json().catch(() => ({})); res.push('HATA ' + (e?.error?.status || x.status) + ' ' + String(e?.error?.message || '').slice(0, 60)); }
   }
-  rows.push(`${mask(u.h)}: ${toks.length} cihaz · son kayıt ${ago(p.t)} önce · tür ${p.plat || '?'}${p.in ? ' · sohbette görünüyor (' + ago(p.in.t) + ')' : ''} → ${res.join(' | ')}`);
+  rows.push(`${mask(u.h)}: ${toks.length} FCM + ${subs} web push · son kayıt ${ago(p.t)} önce · tür ${p.plat || '?'}${p.in ? ' · sohbette görünüyor (' + ago(p.in.t) + ')' : ''} → ${res.join(' | ')}`);
 }
 console.log(`Belirteci olan kullanıcı: ${withTok} · geçerli belirteç: ${okTok} · geçersiz: ${badTok}`);
 rows.forEach((x) => console.log(' - ' + x));
