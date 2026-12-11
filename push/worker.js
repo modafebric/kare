@@ -15,7 +15,7 @@ const NOTIF = {
   coacc: 'ortak gönderi davetini kabul etti', tag: 'seni bir gönderide etiketledi',
   follow: 'seni takip etmeye başladı', req: 'seni takip etmek istiyor', acc: 'takip isteğini kabul etti',
   repost: 'gönderini yeniden paylaştı', slike: 'hikâyeni beğendi', smention: 'hikâyesinde senden bahsetti',
-  ans: 'hikâyene yanıt verdi', join: 'davetinle Kare\'ye katıldı 🎉',
+  ans: 'hikâyene yanıt verdi', wave: 'sana el salladı 👋', join: 'davetinle Kare\'ye katıldı 🎉',
 };
 const MSG = { img: '📷 Fotoğraf', video: '🎥 Video', voice: '🎤 Sesli mesaj', post: 'Bir gönderi paylaştı',
   reel: 'Bir reels paylaştı', story: 'Bir hikâyeye yanıt verdi', poll: '📊 Anket', call: '📞 Arama', gif: 'GIF', sticker: 'Çıkartma' };
@@ -273,7 +273,7 @@ async function handle(env, uid, b, ctx) {
     const f = await user(env, uid);
     const h = f?.h ? '@' + f.h : 'Biri';
     const x = n.x && ['comment', 'reply', 'mention', 'ans'].includes(n.k) ? `: ${String(n.x).slice(0, 100)}` : '';
-    const prof = ['follow', 'req', 'acc', 'join'].includes(n.k);
+    const prof = ['follow', 'req', 'acc', 'join', 'wave'].includes(n.k);
     return R(await send(env, b.to, 'Kare', `${h} ${NOTIF[n.k]}${x}`, { p: n.p, u: prof ? uid : null }, n.p ? `#p-${n.p}` : prof && f?.h ? `#u-${f.h}` : ''));
   }
   if (b.t === 'msg') {

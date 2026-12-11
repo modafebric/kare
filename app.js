@@ -598,14 +598,14 @@ function vReels(){
   <div class="rbot"><div class="u"><button data-go="user" data-a="${esc(p.u)}" style="display:flex;align-items:center;gap:8px;color:#fff">${av(p.u,32,'no')}<b>${esc(handle(p.u))}</b></button>${p.u!==ME()&&!isFol(p.u)&&!pending(p.u)?`<button class="btn" data-follow="${esc(p.u)}">Takip et</button>`:''}</div>${p.cap?`<p class="rcap" data-act="rcap">${rich(p.cap)}</p>`:''}<small class="mtag" data-audio="${esc(p.id)}">${I.note.replace('class="i"','class="i" style="width:13px;height:13px"')} <span class="marq" data-audio="${esc(p.id)}"><span>${p.mu?esc(p.mu.n)+(p.mu.ar?' · '+esc(p.mu.ar):''):esc(handle(p.u))+' · Orijinal ses'}</span></span></small></div><div class="rseek"><span class="rtime"></span></div></section>`}).join('')}</div>`}
 
 /* ---------- notifications ---------- */
-const NT={join:'davetinle Kare\'ye katıldı 🎉',like:'gönderini beğendi.',comment:'yorum yaptı:',reply:'yorumuna yanıt verdi:',clike:'yorumunu beğendi.',follow:'seni takip etmeye başladı.',req:'seni takip etmek istiyor.',acc:'takip isteğini kabul etti.',mention:'senden bahsetti:',tag:'seni bir gönderide etiketledi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',smention:'hikâyesinde senden bahsetti.',ans:'hikâyendeki sorunu yanıtladı:'};
+const NT={wave:'sana el salladı 👋',join:'davetinle Kare\'ye katıldı 🎉',like:'gönderini beğendi.',comment:'yorum yaptı:',reply:'yorumuna yanıt verdi:',clike:'yorumunu beğendi.',follow:'seni takip etmeye başladı.',req:'seni takip etmek istiyor.',acc:'takip isteğini kabul etti.',mention:'senden bahsetti:',tag:'seni bir gönderide etiketledi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',smention:'hikâyesinde senden bahsetti.',ans:'hikâyendeki sorunu yanıtladı:'};
 const NTP={like:'gönderini beğendi.',clike:'yorumunu beğendi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',follow:'seni takip etmeye başladı.'};
 function groupNotifs(list){const out=[],map={};for(const n of list){const g=['like','clike','slike','follow'].includes(n.k)?n.k+'|'+(n.p||'')+'|'+(Date.now()-n.t<DAY?'d':Date.now()-n.t<7*DAY?'w':'m'):null;if(g&&map[g]){if(!map[g].us.includes(n.from))map[g].us.push(n.from);continue}const e={...n,us:[n.from]};if(g)map[g]=e;out.push(e)}return out}
 function vNotif(){const seen0=S.nprev??(+ls.get('kare-nseen')||0);ls.set('kare-nseen',Date.now());const raw=S.notifs.filter(x=>S.users[x.from]&&!hidden(x.from)&&x.k!=='req'),rq=requests(),n=groupNotifs(raw);
  const head=rq.length?`<button class="reqrow" data-go="reqs"><span class="stack2">${rq.slice(0,2).map(u=>av(u,36,'no')).join('')}</span><div class="tx" style="flex:1"><b>Takip istekleri</b><small style="color:var(--mute);display:block">${esc(handle(rq[0]))}${rq.length>1?' + '+(rq.length-1)+' kişi':''}</small></div><i class="dot"></i>${I.fwd}</button>`:'';
  if(!n.length)return head+`<div class="empty">${I.heart}<b>Henüz bildirim yok</b>Biri gönderini beğendiğinde, yorum yaptığında ya da seni takip ettiğinde burada görünür.</div>`;
  const row=x=>{const us=x.us.filter(u=>S.users[u]),who=`<b>${esc(handle(us[0]))}</b>${us.length===2?` ve <b>${esc(handle(us[1]))}</b>`:us.length>2?`, <b>${esc(handle(us[1]))}</b> ve diğer ${us.length-2} kişi`:''}`;
-  const right=x.k==='follow'||x.k==='acc'||x.k==='join'?(us.length===1?followBtn(us[0]):''):x.p&&okUrl(x.th)?`<button data-go="post" data-a="${esc(x.p)}" aria-label="Gönderi"><img class="th" src="${esc(x.th)}" alt=""></button>`:x.p?`<button class="btn" data-go="post" data-a="${esc(x.p)}">Gör</button>`:'';
+  const right=x.k==='follow'||x.k==='acc'||x.k==='join'||x.k==='wave'?(us.length===1?followBtn(us[0]):''):x.p&&okUrl(x.th)?`<button data-go="post" data-a="${esc(x.p)}" aria-label="Gönderi"><img class="th" src="${esc(x.th)}" alt=""></button>`:x.p?`<button class="btn" data-go="post" data-a="${esc(x.p)}">Gör</button>`:'';
   return `<div class="nrow${x.t>seen0?' new':''}"><button data-go="user" data-a="${esc(us[0])}">${us.length>1?`<span class="stack2">${av(us[0],34,'no')}${av(us[1],34,'no')}</span>`:av(us[0],44)}</button><div class="tx" ${x.p?`data-go="post" data-a="${esc(x.p)}"`:`data-go="user" data-a="${esc(us[0])}"`}>${who} ${NT[x.k]||''} ${x.x?`<span>${esc(String(x.x).slice(0,80))}</span>`:''} <span class="mute">${ago(x.t)}</span></div>${right}</div>`};
  const secs=[['Bugün',0,DAY],['Bu hafta',DAY,7*DAY],['Bu ay',7*DAY,30*DAY],['Daha önce',30*DAY,1e15]];
  return head+secs.map(([t,a,b])=>{const l=n.filter(x=>Date.now()-x.t>=a&&Date.now()-x.t<b);return l.length?`<p class="sec">${t}</p><div class="ul">${l.map(row).join('')}</div>`:''}).join('')+(rq.length?'':'')+suggHTML()}
@@ -669,7 +669,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1799,7 +1799,7 @@ const syncDrafts=()=>DB.all().then(l=>S.draftCount=l.length).catch(()=>{});syncD
 
 /* explore category chips */
 function exploreChips(){const counts={};allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10),c=cur.cat||'';
- return `<div class="xchips"><button class="shchip" data-act="shake">📳 Salla ve bul</button>${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
+ return `<div class="xchips"><button class="shchip" data-act="shake">📳 Çevremi getir</button>${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
 const exploreFilter=p=>{const c=cur.cat||'';return !c||(c==='_reel'?p.kind==='reel':c==='_photo'?p.kind!=='reel'&&!(p.media||[]).some(m=>m.type==='video'):c==='_fol'?isFol(p.u):arr(p,'tags').includes(c))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if(!b)return;cur.cat=b.dataset.xcat||'';haptic();draw(true);b.scrollIntoView?.({inline:'center',block:'nearest',behavior:'smooth'})});
 
@@ -2988,7 +2988,7 @@ function onboardHTML(){try{if(!S.me||Date.now()-(+S.me.t||0)>7*864e5||localStora
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="obx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(OBK(),'1')}catch(_){}draw(true)},true);
 setTimeout(()=>{if(ME()&&S.me&&Date.now()-(+S.me.t||0)<7*864e5)inviteCount()},6000);
 
-/* ---------- Salla ve bul ----------
+/* ---------- Çevremi getir (salla ve bul) ----------
    Telefonunu salla: aynı anda (±15 sn) yakınında (yaklaşık 1 km) telefonunu sallayan Kare kullanıcıları listelenir.
    Gizlilik: yalnızca kaba bölge kodu (geohash, ~1 km) ve kullanıcı adı yazılır; tam konum hiçbir yerde saklanmaz,
    mesafe gösterilmez, kayıt 20 sn sonra silinir. Yalnızca o an sallayanlar birbirini görür. */
@@ -3001,28 +3001,35 @@ async function shakeMotionPerm(){try{if(typeof DeviceMotionEvent!=='undefined'&&
 function shakeOnMotion(e){const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;const g=Math.hypot(a.x||0,a.y||0,a.z||0),now=Date.now();
  if(Math.abs(g-9.8)>11){if(now-SH.last<900)SH.hits++;else SH.hits=1;SH.last=now;if(SH.hits>=3){SH.hits=0;shakeFire()}}}
 async function shakeFire(){if(!SH.on||!SH.pos||SH.busy)return;SH.busy=true;haptic();try{haptic()}catch(_){}
- const box=SH.s?.querySelector('#shk');box&&box.classList.add('go');
+ const box=SH.s?.querySelector('#shk');box&&box.classList.add('go');shakeStatus('Çevren taranıyor…');
  try{const g=geohash(SH.pos.lat,SH.pos.lon),me=S.me;await S.api.shakePut({g,t:Date.now(),h:String(me.h||'').slice(0,30),n:String(me.n||'').slice(0,40),a:okUrl(me.av)?String(me.av).slice(0,400):''});SH.mine=Date.now();
-  shakeStatus('Yakınında sallayanlar aranıyor…');clearInterval(SH.poll);let n=0;const cells=ghCells(SH.pos.lat,SH.pos.lon);
-  const tick=async()=>{n++;try{const list=await S.api.shakeFind(cells);const now=Date.now();list.forEach(x=>{if(x.id!==ME()&&Math.abs(now-(+x.t||0))<15000&&!blocked(x.id))SH.found.set(x.id,x)})}catch(e){}shakeRender();if(n>=8){clearInterval(SH.poll);SH.busy=false;box&&box.classList.remove('go');shakeStatus(SH.found.size?'Tekrar sallayarak yenileyebilirsin.':'Şu an yakınında sallayan yok. Arkadaşınla aynı anda salla!')}};
+  clearInterval(SH.poll);let n=0;const cells=ghCells(SH.pos.lat,SH.pos.lon);
+  const tick=async()=>{n++;try{const list=await S.api.shakeFind(cells);const now=Date.now();list.forEach(x=>{if(x.id!==ME()&&Math.abs(now-(+x.t||0))<15000&&!blocked(x.id)){if(!SH.found.has(x.id))haptic();SH.found.set(x.id,x)}})}catch(e){}shakeRender();if(n>=10){clearInterval(SH.poll);SH.busy=false;box&&box.classList.remove('go');shakeStatus(SH.found.size?'Tekrar sallayarak yeni kişileri getirebilirsin.':'Şu an yakınında tarayan yok. Arkadaşınla aynı anda salla!')}};
   tick();SH.poll=setInterval(tick,1500)}
  catch(e){SH.busy=false;box&&box.classList.remove('go');shakeStatus('Bağlantı sorunu, tekrar dene.')}
  setTimeout(()=>{if(SH.mine&&Date.now()-SH.mine>=19000)S.api.shakeDel().catch(()=>{})},20000)}
 function shakeStatus(t){const el=SH.s?.querySelector('#shst');if(el)el.textContent=t}
-function shakeRender(){const el=SH.s?.querySelector('#shl');if(!el)return;const xs=[...SH.found.values()];
- el.innerHTML=xs.length?xs.map(x=>`<div class="shr"><button class="shr-a" data-go="user" data-a="${esc(x.id)}">${x.a&&okUrl(x.a)?`<img src="${esc(tf(x.a,'c_fill,w_96,h_96,q_auto,f_auto'))}" alt="">`:`<span>${esc((x.n||x.h||'?')[0].toUpperCase())}</span>`}</button><button class="shr-t" data-go="user" data-a="${esc(x.id)}"><b>${esc(x.n||x.h)}</b><small>@${esc(x.h)}</small></button>${followBtn(x.id)}</div>`).join(''):''}
-async function shakeOpen(){if(!ME())return;SH.found.clear();const motionP=shakeMotionPerm(); // iPhone: izin dokunma anında istenmeli
- SH.s=sheet('Salla ve bul',`<div class="shw"><div id="shk" class="shk"><svg viewBox="0 0 24 24" class="i"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2M3.5 8.5c-1 2-1 5 0 7M20.5 8.5c1 2 1 5 0 7"/></svg></div>
-  <p class="shtitle">Telefonunu salla</p><p class="hint" id="shst">Aynı anda telefonunu sallayan yakındaki kişileri bul.</p>
-  <button class="btn" id="shgo" style="margin:4px auto 0;display:block">Sallayamıyorum, dokunarak dene</button>
+function shakeAv(x,cls){return x.a&&okUrl(x.a)?`<img class="${cls}" src="${esc(tf(x.a,'c_fill,w_120,h_120,q_auto,f_auto'))}" alt="">`:`<span class="${cls} shi">${esc((x.n||x.h||'?')[0].toUpperCase())}</span>`}
+const SH_POS=[[0,-1],[.87,-.5],[.87,.5],[0,1],[-.87,.5],[-.87,-.5],[.5,-.87],[.5,.87],[-.5,.87],[-.5,-.87]];
+function shakeRender(){if(!SH.s)return;const xs=[...SH.found.values()],el=SH.s.querySelector('#shl'),rad=SH.s.querySelector('#shdots'),cnt=SH.s.querySelector('#shcnt');
+ if(rad)rad.innerHTML=xs.slice(0,10).map((x,i)=>{const [dx,dy]=SH_POS[i],r=i<6?36:44;return `<button class="shdot" data-go="user" data-a="${esc(x.id)}" style="left:calc(50% + ${dx*r}%);top:calc(50% + ${dy*r}%);animation-delay:${i*60}ms" aria-label="${esc(x.h)}">${shakeAv(x,'')}</button>`}).join('');
+ if(cnt)cnt.textContent=xs.length?`${xs.length} kişi bulundu`:'';
+ if(el)el.innerHTML=xs.map(x=>{const fm=arr(U(x.id),'fol').includes(ME()),waved=SH.waved.has(x.id);
+  return `<div class="shr"><button class="shr-a" data-go="user" data-a="${esc(x.id)}">${shakeAv(x,'')}</button><button class="shr-t" data-go="user" data-a="${esc(x.id)}"><b>${esc(x.n||x.h)}</b><small>@${esc(x.h)}${fm?' · Seni takip ediyor':''}</small></button><button class="ib shwave${waved?' on':''}" data-wave="${esc(x.id)}" ${waved?'disabled':''} aria-label="El salla">👋</button>${followBtn(x.id)}</div>`}).join('')}
+async function shakeOpen(){if(!ME())return;SH.found.clear();SH.waved=SH.waved||new Set();const motionP=shakeMotionPerm(); // iPhone: izin dokunma anında istenmeli
+ SH.s=sheet('Çevremi getir',`<div class="shw">
+  <div class="shrad" id="shk"><i></i><i></i><i></i><div class="shme">${shakeAv({a:S.me.av,n:S.me.n,h:S.me.h},'')}</div><div id="shdots"></div></div>
+  <p class="shtitle" id="shcnt"></p><p class="hint" id="shst">Telefonunu salla, aynı anda sallayan yakınındakiler burada belirsin.</p>
+  <button class="btn" id="shgo">📳 Sallamadan tara</button>
   <div id="shl" class="shl"></div>
-  <p class="hint" style="font-size:11.5px;margin-top:14px">Yalnızca yaklaşık bölgen (~1 km) kullanılır; tam konumun ve mesafen kimseye gösterilmez, kaydın 20 saniye sonra silinir. Sadece o an sallayanlar birbirini görür.</p></div>`);
- SH.on=true;SH.s.onclose=()=>{SH.on=false;clearInterval(SH.poll);removeEventListener('devicemotion',shakeOnMotion);if(SH.mine)S.api.shakeDel().catch(()=>{});SH.mine=null;SH.busy=false};
+  <p class="hint shpriv">Yalnızca yaklaşık bölgen (~1 km) kullanılır; tam konumun ve mesafen kimseye gösterilmez, kaydın 20 saniye sonra silinir. Sadece o an tarayanlar birbirini görür.</p></div>`);
+ SH.s.classList.add('shsheet');SH.on=true;SH.s.onclose=()=>{SH.on=false;clearInterval(SH.poll);removeEventListener('devicemotion',shakeOnMotion);if(SH.mine)S.api.shakeDel().catch(()=>{});SH.mine=null;SH.busy=false};
  SH.s.querySelector('#shgo').onclick=()=>shakeFire();
- SH.s.querySelector('#shl').addEventListener('click',async e=>{const f=e.target.closest('[data-follow]');if(!f)return;e.preventDefault();e.stopPropagation();f.disabled=true;try{await toggleFollow(f.dataset.follow)}catch(_){}shakeRender()});
+ SH.s.querySelector('#shl').addEventListener('click',async e=>{const f=e.target.closest('[data-follow]');if(f){e.preventDefault();e.stopPropagation();f.disabled=true;try{await toggleFollow(f.dataset.follow)}catch(_){}shakeRender();return}
+  const w=e.target.closest('[data-wave]');if(w){e.preventDefault();e.stopPropagation();const id=w.dataset.wave;if(SH.waved.has(id))return;SH.waved.add(id);haptic();S.api.notify(id,{k:'wave'}).then(()=>toast('El salladın 👋')).catch(()=>{SH.waved.delete(id);toast('Gönderilemedi')});shakeRender()}});
  shakeStatus('Konumun alınıyor…');
  try{SH.pos=await shakeGeo();shakeStatus('Hazır! Telefonunu salla.')}catch(e){shakeStatus('Konum izni gerekli. Ayarlardan Kare\'ye konum izni ver ve tekrar dene.');return}
- if(await motionP){addEventListener('devicemotion',shakeOnMotion)}else shakeStatus('Hareket sensörü kullanılamıyor; aşağıdaki düğmeye dokunarak deneyebilirsin.')}
+ if(await motionP){addEventListener('devicemotion',shakeOnMotion)}else shakeStatus('Hareket sensörü kullanılamıyor; "Sallamadan tara"ya dokun.')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shake"]'))return;e.preventDefault();e.stopPropagation();shakeOpen()},true);
 
 

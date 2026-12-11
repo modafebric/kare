@@ -64,7 +64,7 @@ service cloud.firestore {
         allow read, delete: if signed() && uid == me();
         allow create: if active() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
           && request.resource.data.keys().hasOnly(['k', 'p', 'x', 'th', 'from', 't'])
-          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans', 'join']
+          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans', 'join', 'wave']
           && (!(request.resource.data.k in ['follow', 'req']) || uid in userDoc(me()).get('fol', []))
           && (request.resource.data.k != 'acc' || uid in userDoc(me()).get('ok', []))
           && (request.resource.data.k != 'join' || userDoc(me()).get('ref', '') == uid)
