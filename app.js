@@ -693,7 +693,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1452,6 +1452,12 @@ function glFx(cv){let gl=null;try{gl=cv.getContext('webgl',{preserveDrawingBuffe
    gl.uniform4f(U.C,...cr);gl.uniform1f(U.M,o.m?1:0);gl.uniform1f(U.Z,o.z||1);gl.uniform1f(U.E,o.e||0);gl.uniform1f(U.B,o.b??o.e??0);gl.uniform1f(U.X,o.x||0);gl.uniform1f(U.S,o.s??1);gl.uniform1f(U.t,o.t||0);gl.uniform2f(U.R,W,H);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},
   kill(){gl.getExtension('WEBGL_lose_context')?.loseContext()}}}
 
+const DUAL_IC='<svg viewBox="0 0 24 24" class="i" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="6" y="6" width="7" height="9" rx="2"/></svg>';
+function dualCompose(a,b){const o=document.createElement('canvas');o.width=a.width;o.height=a.height;const x=o.getContext('2d');x.drawImage(a,0,0);
+ const w=Math.round(o.width*.34),h=Math.round(w*o.height/o.width),px=Math.round(o.width*.045),py=Math.round(o.height*.12),r=Math.round(w*.12),bw=Math.max(4,Math.round(o.width*.006));
+ const rr=(X,Y,W,H,R)=>{x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()};
+ x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=30;rr(px-bw,py-bw,w+2*bw,h+2*bw,r+bw);x.fillStyle='#000';x.fill();x.restore();
+ x.save();rr(px,py,w,h,r);x.clip();x.drawImage(b,px,py,w,h);x.restore();x.lineWidth=bw;x.strokeStyle='#fff';rr(px,py,w,h,r);x.stroke();return o}
 const CI={
  flash:'<svg class="i" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>',
  flashOff:'<svg class="i" viewBox="0 0 24 24"><path d="M13 2 9.6 6.6M7.6 9.3 4.5 13.5H11L10 22l4.1-5.5M16.3 13.9l2.2-3.4H12L13 2M3 3l18 18"/></svg>',
@@ -1525,7 +1531,8 @@ async function openCamera(mode,opts={}){
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;
-  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('hands',CI.hands,'Eller Serbest',C.hands));
+  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('dual',DUAL_IC,'Çift çekim',C.tool==='dual'),tb('hands',CI.hands,'Eller Serbest',C.hands));
+  if(C.mode==='post')T.push(tb('dual',DUAL_IC,'Çift çekim',C.tool==='dual'));
   if(C.mode==='reel')T.push(tb('music',I.note,C.mu?esc(C.mu.n):'Ses',!!C.mu),tb('dur',CI.dur,C.dur+' sn'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   T.push(tb('arfx','✨','Yüz filtresi',!!C.arFx));T.push(tb('timer',CI.timer,C.timer?C.timer+' sn':'Zamanlayıcı',!!C.timer));
   const sd=$c('#cside');sd.innerHTML=T.join('');clearTimeout(C.mt);if(C.tool==='layout')sd.classList.add('mini');else{sd.classList.remove('mini');C.mt=setTimeout(()=>sd.classList.add('mini'),3500)}
@@ -1562,6 +1569,12 @@ async function openCamera(mode,opts={}){
  /* --- capture --- */
  const photoCanvas=async()=>{if(C.flash){if(C.torch){await torch(true);await new Promise(r=>setTimeout(r,450))}else if(C.face==='user'){const f=$c('#cflash');f.classList.add('on');await new Promise(r=>setTimeout(r,320))}}
   const o=snap(1080,1920);$c('#cflash').classList.remove('on');if(C.flash&&C.torch)torch(false);const f=$c('#cflash');f.classList.add('shot');setTimeout(()=>f.classList.remove('shot'),180);return o};
+ const flipTo=async f=>{if(C.face===f)return;C.face=f;C.z=1;await start();const t0=performance.now();while(!C.dead&&(vid.readyState<2||!vid.videoWidth)&&performance.now()-t0<3000)await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,350))};
+ const dualShot=async()=>{const f0=C.face;busy(true,'');try{const a=await photoCanvas();if(C.dead)return;
+   const tip=$c('#ccount');tip.innerHTML=`<span style="font-size:30px">${f0==='user'?'Şimdi önün! 📸':'Şimdi sen! 😄'}</span>`;w.classList.add('cnt');
+   await flipTo(f0==='user'?'environment':'user');if(C.dead)return;busy(false);await new Promise(r=>setTimeout(r,500));busy(true,'');const b=await photoCanvas();tip.textContent='';w.classList.remove('cnt');
+   const o=f0==='user'?dualCompose(b,a):dualCompose(a,b),bl=await toBlob(o);flipTo(f0).catch(()=>{});if(!bl)throw new Error('blob');haptic?.(20);finish(new File([bl],'kare-cift-'+Date.now()+'.jpg',{type:'image/jpeg'}))}
+  catch(e){console.warn(e);toast('Çift çekim yapılamadı');flipTo(f0).catch(()=>{})}finally{busy(false);const tip=$c('#ccount');if(tip&&tip.textContent.includes('Şimdi'))tip.textContent='';w.classList.remove('cnt')}};
  const photo=async()=>{busy(true);try{const c=await photoCanvas(),bl=await toBlob(c);if(!bl)throw new Error('blob');finish(new File([bl],'kare-'+Date.now()+'.jpg',{type:'image/jpeg'}))}finally{busy(false)}};
  const pickMime=()=>['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>window.MediaRecorder?.isTypeSupported?.(x))||'';
  const canRec=()=>!!(window.MediaRecorder&&cv.captureStream);
@@ -1585,7 +1598,7 @@ async function openCamera(mode,opts={}){
  const shoot=async()=>{try{await shoot0()}catch(e){console.warn(e);busy(false);toast('Çekim yapılamadı, tekrar dene')}};
  const shoot0=async()=>{if(C.cd)return C.cd.cancel();if(C.busy)return;if(C.arLoading)return toast('Yüz filtresi hazırlanıyor…');if(C.rec)return recStop();if(vid.readyState<2)return toast('Kamera hazırlanıyor…');
   if(C.timer){const ok=await countdown(C.timer);if(!ok||C.dead)return}
-  if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
+  if(C.tool==='dual')return dualShot();if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
 
  /* --- finish / close --- */
  const shut=()=>{if(C.dead)return;C.dead=true;if(RV)rmxDispose(RV);AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua){C.mua.pause();if(C.mua._u)URL.revokeObjectURL(C.mua._u);C.mua=null}G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
@@ -1608,6 +1621,7 @@ async function openCamera(mode,opts={}){
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
   if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');if(!C.dead)side();try{await AR.set(key)}catch(e){C.arFx='';await AR.set('');if(!C.dead)side();throw e}finally{C.arLoading=false;if(!C.dead)side()}});
    if(t==='create'){const cols=CREATE_BG[Math.floor(Math.random()*CREATE_BG.length)];shut();return addStory({bg:`linear-gradient(160deg,${cols.join(',')})`,cols,text:true,back:()=>openCamera('story')})}
+  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();if(C.tool)toast('Çift çekim: önce önündekini, hemen ardından kendini çeker');return side()}
   if(t==='boom'){C.tool=C.tool==='boom'?'':'boom';C.lay=null;C.hands=false;drawLay();return side()}
   if(t==='layout'){if(C.tool==='layout'){C.tool='';C.lay=null}else{C.tool='layout';C.lay={g:'4',cells:[]};C.hands=false}drawLay();return side()}
   if(t==='hands'){C.hands=!C.hands;if(C.hands&&C.tool){C.tool='';C.lay=null;drawLay()}toast(C.hands?'Eller serbest: kaydı başlatmak ve durdurmak için dokun':'Eller serbest kapalı');return side()}
