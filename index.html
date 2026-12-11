@@ -20,14 +20,20 @@
 <meta property="og:image" content="https://kare-sosyal.web.app/og.png">
 <link rel="canonical" href="https://kare-sosyal.web.app/">
 <script>/* eski adres → yeni kısa adres (Android uygulaması hariç; o kendi sürümüyle eski adreste kalır) */
-(function(){try{var u=navigator.userAgent;if(location.hostname==='modafebric.github.io'&&!window.Capacitor&&!/; wv\)/.test(u))location.replace('https://kare-sosyal.web.app/'+location.search+location.hash)}catch(e){}})();</script>
+(function(){try{var u=navigator.userAgent,N='https://kare-sosyal.web.app/';if(location.hostname!=='modafebric.github.io'||window.Capacitor||/; wv\)/.test(u))return;
+ var sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+ if(!sa)return location.replace(N+location.search+location.hash);
+ /* ana ekrandaki eski simgeden açıldıysa yönlendirme tarayıcı çubuklarıyla açılır: yeni adresten yeniden eklemesini anlat */
+ window.__KARE_TASINDI=1;addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0f0f10;color:#fff;font:16px/1.5 -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:14px';
+ d.innerHTML='<img src="icon-192.png" width="72" height="72" style="border-radius:16px"><b style="font-size:24px">Kare yeni adresinde!</b><div>Kare artık <b style="color:#ff7a2e">kare-sosyal.web.app</b> adresinde. Ana ekrandaki bu eski simge yeni adresi tam ekran açamıyor.</div><div>1. Bu simgeyi ana ekrandan sil (basılı tut → Uygulamayı Sil).<br>2. Aşağıdaki düğmeyle yeni adresi Safari’de aç.<br>3. Paylaş → <b>Ana Ekrana Ekle</b>.</div><a href="'+N+'" style="display:block;text-align:center;padding:14px;border-radius:12px;background:linear-gradient(135deg,#ff7a2e,#ec3a5c);color:#fff;font-weight:700;text-decoration:none">Yeni adresi aç</a>';
+ document.body.appendChild(d)})}catch(e){}})();</script>
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="tr_TR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://www.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Fraunces:ital,opsz,wght@1,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=e15efbd2">
+<link rel="stylesheet" href="app.css?v=1f60165e">
 </head>
 <body>
 <div class="app">
@@ -49,6 +55,6 @@ window.sentryOnLoad=function(){Sentry.init({environment:location.hostname.endsWi
  beforeSend:function(ev){try{if(ev.request&&ev.request.url)ev.request.url=ev.request.url.split('#')[0]}catch(e){}return ev}})};
 </script>
 <script src="https://js-de.sentry-cdn.com/94c287ad819b415066b24538a57e1cb7.min.js" crossorigin="anonymous"></script>
-<script type="module" src="app.js?v=e15efbd2"></script>
+<script type="module" src="app.js?v=1f60165e"></script>
 </body>
 </html>

@@ -495,12 +495,12 @@ function vWelcome(){return acctBackBtn()+`<div class="gate"><div class="logo"><i
  <form id="fIn"><label class="fld"><span>Gmail adresi</span><input id="ie" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="ornek@gmail.com" required></label>
  <label class="fld pw"><span>Şifre</span><input id="ip" type="password" autocomplete="current-password" required><button type="button" class="ib" data-act="showpw" aria-label="Şifreyi göster">${I.eye}</button></label><button class="btn pri big w">Giriş yap</button></form>
  <div class="alt"><button data-go-auth="reset">Şifreni mi unuttun?</button></div>
- <div class="alt">Hesabın yok mu? <button data-go-auth="signup">Kaydol</button></div></div>`}
+ <div class="alt">Hesabın yok mu? <button data-go-auth="signup">Kaydol</button></div>${a2hsBtn()}</div>`}
 function vSignup(){return `<div class="gate"><div class="logo"><i></i>Kare</div>${inviteBanner()}<p>Gmail adresinle kaydol. Adresine bir doğrulama bağlantısı göndereceğiz.</p>
  <button class="gbtn" data-act="google">${gIcon} Google ile kaydol</button><div class="or">veya</div>
  <form id="fUp"><label class="fld"><span>Gmail adresi</span><input id="ue" type="email" inputmode="email" autocapitalize="none" autocomplete="email" placeholder="ornek@gmail.com" required></label>
  <label class="fld pw"><span>Şifre (en az 6 karakter)</span><input id="up" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="ib" data-act="showpw" aria-label="Şifreyi göster">${I.eye}</button></label><label class="tos"><input type="checkbox" id="utos"><span><a href="https://modafebric.github.io/kare/kosullar.html" target="_blank" rel="noopener">Kullanım Koşulları</a>'nı ve <a href="https://modafebric.github.io/kare/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a>'nı okudum, kabul ediyorum. Kare'de taciz, nefret söylemi, cinsel ve şiddet içeren içeriğe sıfır tolerans vardır.</span></label><div class="err" id="uerr"></div><button class="btn pri big w">Kaydol</button></form>
- <div class="alt">Hesabın var mı? <button data-go-auth="welcome">Giriş yap</button></div></div>`}
+ <div class="alt">Hesabın var mı? <button data-go-auth="welcome">Giriş yap</button></div>${a2hsBtn()}</div>`}
 function vVerify(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p><b style="color:var(--ink)">${esc(S.au?.email||'')}</b> adresine bir doğrulama bağlantısı gönderdik. Gmail'ini aç, bağlantıya dokun, sonra buraya dön.</p>
  <button class="btn pri big w" data-act="verified">Doğruladım, devam et</button><button class="btn big w" data-act="resend">Bağlantıyı tekrar gönder</button>
  <p class="hint" style="text-align:center;margin-top:14px">Göremiyorsan “Spam” ve “Promosyonlar” klasörlerine bak.</p><div class="alt"><button data-act="logout">Farklı hesapla giriş yap</button></div></div>`}
@@ -552,6 +552,20 @@ function postHTML(p,opts={}){
 const followBtn=(u,cls='')=>{const pv=U(u).priv;return isFol(u)?`<button class="btn ${cls}" data-follow="${esc(u)}">Takiptesin</button>`:pending(u)?`<button class="btn ${cls}" data-follow="${esc(u)}">İstek gönderildi</button>`:`<button class="btn pri ${cls}" data-follow="${esc(u)}">${followsMe(u)&&!pv?'Geri takip et':'Takip et'}</button>`};
 function suggHTML(){const s=Object.keys(S.users).filter(u=>u!==ME()&&!isFol(u)&&!pending(u)&&!hidden(u)&&!arr(S.me,'dis').includes(u)).sort((a,b)=>(followsMe(b)-followsMe(a))||(mutuals(b).length-mutuals(a).length)||((USERS_RAW[b]?.t||0)-(USERS_RAW[a]?.t||0))).slice(0,15);if(!s.length)return'';
  return `<section class="sugg"><h4>Senin için öneriler <button data-go="people" data-sugg="1">Tümünü gör</button></h4><div class="srow">${s.map(u=>{const mu=mutuals(u);return `<div class="scard"><button class="sx" data-dis="${esc(u)}" aria-label="Kaldır">${I.x}</button><button data-go="user" data-a="${esc(u)}">${av(u,76,'no')}</button><b>${U(u).priv?'🔒 ':''}${esc(handle(u))}</b><small>${followsMe(u)?'Seni takip ediyor':mu.length?esc(handle(mu[0]))+(mu.length>1?' ve '+(mu.length-1)+' kişi':'')+' takip ediyor':'Kare\'de yeni'}</small>${followBtn(u,'w')}</div>`}).join('')}</div></section>`}
+/* "Ana ekrana ekle" düğmesi (giriş/kayıt ekranında): Android/masaüstünde tarayıcının kurulum penceresi, iPhone'da adım adım anlatım */
+let A2HS_EV=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();A2HS_EV=e});addEventListener('appinstalled',()=>{A2HS_EV=null;toast?.('Kare ana ekrana eklendi 🎉')});
+const IN_APP=/TikTok|musical_ly|Bytedance|BytedanceWebview|Instagram|FBAN|FBAV|Snapchat|Twitter|LinkedInApp/i.test(navigator.userAgent);
+function a2hsBtn(){if(standalone||window.Capacitor?.isNativePlatform?.())return'';return `<button class="btn big w a2hs" data-act="a2hs"><img src="icon-192.png" alt="" width="26" height="26"> Ana ekrana ekle</button>`}
+async function a2hs(){
+ if(A2HS_EV){const e=A2HS_EV;try{await e.prompt();const c=await e.userChoice;if(c?.outcome==='accepted')A2HS_EV=null}catch(_){}return}
+ const st=(n,t)=>`<div class="a2st"><span>${n}</span><div>${t}</div></div>`,url=location.origin+location.pathname;
+ const and=/Android/.test(navigator.userAgent);
+ const body=IN_APP?st(1,'Bu sayfa uygulama içi tarayıcıda açık; buradan ana ekrana eklenemiyor.')+st(2,`Sağ üstteki <b>•••</b> menüsünden <b>${isIOS?'Safari\'de aç':'Tarayıcıda aç'}</b>’a dokun.`)+st(3,'Açılan sayfada bu düğmeye tekrar bas.')+`<button class="btn pri big w" data-a2copy style="margin-top:12px">Bağlantıyı kopyala</button>`
+  :isIOS?st(1,'Safari’de alttaki <b>Paylaş</b> düğmesine dokun <span style="font-size:18px">⬆︎</span> <small>(yeni iPhone’larda önce <b>•••</b>)</small>')+st(2,'Listeden <b>Ana Ekrana Ekle</b>’yi seç.')+st(3,'<b>Web Uygulaması Olarak Aç</b> açık kalsın, <b>Ekle</b>’ye dokun.')+st(4,'Kare’yi artık ana ekrandaki simgeden aç: tam ekran çalışır, bildirim de alırsın.')
+  :and?st(1,'Chrome’da sağ üstteki <b>⋮</b> menüsüne dokun.')+st(2,'<b>Ana ekrana ekle</b> ya da <b>Uygulamayı yükle</b>’yi seç.')+st(3,'<b>Ekle / Yükle</b>’ye dokun, Kare ana ekranında belirir.')
+  :st(1,'Adres çubuğunun sağındaki <b>yükle</b> simgesine (⊕) tıkla.')+st(2,'<b>Yükle</b>’ye tıkla; Kare kendi penceresinde açılır.');
+ const s=sheet('Kare’yi ana ekrana ekle',`<div style="padding:4px 18px 18px">${body}</div>`);
+ s?.addEventListener?.('click',async ev=>{if(!ev.target.closest('[data-a2copy]'))return;try{await navigator.clipboard.writeText(url);toast('Bağlantı kopyalandı')}catch(_){toast(url)}})}
 function instHTML(){if(!isIOS||standalone||ls.get('kare-inst'))return'';return `<div class="inst"><img src="apple-touch-icon.png" alt="" width="40" height="40"><div style="flex:1"><b>Kare'yi ana ekrana ekle</b>Safari'de <b style="display:inline">Paylaş</b> → <b style="display:inline">Ana Ekrana Ekle</b></div><button class="ib" data-act="instx" aria-label="Kapat">${I.x}</button></div>`}
 function skelPosts(n=2){return Array.from({length:n},()=>`<div class="post"><div class="ph"><div class="sk" style="width:34px;height:34px;border-radius:50%"></div><div class="sk" style="width:140px;height:12px;border-radius:6px"></div></div><div class="sk" style="aspect-ratio:1"></div><div style="padding:12px 14px"><div class="sk" style="width:60%;height:12px;border-radius:6px"></div></div></div>`).join('')}
 function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?'Günaydın':hr<18?'İyi günler':hr<22?'İyi akşamlar':'İyi geceler',n=String(S.me?.n||S.me?.h||'').split(' ')[0];
@@ -696,7 +710,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3414,6 +3428,7 @@ document.addEventListener('click',async e=>{
  const rc=c('[data-recent]');if(rc)pushRecent(rc.dataset.recent);
  if(c('[data-go-auth]')){cur={v:c('[data-go-auth]').dataset.goAuth};return draw()}
  const act=c('[data-act]')?.dataset.act;
+ if(act==='a2hs')return a2hs();
  if(act==='google'){try{await S.api.google()}catch(er){err(er)}return}
  if(act==='showpw'){const i=c('label').querySelector('input');i.type=i.type==='password'?'text':'password';return}
  if(act==='verified'){const b=c('[data-act]');b.disabled=true;try{const u=await S.api.reload();if(u.emailVerified){S.au=u;afterAuth()}else toast('Henüz doğrulanmamış. Gmail\'indeki bağlantıya dokundun mu?')}catch(er){err(er)}b.disabled=false;return}

@@ -20,6 +20,7 @@ document.addEventListener('click',async e=>{
  const rc=c('[data-recent]');if(rc)pushRecent(rc.dataset.recent);
  if(c('[data-go-auth]')){cur={v:c('[data-go-auth]').dataset.goAuth};return draw()}
  const act=c('[data-act]')?.dataset.act;
+ if(act==='a2hs')return a2hs();
  if(act==='google'){try{await S.api.google()}catch(er){err(er)}return}
  if(act==='showpw'){const i=c('label').querySelector('input');i.type=i.type==='password'?'text':'password';return}
  if(act==='verified'){const b=c('[data-act]');b.disabled=true;try{const u=await S.api.reload();if(u.emailVerified){S.au=u;afterAuth()}else toast('Henüz doğrulanmamış. Gmail\'indeki bağlantıya dokundun mu?')}catch(er){err(er)}b.disabled=false;return}

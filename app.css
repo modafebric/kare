@@ -1109,3 +1109,8 @@ body.kb .tmodal{padding-bottom:10px}
 .avz-in img{width:min(78vw,340px);aspect-ratio:1;border-radius:50%;object-fit:cover;box-shadow:0 20px 60px -20px rgba(0,0,0,.8);margin-bottom:12px;background:#222}
 .avz-in b{color:#fff;font-size:18px}.avz-in small{color:rgba(255,255,255,.7)}
 [data-avlp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* Ana ekrana ekle düğmesi ve adımlar */
+.gate .a2hs{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(135deg,#ff7a2e,#ec3a5c);color:#fff;border:0;font-weight:700}
+.gate .a2hs img{border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.a2st{display:flex;gap:12px;align-items:flex-start;padding:10px 0;line-height:1.45;font-size:15px}
+.a2st>span{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c)}
