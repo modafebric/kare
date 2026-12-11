@@ -27,7 +27,7 @@ const webPushOk=()=>!NATIVE&&'serviceWorker' in navigator&&'PushManager' in wind
 const wpKey=()=>'kare-wp-'+ME();
 const webPushState=()=>!webPushOk()?'yok':Notification.permission==='granted'&&localStorage.getItem(wpKey())?'acik':Notification.permission==='denied'?'engelli':'kapali';
 async function webPushEnable(silent){if(!webPushOk()||!ME())return;
- if(/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
+ if(/iPhone|iPad/.test(navigator.userAgent)&&!MQ('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
  try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
   /* Doğrudan web push (Firebase'siz): tarayıcının kendi aboneliği, bizim sunucumuzun VAPID anahtarıyla */
   const reg=await navigator.serviceWorker.ready;const key=await vapidKey();if(!key){if(!silent)toast('Bildirim sunucusuna ulaşılamadı, biraz sonra tekrar dene');return}
@@ -93,7 +93,7 @@ function pushBanner(){if(NATIVE&&S.apkOld&&ME())return `<div class="pbn"><div cl
  if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
  if(androidWeb()&&st!=='acik'){if(Date.now()-(+(localStorage.getItem(pbKey())||0))<864e5)return'';
   return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Kare uygulamasını indir</b><span>Bildirimler uygulamada daha sağlam çalışır. İndir → dosyayı aç → kur.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button><button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
- const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
+ const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!MQ('(display-mode: standalone)').matches&&!navigator.standalone;
  if(st==='acik'||st==='engelli'||(st==='yok'&&!iosSafari))return'';
  const hid=+(localStorage.getItem(pbKey())||0);if(Date.now()-hid<3*864e5)return'';
  const txt=iosSafari?'Bildirim almak için Safari\'de <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kare\'yi ana ekrandan aç.':'Mesaj, beğeni ve takip bildirimlerini anında al.';
@@ -104,7 +104,7 @@ const pushOpen=d=>{if(!d)return;if(d.kc&&typeof kcDetail==='function')return kcD
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
-let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
+let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':MQ('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
 
 /* ---------- Bildirim aboneliğini kendi kendine onarma ----------
    Tarayıcı aboneliği yenilerse (pushsubscriptionchange) ya da iptal ederse, servis çalışanı uygulama açılmadan

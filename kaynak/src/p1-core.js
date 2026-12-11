@@ -1,3 +1,5 @@
+/* bazı tarayıcılarda (gizli çerçeve, eski Firefox) matchMedia null dönebiliyor */
+const MQ=q=>{try{return window.matchMedia&&window.matchMedia(q)||{matches:false}}catch(e){return{matches:false}}};
 /* ===================== Kare v3 — çekirdek ===================== */
 const CONFIG={
   firebase:{apiKey:"AIzaSyB60DquTubu3g2pwPq3fNNsY7V5o7zQm9A",authDomain:"kare-burak-34e3b.firebaseapp.com",projectId:"kare-burak-34e3b",storageBucket:"kare-burak-34e3b.firebasestorage.app",messagingSenderId:"299584379838",appId:"1:299584379838:web:d9b9b8bf03000e7d8577ef"},
@@ -105,8 +107,8 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 
 /* theme */
 function applyTheme(){const t=ls.get('kare-theme')||'';if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
- const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
-applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
+ const dark=t==='dark'||(!t&&MQ('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
+applyTheme();MQ('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 
 /* relationships */
 const ME=()=>S.au?.uid;
@@ -178,7 +180,7 @@ const avOn=(uid,s)=>`<span class="rg no">${av(uid,s,'no').replace(/^<span class=
 const liveStories=uid=>S.stories.filter(s=>s.u===uid&&Date.now()-s.t<DAY).sort((a,b)=>a.t-b.t);
 const hasGreen=uid=>liveStories(uid).some(s=>s.gr??(s.cf&&!U(uid).priv));
 
-function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');try{if(window.Sentry&&!/network|unavailable|offline|kare\/filter|cancel|abort|too-many|recent-login|credential|wrong-password|not-found|already-in-use/i.test(c))Sentry.captureException(e instanceof Error?e:new Error(c||'bilinmeyen hata'))}catch(_){}
+function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');if(/popup-closed-by-user|cancelled-popup-request/.test(c))return;/* kullanıcı Google penceresini kendisi kapattı: hata değil */try{if(window.Sentry&&!/network|unavailable|offline|kare\/filter|cancel|abort|too-many|recent-login|credential|wrong-password|not-found|already-in-use|popup-closed|cancelled-popup|popup-blocked/i.test(c))Sentry.captureException(e instanceof Error?e:new Error(c||'bilinmeyen hata'))}catch(_){}
  const m=c.includes('kare/filter')?'Bu metin topluluk kurallarına aykırı ifadeler içeriyor, düzenleyip tekrar dene':c.includes('requires-recent-login')?'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor':c.includes('permission')?'Bu işlem için iznin yok':c.includes('network')||c.includes('unavailable')?'İnternet bağlantını kontrol et':c.includes('email-already')?'Bu e-posta ile zaten bir hesap var, giriş yap':c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'E-posta veya şifre hatalı':c.includes('weak-password')?'Şifre en az 6 karakter olmalı':c.includes('too-many')?'Çok fazla deneme yaptın, biraz bekle':c.includes('popup')?'Google penceresi açılamadı, tekrar dene':c.includes('unauthorized-domain')?'Bu site adresi Firebase\'de yetkili değil':c.includes('File size')||c.includes('too large')?'Dosya çok büyük':'Bir sorun oldu, tekrar dene';toast(m)}
 
 /* ---------- upload ---------- */

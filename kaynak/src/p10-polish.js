@@ -29,7 +29,7 @@ async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([
 {const st=document.createElement('style');st.textContent=FONTS.map(([,,fam,ex,up],j)=>`.ovt.f${j},.tmodal textarea.f${j},.tmfonts .f${j}{font-family:${fam};${ex||''}${up?'text-transform:uppercase;':''}}`).join('')+'.ovt.f3,.tmodal textarea.f3{text-shadow:0 0 .3em currentColor,0 0 .7em currentColor}';document.head.append(st)}
 
 /* smooth, iOS-like page transitions (View Transitions where supported) */
-const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion=()=>MQ('(prefers-reduced-motion: reduce)').matches;
 function nav(change,dir,y){S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');const main=$('#main'),busy=document.querySelector('.sheet:not(.out),.story,.camwrap,.callw');
  if(reduceMotion()||busy||!main.animate||!main.firstElementChild){change();draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(y||0));return}
  S.navAnim?.();const r=main.getBoundingClientRect(),hd=$('#hdr'),hr=hd.getBoundingClientRect();

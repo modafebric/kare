@@ -1,3 +1,5 @@
+/* bazı tarayıcılarda (gizli çerçeve, eski Firefox) matchMedia null dönebiliyor */
+const MQ=q=>{try{return window.matchMedia&&window.matchMedia(q)||{matches:false}}catch(e){return{matches:false}}};
 /* ===================== Kare v3 — çekirdek ===================== */
 const CONFIG={
   firebase:{apiKey:"AIzaSyB60DquTubu3g2pwPq3fNNsY7V5o7zQm9A",authDomain:"kare-burak-34e3b.firebaseapp.com",projectId:"kare-burak-34e3b",storageBucket:"kare-burak-34e3b.firebasestorage.app",messagingSenderId:"299584379838",appId:"1:299584379838:web:d9b9b8bf03000e7d8577ef"},
@@ -105,8 +107,8 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 
 /* theme */
 function applyTheme(){const t=ls.get('kare-theme')||'';if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
- const dark=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
-applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
+ const dark=t==='dark'||(!t&&MQ('(prefers-color-scheme: dark)').matches);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#000000':'#ffffff'))}
+applyTheme();MQ('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 
 /* relationships */
 const ME=()=>S.au?.uid;
@@ -178,7 +180,7 @@ const avOn=(uid,s)=>`<span class="rg no">${av(uid,s,'no').replace(/^<span class=
 const liveStories=uid=>S.stories.filter(s=>s.u===uid&&Date.now()-s.t<DAY).sort((a,b)=>a.t-b.t);
 const hasGreen=uid=>liveStories(uid).some(s=>s.gr??(s.cf&&!U(uid).priv));
 
-function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');try{if(window.Sentry&&!/network|unavailable|offline|kare\/filter|cancel|abort|too-many|recent-login|credential|wrong-password|not-found|already-in-use/i.test(c))Sentry.captureException(e instanceof Error?e:new Error(c||'bilinmeyen hata'))}catch(_){}
+function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');if(/popup-closed-by-user|cancelled-popup-request/.test(c))return;/* kullanıcı Google penceresini kendisi kapattı: hata değil */try{if(window.Sentry&&!/network|unavailable|offline|kare\/filter|cancel|abort|too-many|recent-login|credential|wrong-password|not-found|already-in-use|popup-closed|cancelled-popup|popup-blocked/i.test(c))Sentry.captureException(e instanceof Error?e:new Error(c||'bilinmeyen hata'))}catch(_){}
  const m=c.includes('kare/filter')?'Bu metin topluluk kurallarına aykırı ifadeler içeriyor, düzenleyip tekrar dene':c.includes('requires-recent-login')?'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor':c.includes('permission')?'Bu işlem için iznin yok':c.includes('network')||c.includes('unavailable')?'İnternet bağlantını kontrol et':c.includes('email-already')?'Bu e-posta ile zaten bir hesap var, giriş yap':c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'E-posta veya şifre hatalı':c.includes('weak-password')?'Şifre en az 6 karakter olmalı':c.includes('too-many')?'Çok fazla deneme yaptın, biraz bekle':c.includes('popup')?'Google penceresi açılamadı, tekrar dene':c.includes('unauthorized-domain')?'Bu site adresi Firebase\'de yetkili değil':c.includes('File size')||c.includes('too large')?'Dosya çok büyük':'Bir sorun oldu, tekrar dene';toast(m)}
 
 /* ---------- upload ---------- */
@@ -525,7 +527,7 @@ function syncPrivSubs(){
 }
 let migrated=false;
 function migrate(l){if(migrated)return;migrated=true;const pv=!!S.me?.priv;const items=l.filter(p=>p.pt===undefined||p.pub===undefined||p.tags===undefined).map(p=>{const pt=pv||p.arc?0:p.t;return[p.id,{pt,rt:pt&&p.kind==='reel'?p.t:0,pub:pt>0,tags:hashtags(p.cap)}]});if(items.length)S.api.batchPosts(items).catch(e=>console.warn(e))}
-const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=MQ('(display-mode: standalone)').matches||navigator.standalone;
 function storyRow(){
  const ids=[...new Set(S.stories.filter(s=>s.u!==ME()&&Date.now()-s.t<DAY&&S.users[s.u]&&!hidden(s.u)&&!muted(s.u)).map(s=>s.u))].sort((a,b)=>allSeen(a)-allSeen(b)||(liveStories(b).at(-1)?.t||0)-(liveStories(a).at(-1)?.t||0));
  const mine=liveStories(ME()).length;
@@ -693,7 +695,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1453,6 +1455,11 @@ function glFx(cv){let gl=null;try{gl=cv.getContext('webgl',{preserveDrawingBuffe
   kill(){gl.getExtension('WEBGL_lose_context')?.loseContext()}}}
 
 const DUAL_IC='<svg viewBox="0 0 24 24" class="i" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="6" y="6" width="7" height="9" rx="2"/></svg>';
+function dualRect(W,H){const w=Math.round(W*.34),h=Math.round(w*H/W);return{x:Math.round(W*.045),y:Math.round(H*.12),w,h,r:Math.round(w*.12),bw:Math.max(4,Math.round(W*.006))}}
+function dualInset(x,v,W,H,mirror){const R=dualRect(W,H),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;const ra=R.w/R.h;let sw,sh;if(vw/vh>ra){sh=vh;sw=sh*ra}else{sw=vw;sh=sw/ra}
+ const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+ x.save();rr(R.x,R.y,R.w,R.h,R.r);x.clip();if(mirror){x.translate(R.x*2+R.w,0);x.scale(-1,1)}x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,R.x,R.y,R.w,R.h);x.restore();x.lineWidth=R.bw;x.strokeStyle='#fff';rr(R.x,R.y,R.w,R.h,R.r);x.stroke()}
+(()=>{const st=document.createElement('style');st.textContent='.cview video.cdual{position:absolute;inset:auto;left:4.5%;top:12%;width:34%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:12%/6.75%;border:2px solid #fff;transform:scaleX(-1);opacity:1!important;z-index:3;box-shadow:0 6px 20px rgba(0,0,0,.4)}';document.head.append(st)})();
 function dualCompose(a,b){const o=document.createElement('canvas');o.width=a.width;o.height=a.height;const x=o.getContext('2d');x.drawImage(a,0,0);
  const w=Math.round(o.width*.34),h=Math.round(w*o.height/o.width),px=Math.round(o.width*.045),py=Math.round(o.height*.12),r=Math.round(w*.12),bw=Math.max(4,Math.round(o.width*.006));
  const rr=(X,Y,W,H,R)=>{x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()};
@@ -1570,7 +1577,19 @@ async function openCamera(mode,opts={}){
  const photoCanvas=async()=>{if(C.flash){if(C.torch){await torch(true);await new Promise(r=>setTimeout(r,450))}else if(C.face==='user'){const f=$c('#cflash');f.classList.add('on');await new Promise(r=>setTimeout(r,320))}}
   const o=snap(1080,1920);$c('#cflash').classList.remove('on');if(C.flash&&C.torch)torch(false);const f=$c('#cflash');f.classList.add('shot');setTimeout(()=>f.classList.remove('shot'),180);return o};
  const flipTo=async f=>{if(C.face===f)return;C.face=f;C.z=1;await start();const t0=performance.now();while(!C.dead&&(vid.readyState<2||!vid.videoWidth)&&performance.now()-t0<3000)await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,350))};
- const dualShot=async()=>{const f0=C.face;busy(true,'');try{const a=await photoCanvas();if(C.dead)return;
+ /* iki kamera aynı anda: yalnızca destekleyen cihazlarda (bazı Android'ler); bir kez denenir, sonuç cihazda saklanır */
+ const dualClose=()=>{if(C.s2){C.s2.getTracks().forEach(t=>t.stop());C.s2=null}if(C.v2){C.v2.remove();C.v2=null}};
+ const dualOpen=async()=>{if(C.v2)return true;const K='kare-dual-live';if(ls.get(K)==='0')return false;let s2=null;
+  try{if(C.face!=='environment'){C.face='environment';await start()}
+   s2=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'user'},width:{ideal:1280},height:{ideal:720}}});
+   const v2=document.createElement('video');v2.className='cdual';v2.muted=true;v2.playsInline=true;v2.setAttribute('playsinline','');v2.srcObject=s2;view.append(v2);await v2.play().catch(()=>{});
+   const t0=vid.currentTime;await new Promise(r=>setTimeout(r,900));
+   const m=C.vstream?.getVideoTracks()[0],ok=!C.dead&&m&&m.readyState==='live'&&!m.muted&&s2.getVideoTracks()[0].readyState==='live'&&v2.videoWidth>0&&vid.videoWidth>0&&vid.currentTime>t0;
+   if(ok&&C.tool==='dual'){C.s2=s2;C.v2=v2;ls.set(K,'1');return true}
+   v2.remove();s2.getTracks().forEach(t=>t.stop());if(!ok)ls.set(K,'0');if(!C.vstream||C.vstream.getVideoTracks()[0]?.readyState!=='live')await start();return false}
+  catch(e){s2?.getTracks().forEach(t=>t.stop());ls.set(K,'0');if(!C.dead&&(!C.vstream||C.vstream.getVideoTracks()[0]?.readyState!=='live'))await start().catch(()=>{});return false}};
+ const dualShot=async()=>{if(C.v2&&C.v2.videoWidth){busy(true,'');try{const a=await photoCanvas();const o=document.createElement('canvas');o.width=a.width;o.height=a.height;const x=o.getContext('2d');x.drawImage(a,0,0);dualInset(x,C.v2,o.width,o.height,true);const bl=await toBlob(o);if(!bl)throw new Error('blob');haptic?.(20);finish(new File([bl],'kare-cift-'+Date.now()+'.jpg',{type:'image/jpeg'}))}catch(e){console.warn(e);toast('Çift çekim yapılamadı')}finally{busy(false)}return}
+  const f0=C.face;busy(true,'');try{const a=await photoCanvas();if(C.dead)return;
    const tip=$c('#ccount');tip.innerHTML=`<span style="font-size:30px">${f0==='user'?'Şimdi önün! 📸':'Şimdi sen! 😄'}</span>`;w.classList.add('cnt');
    await flipTo(f0==='user'?'environment':'user');if(C.dead)return;busy(false);await new Promise(r=>setTimeout(r,500));busy(true,'');const b=await photoCanvas();tip.textContent='';w.classList.remove('cnt');
    const o=f0==='user'?dualCompose(b,a):dualCompose(a,b),bl=await toBlob(o);flipTo(f0).catch(()=>{});if(!bl)throw new Error('blob');haptic?.(20);finish(new File([bl],'kare-cift-'+Date.now()+'.jpg',{type:'image/jpeg'}))}
@@ -1580,8 +1599,8 @@ async function openCamera(mode,opts={}){
  const canRec=()=>!!(window.MediaRecorder&&cv.captureStream);
  const getMic=async()=>{if(C.astream||C.noMic)return;try{C.astream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){C.noMic=true;toast('Mikrofon izni yok, video sessiz kaydedilecek')}};
  const recStart=async()=>{if(C.rec||C.busy)return;if(C.arLoading)return toast('Yüz filtresi hazırlanıyor…');if(!canRec()){toast('Bu cihaz kamerayla video kaydını desteklemiyor, galeriden seçebilirsin');return}C.busy=true;await getMic();C.busy=false;if(C.dead){C.astream?.getTracks().forEach(t=>t.stop());C.astream=null;return}if(C.rec)return;if(C.wantStop){C.wantStop=false;return}
-  if(RV){C.max=Math.min(C.max,RV.duration>1?RV.duration:C.max)}let recCanvas=null;const vs=(C.arFx||RV)?(recCanvas=document.createElement('canvas'),recCanvas.width=cv.width,recCanvas.height=cv.height,recCanvas.captureStream(30)):cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...(RV?rmxAudio(RV,C.astream):(C.astream?C.astream.getAudioTracks():[]))]),mt=pickMime();let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:10e6}:{})}catch(e){try{r=new MediaRecorder(ms)}catch(e2){vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}}
-  const chunks=[];r.ondataavailable=e=>e.data.size&&chunks.push(e.data);C.rec={r,chunks,t0:performance.now(),mt:r.mimeType||mt,recCanvas,videoStream:vs};r.onerror=()=>{if(C.rec?.r===r){C.rec=null;cancelAnimationFrame(C.recRAF);vs.getTracks().forEach(t=>t.stop());w.classList.remove('rec');toast('Video kaydında hata oluştu')}};try{r.start(250)}catch(e){C.rec=null;vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}if(recCanvas){const rx=recCanvas.getContext('2d');const composite=()=>{if(!C.rec)return;rx.clearRect(0,0,recCanvas.width,recCanvas.height);if(RV){rmxDraw(rx,RV,cv,arCanvas,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite);return}rx.drawImage(cv,0,0,recCanvas.width,recCanvas.height);rx.drawImage(arCanvas,0,0,recCanvas.width,recCanvas.height);rx.drawImage(lay,0,0,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite)};composite()}if(C.flash)torch(true);
+  if(RV){C.max=Math.min(C.max,RV.duration>1?RV.duration:C.max)}let recCanvas=null;const vs=(C.arFx||RV||C.v2)?(recCanvas=document.createElement('canvas'),recCanvas.width=cv.width,recCanvas.height=cv.height,recCanvas.captureStream(30)):cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...(RV?rmxAudio(RV,C.astream):(C.astream?C.astream.getAudioTracks():[]))]),mt=pickMime();let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:10e6}:{})}catch(e){try{r=new MediaRecorder(ms)}catch(e2){vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}}
+  const chunks=[];r.ondataavailable=e=>e.data.size&&chunks.push(e.data);C.rec={r,chunks,t0:performance.now(),mt:r.mimeType||mt,recCanvas,videoStream:vs};r.onerror=()=>{if(C.rec?.r===r){C.rec=null;cancelAnimationFrame(C.recRAF);vs.getTracks().forEach(t=>t.stop());w.classList.remove('rec');toast('Video kaydında hata oluştu')}};try{r.start(250)}catch(e){C.rec=null;vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}if(recCanvas){const rx=recCanvas.getContext('2d');const composite=()=>{if(!C.rec)return;rx.clearRect(0,0,recCanvas.width,recCanvas.height);if(RV){rmxDraw(rx,RV,cv,arCanvas,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite);return}rx.drawImage(cv,0,0,recCanvas.width,recCanvas.height);if(C.v2)dualInset(rx,C.v2,recCanvas.width,recCanvas.height,true);rx.drawImage(arCanvas,0,0,recCanvas.width,recCanvas.height);rx.drawImage(lay,0,0,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite)};composite()}if(C.flash)torch(true);
   if(RV)rmxPlay(RV,()=>recStop());if(C.mode==='reel'&&C.mu&&!RV){const muUrl=C.mu.remote||URL.createObjectURL(C.mu.file);C.mua=new Audio(muUrl);if(!C.mu.remote)C.mua._u=muUrl;try{C.mua.currentTime=C.mu.start||0}catch(e){};C.mua.play().catch(()=>{})}
   w.classList.add('rec');haptic(15);const ring=$c('#cring'),L=2*Math.PI*38,lbl=$c('#crec span');ring.style.strokeDasharray=L;
   const tick=()=>{if(!C.rec)return;const s=(performance.now()-C.rec.t0)/1000;ring.style.strokeDashoffset=L*(1-Math.min(1,s/C.max));lbl.textContent=fmtT(s);if(s>=C.max)return recStop();C.rt=requestAnimationFrame(tick)};tick()};
@@ -1601,7 +1620,7 @@ async function openCamera(mode,opts={}){
   if(C.tool==='dual')return dualShot();if(C.tool==='boom')return boomerang();if(C.tool==='layout'&&C.lay)return layoutShot();if(C.hands)return recStart();photo()};
 
  /* --- finish / close --- */
- const shut=()=>{if(C.dead)return;C.dead=true;if(RV)rmxDispose(RV);AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua){C.mua.pause();if(C.mua._u)URL.revokeObjectURL(C.mua._u);C.mua=null}G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
+ const shut=()=>{if(C.dead)return;C.dead=true;dualClose();if(RV)rmxDispose(RV);AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua){C.mua.pause();if(C.mua._u)URL.revokeObjectURL(C.mua._u);C.mua=null}G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
  const thumbOfFile=async f=>{try{if(f.type.startsWith('image/')){const im=await fileImage(f),c=document.createElement('canvas');c.width=c.height=96;const k=Math.max(96/im.width,96/im.height);c.getContext('2d').drawImage(im,(96-im.width*k)/2,(96-im.height*k)/2,im.width*k,im.height*k);S.camThumb=c.toDataURL('image/jpeg',.7)}}catch(e){}};
  const route=(files,mode,mu)=>{try{if(typeof prepVideo==='function')files.forEach(f=>prepVideo(f))}catch(_){}const back=()=>openCamera(mode,opts);if(mode==='story')return addStory({file:files[0],back,ov:opts.ov?opts.ov.map(o=>({...o})):undefined});if(mode==='post')return newPost(files);return newReel(files[0],mu)};
  async function finish(file){if(C.dead)return;if(C.rmx)S.rmx={p:C.rmx.id,u:C.rmx.u,t:Date.now()};if(tooBig(file))return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(file);const m=C.mode,mu=C.mu;shut();route([file],m,mu)}
@@ -1613,7 +1632,7 @@ async function openCamera(mode,opts={}){
   if(C.rec&&c!=='x')return;
   if(c==='x')return shut();
   if(c==='flash'){C.flash=!C.flash;toast(C.flash?'Flaş açık':'Flaş kapalı');return side()}
-  if(c==='flip'){C.face=C.face==='user'?'environment':'user';ls.set('kare-face',C.face);C.z=1;w.classList.add('flipping');await start();setTimeout(()=>w.classList.remove('flipping'),250);return}
+  if(c==='flip'){if(C.v2){dualClose();C.tool='';side()}C.face=C.face==='user'?'environment':'user';ls.set('kare-face',C.face);C.z=1;w.classList.add('flipping');await start();setTimeout(()=>w.classList.remove('flipping'),250);return}
   if(c==='gal')return gallery();
   if(c==='retry')return start();
   if(m==='live'){shut();return liveStart()}if(m&&m!==C.mode)return setMode(m);
@@ -1621,7 +1640,8 @@ async function openCamera(mode,opts={}){
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
   if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');if(!C.dead)side();try{await AR.set(key)}catch(e){C.arFx='';await AR.set('');if(!C.dead)side();throw e}finally{C.arLoading=false;if(!C.dead)side()}});
    if(t==='create'){const cols=CREATE_BG[Math.floor(Math.random()*CREATE_BG.length)];shut();return addStory({bg:`linear-gradient(160deg,${cols.join(',')})`,cols,text:true,back:()=>openCamera('story')})}
-  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();if(C.tool)toast('Çift çekim: önce önündekini, hemen ardından kendini çeker');return side()}
+  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();side();if(C.tool){const live=await dualOpen();toast(live?'Çift kamera açık: dokun fotoğraf, basılı tut video':'Çift çekim: bu cihaz iki kamerayı aynı anda açamıyor, iki kare art arda çekilecek')}else dualClose();return}
+  if(t!=='dual'&&t!=='timer'&&t!=='flash'&&C.v2&&['boom','layout','hands','create','music'].includes(t))dualClose();
   if(t==='boom'){C.tool=C.tool==='boom'?'':'boom';C.lay=null;C.hands=false;drawLay();return side()}
   if(t==='layout'){if(C.tool==='layout'){C.tool='';C.lay=null}else{C.tool='layout';C.lay={g:'4',cells:[]};C.hands=false}drawLay();return side()}
   if(t==='hands'){C.hands=!C.hands;if(C.hands&&C.tool){C.tool='';C.lay=null;drawLay()}toast(C.hands?'Eller serbest: kaydı başlatmak ve durdurmak için dokun':'Eller serbest kapalı');return side()}
@@ -1633,7 +1653,7 @@ async function openCamera(mode,opts={}){
  // shutter: tap = photo, hold = video, drag up while recording = zoom
  const sh=$c('#cshut');let hold=null,held=false,y0=0,z0=1;
  sh.addEventListener('pointerdown',e=>{if(C.cd){e.preventDefault();return}if(C.busy||vid.readyState<2)return;e.preventDefault();sh.setPointerCapture?.(e.pointerId);held=false;y0=e.clientY;z0=C.z;sh.classList.add('down');
-  if(!C.rec&&!C.hands&&!C.tool&&!C.timer)hold=setTimeout(()=>{held=true;recStart()},280)});
+  if(!C.rec&&!C.hands&&(!C.tool||C.tool==='dual')&&!C.timer)hold=setTimeout(()=>{held=true;recStart()},280)});
  sh.addEventListener('pointermove',e=>{if(C.rec&&held)C.z=Math.max(1,Math.min(5,z0+(y0-e.clientY)/70))});
  const up=()=>{sh.classList.remove('down');clearTimeout(hold);if(held){held=false;return recStop()}};
  sh.addEventListener('pointerup',e=>{const wasHeld=held;up();if(!wasHeld&&(!C.busy||C.cd))shoot()});sh.addEventListener('pointercancel',up);sh.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1741,7 +1761,7 @@ async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([
 {const st=document.createElement('style');st.textContent=FONTS.map(([,,fam,ex,up],j)=>`.ovt.f${j},.tmodal textarea.f${j},.tmfonts .f${j}{font-family:${fam};${ex||''}${up?'text-transform:uppercase;':''}}`).join('')+'.ovt.f3,.tmodal textarea.f3{text-shadow:0 0 .3em currentColor,0 0 .7em currentColor}';document.head.append(st)}
 
 /* smooth, iOS-like page transitions (View Transitions where supported) */
-const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion=()=>MQ('(prefers-reduced-motion: reduce)').matches;
 function nav(change,dir,y){S.dir='';S.navT=Date.now();document.body.classList.remove('tabhide');const main=$('#main'),busy=document.querySelector('.sheet:not(.out),.story,.camwrap,.callw');
  if(reduceMotion()||busy||!main.animate||!main.firstElementChild){change();draw();scrollTo(0,cur.v==='chat'?document.body.scrollHeight:(y||0));return}
  S.navAnim?.();const r=main.getBoundingClientRect(),hd=$('#hdr'),hr=hd.getBoundingClientRect();
@@ -2787,8 +2807,8 @@ if(NATIVE){document.documentElement.classList.add('native');
  /* dış bağlantılar sistem tarayıcısında */
  window.open=(u=>{const B=NP().Browser;return(url,...a)=>{if(B&&/^https?:/.test(String(url))){B.open({url:String(url)});return null}return u(url,...a)}})(window.open.bind(window));
  /* durum çubuğu temaya uysun */
- const sb=()=>{const SB=NP().StatusBar;if(!SB)return;const dark=document.documentElement.classList.contains('dark')||(!document.documentElement.classList.contains('light')&&matchMedia('(prefers-color-scheme: dark)').matches);SB.setStyle({style:dark?'DARK':'LIGHT'}).catch(()=>{});if(window.Capacitor.getPlatform()==='android')SB.setBackgroundColor({color:dark?'#000000':'#ffffff'}).catch(()=>{})};
- sb();matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',sb);new MutationObserver(sb).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme']});
+ const sb=()=>{const SB=NP().StatusBar;if(!SB)return;const dark=document.documentElement.classList.contains('dark')||(!document.documentElement.classList.contains('light')&&MQ('(prefers-color-scheme: dark)').matches);SB.setStyle({style:dark?'DARK':'LIGHT'}).catch(()=>{});if(window.Capacitor.getPlatform()==='android')SB.setBackgroundColor({color:dark?'#000000':'#ffffff'}).catch(()=>{})};
+ sb();MQ('(prefers-color-scheme: dark)').addEventListener?.('change',sb);new MutationObserver(sb).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme']});
  /* Android geri tuşu: açık sayfa / ekranı kapat, yoksa uygulama geçmişinde geri git, en sonda küçült */
  NP().App?.addListener?.('backButton',()=>{const sh=document.querySelector('.sheet:not(.out)');if(sh){sh.querySelector('[data-close],.shx')?.click()||close?.(sh);return}
   const lv=document.querySelector('.live-shell:not(.out) [data-live-close]');if(lv){lv.click();return}
@@ -2839,7 +2859,7 @@ const webPushOk=()=>!NATIVE&&'serviceWorker' in navigator&&'PushManager' in wind
 const wpKey=()=>'kare-wp-'+ME();
 const webPushState=()=>!webPushOk()?'yok':Notification.permission==='granted'&&localStorage.getItem(wpKey())?'acik':Notification.permission==='denied'?'engelli':'kapali';
 async function webPushEnable(silent){if(!webPushOk()||!ME())return;
- if(/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
+ if(/iPhone|iPad/.test(navigator.userAgent)&&!MQ('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
  try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
   /* Doğrudan web push (Firebase'siz): tarayıcının kendi aboneliği, bizim sunucumuzun VAPID anahtarıyla */
   const reg=await navigator.serviceWorker.ready;const key=await vapidKey();if(!key){if(!silent)toast('Bildirim sunucusuna ulaşılamadı, biraz sonra tekrar dene');return}
@@ -2905,7 +2925,7 @@ function pushBanner(){if(NATIVE&&S.apkOld&&ME())return `<div class="pbn"><div cl
  if(NATIVE||!ME())return'';let st;try{st=webPushState()}catch(e){return''}
  if(androidWeb()&&st!=='acik'){if(Date.now()-(+(localStorage.getItem(pbKey())||0))<864e5)return'';
   return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Kare uygulamasını indir</b><span>Bildirimler uygulamada daha sağlam çalışır. İndir → dosyayı aç → kur.</span></div><button class="btn pri" data-ext="${KARE_APK}">İndir</button><button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
- const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
+ const iosSafari=/iPhone|iPad/.test(navigator.userAgent)&&!MQ('(display-mode: standalone)').matches&&!navigator.standalone;
  if(st==='acik'||st==='engelli'||(st==='yok'&&!iosSafari))return'';
  const hid=+(localStorage.getItem(pbKey())||0);if(Date.now()-hid<3*864e5)return'';
  const txt=iosSafari?'Bildirim almak için Safari\'de <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kare\'yi ana ekrandan aç.':'Mesaj, beğeni ve takip bildirimlerini anında al.';
@@ -2916,7 +2936,7 @@ const pushOpen=d=>{if(!d)return;if(d.kc&&typeof kcDetail==='function')return kcD
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
-let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
+let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':MQ('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
 
 /* ---------- Bildirim aboneliğini kendi kendine onarma ----------
    Tarayıcı aboneliği yenilerse (pushsubscriptionchange) ya da iptal ederse, servis çalışanı uygulama açılmadan
