@@ -29,11 +29,23 @@ const webPushState=()=>!webPushOk()?'yok':Notification.permission==='granted'&&l
 async function webPushEnable(silent){if(!webPushOk()||!ME())return;
  if(/iPhone|iPad/.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){if(!silent)toast('iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle, sonra Kare\'yi ana ekrandan aç');return}
  try{const p=Notification.permission==='granted'?'granted':silent?'default':await Notification.requestPermission();if(p!=='granted'){if(!silent&&p==='denied')toast('Bildirim izni kapalı: Ayarlar → Bildirimler → Kare');return}
-  const reg=await navigator.serviceWorker.ready;let tok;
-  /* AbortError (kod 20) = tarayıcı bildirim sunucusuna kaydolamadı; çoğu zaman eski aboneliği silip bir kez daha denemek düzeltir */
-  try{tok=await S.api.webPushToken?.(reg)}catch(e1){if(!wpAbort(e1))throw e1;try{await (await reg.pushManager.getSubscription())?.unsubscribe()}catch(e){}await new Promise(r=>setTimeout(r,1500));tok=await S.api.webPushToken?.(reg)}if(!tok){if(!silent)toast('Bu tarayıcı bildirimleri desteklemiyor');return}
-  await S.api.savePushToken(tok,'web');S.pushTok=tok;try{localStorage.setItem(wpKey(),tok.slice(-12))}catch(e){}if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
+  /* Doğrudan web push (Firebase'siz): tarayıcının kendi aboneliği, bizim sunucumuzun VAPID anahtarıyla */
+  const reg=await navigator.serviceWorker.ready;const key=await vapidKey();if(!key){if(!silent)toast('Bildirim sunucusuna ulaşılamadı, biraz sonra tekrar dene');return}
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&!sameKey(sub.options?.applicationServerKey,key)){try{await sub.unsubscribe()}catch(e){}sub=null} // eski Firebase aboneliğinden geçiş
+  const opts={userVisibleOnly:true,applicationServerKey:key};
+  /* AbortError (kod 20) = tarayıcı bildirim servisine kaydolamadı; çoğu zaman bir kez daha denemek düzeltir */
+  if(!sub){try{sub=await reg.pushManager.subscribe(opts)}catch(e1){if(!wpAbort(e1))throw e1;await new Promise(r=>setTimeout(r,1500));sub=await reg.pushManager.subscribe(opts)}}
+  const js=JSON.stringify(sub.toJSON());let old=null;try{old=localStorage.getItem(wpSubKey())}catch(e){}
+  if(old&&old!==js)S.api.dropPushSub?.(old).catch(()=>{});
+  if(old!==js||!silent||Date.now()-(+localStorage.getItem(wpSubKey()+'-t')||0)>864e5){await S.api.savePushSub(js);try{localStorage.setItem(wpSubKey()+'-t',Date.now())}catch(e){}}
+  S.pushSub=js;try{localStorage.setItem(wpSubKey(),js);localStorage.setItem(wpKey(),sub.endpoint.slice(-12))}catch(e){}
+  if(!silent){toast('Bildirimler açıldı');haptic()}if(['settings','notif'].includes(cur.v))draw(true)}
  catch(e){console.warn('KARE web push:',e);if(!silent){if(wpAbort(e))return wpHelp(e);toast('Bildirimler açılamadı: '+String(e?.message||e?.code||e).slice(0,120))}}}
+const wpSubKey=()=>'kare-wps-'+ME();
+let VAPID_K=null;
+async function vapidKey(){if(VAPID_K)return VAPID_K;try{const u=await pushUrl();if(!u)return null;const j=await (await fetch(u+'/vapid',{cache:'no-store'})).json();if(!j?.pub)return null;const s=j.pub.replace(/-/g,'+').replace(/_/g,'/');VAPID_K=Uint8Array.from(atob(s+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));return VAPID_K}catch(e){return null}}
+const sameKey=(a,b)=>{if(!a||!b)return false;const x=new Uint8Array(a);if(x.length!==b.length)return false;for(let i=0;i<x.length;i++)if(x[i]!==b[i])return false;return true};
 const wpAbort=e=>e?.name==='AbortError'||e?.code===20||/push service|Registration failed|AbortError/i.test(String(e?.message||e));
 const KARE_APK='https://github.com/modafebric/kare/releases/download/android-son/Kare.apk';
 const androidWeb=()=>!NATIVE&&/Android/.test(navigator.userAgent);
@@ -47,7 +59,7 @@ function wpHelp(err){const ua=navigator.userAgent,an=/Android/.test(ua),xi=/Redm
   :'Tarayıcı bildirim sunucusuna bağlanamadı. İnternetini kontrol et, tarayıcıyı kapatıp açıp tekrar dene.';
  const tech=esc(String(err?.name||'')+': '+String(err?.message||err||'').slice(0,140)+' · '+((ua.match(/(Chrome|Firefox|SamsungBrowser|EdgA|OPR)\/[\d.]+/)||[''])[0])+' · '+((ua.match(/Android [\d.]+;[^)]*/)||[''])[0]).slice(0,60));
  sheet('Bildirimler açılamadı',`<div style="padding:4px 18px 18px;line-height:1.5">${apk}${an?'<b>Ya da tarayıcıda düzelt:</b><br>':''}${how}<br><br><button class="btn" style="width:100%" data-wpretry>Tekrar dene</button><div style="margin-top:12px;font-size:11px;opacity:.55;word-break:break-word">${tech}</div></div>`).querySelector('[data-wpretry]').onclick=e=>{close(e.target.closest('.sheet'));webPushEnable()}}
-async function webPushDisable(){try{if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
+async function webPushDisable(){try{const js=S.pushSub||localStorage.getItem(wpSubKey());if(js)await S.api.dropPushSub?.(js);if(S.pushTok)await S.api.dropPushToken?.(S.pushTok);localStorage.removeItem(wpKey());localStorage.removeItem(wpSubKey());const reg=await navigator.serviceWorker.ready;(await reg.pushManager.getSubscription())?.unsubscribe();toast('Bildirimler kapatıldı');draw(true)}catch(e){}}
 /* izin daha önce verildiyse belirteci sessizce tazele (belirteçler zamanla değişebilir) */
 /* izin verilmişse bu cihazın belirtecini her açılışta, hesap değişince ve uygulamaya dönünce sunucuya yeniden yaz:
    belirteç değişse, hesap değişse ya da kayıt silinse bile cihaz bildirim almaya devam eder */

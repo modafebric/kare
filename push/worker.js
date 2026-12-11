@@ -27,7 +27,7 @@ const b64uStr = (s) => b64u(new TextEncoder().encode(s));
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 const json = (o, status = 200, origin = '') => new Response(JSON.stringify(o), { status, headers: cors(origin, { 'content-type': 'application/json' }) });
 function cors(origin, h = {}) {
-  if (ALLOWED_ORIGINS.includes(origin)) Object.assign(h, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' });
+  if (ALLOWED_ORIGINS.includes(origin)) Object.assign(h, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', vary: 'origin' });
   return h;
 }
 
@@ -116,12 +116,27 @@ async function send(env, to, title, body, data, link, chat) {
   /* alıcı şu an bu sohbetin içindeyse bildirim gönderme */
   if (chat && push?.in?.c === chat && Date.now() - (push.in.t || 0) < 90e3) { LAST_SKIP = 'sohbette'; return 0; }
   const tokens = arr(push, 'tokens').slice(-10);
-  LAST_N = tokens.length;
-  if (!tokens.length) return 0;
+  const subs = arr(push, 'subs').slice(-10);
+  LAST_N = tokens.length + subs.length;
+  if (!LAST_N) return 0;
   const at = await accessToken(env);
   const d = Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]));
   const bad = [];
   let sent = 0;
+  /* doğrudan web push (Firebase'siz): iPhone'da Apple'a, Chrome'da Google'a, Firefox'ta Mozilla'ya */
+  if (subs.length) {
+    const badSubs = [];
+    const payload = { notification: { title: String(title).slice(0, 80), body: String(body).slice(0, 180), icon: APP + 'icon-192.png' }, data: { ...d, link: APP + (link || '') } };
+    await Promise.all(subs.map(async (raw) => {
+      try {
+        const st = await wpSend(env, JSON.parse(raw), payload);
+        if (st >= 200 && st < 300) { sent++; return; }
+        LAST_ERR = 'webpush ' + st;
+        if (st === 404 || st === 410) badSubs.push(raw);
+      } catch (e) { LAST_ERR = 'webpush ' + String(e.message || e).slice(0, 120); if (/geçersiz abonelik/.test(e.message || '')) badSubs.push(raw); }
+    }));
+    if (badSubs.length) await fsRemove(env, `users/${to}/priv/push`, 'subs', badSubs);
+  }
   await Promise.all(tokens.map(async (token) => {
     const message = {
       token,
@@ -142,12 +157,85 @@ async function send(env, to, title, body, data, link, chat) {
     if (st === 'NOT_FOUND' || st === 'UNREGISTERED' || /UNREGISTERED/.test(det) || (st === 'INVALID_ARGUMENT' && /registration token/i.test(e?.error?.message || ''))) bad.push(token);
   }));
   if (bad.length) {
-    await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, {
-      method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
-      body: JSON.stringify({ writes: [{ transform: { document: `projects/${PROJECT}/databases/(default)/documents/users/${to}/priv/push`, fieldTransforms: [{ fieldPath: 'tokens', removeAllFromArray: { values: bad.map((x) => ({ stringValue: x })) } }] } }] }),
-    }).catch(() => {});
+    await fsRemove(env, `users/${to}/priv/push`, 'tokens', bad);
   }
   return sent;
+}
+
+async function fsRemove(env, path, field, values) {
+  const at = await accessToken(env);
+  await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, {
+    method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+    body: JSON.stringify({ writes: [{ transform: { document: `projects/${PROJECT}/databases/(default)/documents/${path}`, fieldTransforms: [{ fieldPath: field, removeAllFromArray: { values: values.map((x) => ({ stringValue: x })) } }] } }] }),
+  }).catch(() => {});
+}
+
+/* ---------- Doğrudan Web Push (RFC 8030 / 8291 aes128gcm / 8292 VAPID) ----------
+   VAPID anahtar çifti ilk ihtiyaçta üretilir ve Firestore'da sys/vapid belgesinde saklanır
+   (istemci kuralları bu yola izin vermez; yalnızca bu sunucu hizmet hesabıyla okur). */
+const te = (x) => new TextEncoder().encode(x);
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const PUSH_HOSTS = /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.services\.mozilla\.com$|(^|\.)notify\.windows\.com$/;
+let VAPID = null;
+async function vapid(env) {
+  if (VAPID) return VAPID;
+  let d = await getDoc(env, 'sys/vapid');
+  if (!d?.priv || !d?.pub) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const priv = JSON.stringify(await crypto.subtle.exportKey('jwk', kp.privateKey));
+    const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+    const at = await accessToken(env);
+    await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:commit`, {
+      method: 'POST', headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+      body: JSON.stringify({ writes: [{ update: { name: `projects/${PROJECT}/databases/(default)/documents/sys/vapid`, fields: { priv: { stringValue: priv }, pub: { stringValue: pub }, t: { integerValue: String(Date.now()) } } }, currentDocument: { exists: false } }] }),
+    });
+    d = await getDoc(env, 'sys/vapid'); // aynı anda iki örnek üretmiş olabilir: kaydedileni kullan
+    if (!d?.priv) throw new Error('vapid anahtarı kaydedilemedi');
+  }
+  const key = await crypto.subtle.importKey('jwk', JSON.parse(d.priv), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  VAPID = { key, pub: d.pub, jwt: new Map() };
+  return VAPID;
+}
+async function vapidJwt(V, aud) {
+  const c = V.jwt.get(aud);
+  if (c && c.exp - Date.now() / 1000 > 3600) return c.t;
+  const exp = Math.floor(Date.now() / 1000) + 12 * 3600;
+  const unsigned = b64uStr(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64uStr(JSON.stringify({ aud, exp, sub: APP }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, V.key, te(unsigned));
+  const t = unsigned + '.' + b64u(sig);
+  V.jwt.set(aud, { t, exp });
+  return t;
+}
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+async function wpEncrypt(sub, text) {
+  const uaPub = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  if (uaPub.length !== 65 || auth.length < 16) throw new Error('geçersiz abonelik anahtarı');
+  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, kp.privateKey, 256));
+  const ikm = await hkdf(auth, shared, cat(te('WebPush: info\0'), uaPub, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, te('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, te('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, cat(te(text), new Uint8Array([2]))));
+  const head = new Uint8Array(86);
+  head.set(salt, 0); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65; head.set(asPub, 21);
+  return cat(head, ct);
+}
+async function wpSend(env, sub, payload) {
+  if (!sub || typeof sub.endpoint !== 'string' || !sub.keys) throw new Error('geçersiz abonelik');
+  const u = new URL(sub.endpoint);
+  if (u.protocol !== 'https:' || !PUSH_HOSTS.test(u.hostname)) throw new Error('geçersiz abonelik adresi');
+  const V = await vapid(env);
+  const jwt = await vapidJwt(V, u.origin);
+  const body = await wpEncrypt(sub, JSON.stringify(payload));
+  const r = await fetch(sub.endpoint, { method: 'POST', headers: { authorization: `vapid t=${jwt}, k=${V.pub}`, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high' }, body });
+  return r.status;
 }
 
 /* aynı belge için tekrar tekrar bildirim gönderilmesin (bu sunucu örneği içinde) */
@@ -249,6 +337,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, ad: 'Kare bildirim sunucusu' }, 200, origin);
+    if (req.method === 'GET' && url.pathname === '/vapid') { try { return json({ pub: (await vapid(env)).pub }, 200, origin); } catch (e) { return json({ hata: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST' || url.pathname !== '/n') return json({ hata: 'yok' }, 404, origin);
     let uid;
     try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }

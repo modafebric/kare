@@ -86,6 +86,8 @@ async function firebaseApi(slot=0){
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
   setChatPresence:c=>setDoc(doc(db,'users',uid(),'priv','push'),{in:c?{c:String(c).slice(0,128),t:Date.now()}:deleteField()},{merge:true}),
+  savePushSub:sub=>setDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayUnion(String(sub).slice(0,1000)),plat:'webpush',t:Date.now()},{merge:true}),
+  dropPushSub:sub=>updateDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayRemove(String(sub))}),
   dropPushToken:tok=>updateDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayRemove(tok)}),
   idToken:()=>auth.currentUser?auth.currentUser.getIdToken():Promise.resolve(null),
   /* web anlık bildirim (Ana Ekran'a eklenmiş Kare / tarayıcı): Firebase Cloud Messaging belirteci */
