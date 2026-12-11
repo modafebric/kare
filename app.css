@@ -1131,3 +1131,8 @@ body.kb .tmodal{padding-bottom:10px}
 .vf{display:inline-block;vertical-align:-2px;margin-left:4px;flex:0 0 auto}
 
 .e100{display:inline-block;margin:4px 0 2px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c);white-space:nowrap}
+/* yüz efektleri seçici: 3 sütun, 3D etiketi */
+.arfx-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.arfx-grid button{position:relative;flex-direction:column;justify-content:center;gap:4px!important;padding:12px 6px!important;text-align:center!important}
+.arfx-grid button span{font-size:30px;line-height:1}.arfx-grid button b{font-size:12.5px;font-weight:650}
+.arfx-grid button i{position:absolute;top:6px;right:6px;font-style:normal;font-size:9.5px;font-weight:800;padding:2px 5px;border-radius:6px;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c)}
