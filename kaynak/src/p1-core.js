@@ -244,7 +244,7 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('updateMe',p=>[p?.n,p?.bio,p?.note?.x,typeof p?.note==='string'?p.note:'']);wrap('liveComment',(id,c)=>[c?.x]);wrap('liveCreate',d=>[d?.title]);
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
 /* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
-function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}
+function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://kare-sosyal.web.app/'}
 
 /* gizli hesap: artık takip etmeyenleri onaylı listesinden çıkar; tekrar takip ederse yeniden istek gerekir */
 let OKP=0;function okPrune(id,l){if(id!==ME()||!S.me?.priv||l.length>=1000||Date.now()-OKP<60000)return;const f=new Set(l.map(u=>u.id)),ok=arr(S.me,'ok'),keep=ok.filter(x=>f.has(x));if(keep.length===ok.length)return;OKP=Date.now();S.me.ok=keep;S.api.updateMe({ok:keep}).catch(()=>{})}

@@ -7,7 +7,7 @@
    Gizli değer: FIREBASE_SA (Firebase hizmet hesabı JSON'u). */
 
 const PROJECT = 'kare-burak-34e3b';
-const ALLOWED_ORIGINS = ['https://modafebric.github.io', 'capacitor://localhost', 'https://localhost', 'http://localhost'];
+const ALLOWED_ORIGINS = ['https://kare-sosyal.web.app', 'https://kare-sosyal.firebaseapp.com', 'https://modafebric.github.io','capacitor://localhost', 'https://localhost', 'http://localhost'];
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const NOTIF = {
   like: 'gönderini beğendi', comment: 'gönderine yorum yaptı', reply: 'yorumuna yanıt verdi',
@@ -19,7 +19,7 @@ const NOTIF = {
 };
 const MSG = { img: '📷 Fotoğraf', video: '🎥 Video', voice: '🎤 Sesli mesaj', post: 'Bir gönderi paylaştı',
   reel: 'Bir reels paylaştı', story: 'Bir hikâyeye yanıt verdi', poll: '📊 Anket', call: '📞 Arama', gif: 'GIF', sticker: 'Çıkartma' };
-const APP = 'https://modafebric.github.io/kare/';
+const APP = 'https://kare-sosyal.web.app/';
 
 /* ---------- yardımcılar ---------- */
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

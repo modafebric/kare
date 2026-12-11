@@ -51,7 +51,7 @@ document.addEventListener('click',e=>{const f=e.target.closest('[data-adm-f]');i
 /* askıya alınan hesap: girişte uyarı ekranı */
 async function banCheck(){try{if(!S.api.getBan||!ME())return;const b=await S.api.getBan(ME());S.banned=!!b;if(b){cur={v:'banned'};draw()}}catch(e){}}
 function vBanned(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p><b style="color:var(--ink)">Hesabın askıya alındı.</b></p><p>Kullanım Koşulları'nı ihlal ettiği için hesabın yeni içerik paylaşamaz. Bunun bir hata olduğunu düşünüyorsan bize yaz.</p>
- <button class="btn big w" data-ext="https://modafebric.github.io/kare/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
+ <button class="btn big w" data-ext="https://kare-sosyal.web.app/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
 
 /* ---------- yerel uygulama köprüsü (Capacitor: iOS / Android) ----------
    Web'de hiçbir şey yapmaz. Uygulama mağazadan kurulduğunda telefonun kendi paylaşma menüsü, titreşim,

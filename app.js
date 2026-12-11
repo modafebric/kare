@@ -244,7 +244,7 @@ function filterApi(api){const chk=(...xs)=>{for(const x of xs)if(typeof x==='str
  wrap('updateMe',p=>[p?.n,p?.bio,p?.note?.x,typeof p?.note==='string'?p.note:'']);wrap('liveComment',(id,c)=>[c?.x]);wrap('liveCreate',d=>[d?.title]);
  wrap('addStory',d=>[d?.x,d?.cap,...(Array.isArray(d?.tx)?d.tx.map(t=>t?.x||t?.t):[])]);return api}
 /* paylaşılan bağlantılar her zaman herkese açık web adresini gösterir (mağaza uygulamasında location capacitor://localhost olur) */
-function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://modafebric.github.io/kare/'}
+function webBase(){return /^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()?location.href.split('#')[0]:'https://kare-sosyal.web.app/'}
 
 /* gizli hesap: artık takip etmeyenleri onaylı listesinden çıkar; tekrar takip ederse yeniden istek gerekir */
 let OKP=0;function okPrune(id,l){if(id!==ME()||!S.me?.priv||l.length>=1000||Date.now()-OKP<60000)return;const f=new Set(l.map(u=>u.id)),ok=arr(S.me,'ok'),keep=ok.filter(x=>f.has(x));if(keep.length===ok.length)return;OKP=Date.now();S.me.ok=keep;S.api.updateMe({ok:keep}).catch(()=>{})}
@@ -2809,7 +2809,7 @@ document.addEventListener('click',e=>{const f=e.target.closest('[data-adm-f]');i
 /* askıya alınan hesap: girişte uyarı ekranı */
 async function banCheck(){try{if(!S.api.getBan||!ME())return;const b=await S.api.getBan(ME());S.banned=!!b;if(b){cur={v:'banned'};draw()}}catch(e){}}
 function vBanned(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p><b style="color:var(--ink)">Hesabın askıya alındı.</b></p><p>Kullanım Koşulları'nı ihlal ettiği için hesabın yeni içerik paylaşamaz. Bunun bir hata olduğunu düşünüyorsan bize yaz.</p>
- <button class="btn big w" data-ext="https://modafebric.github.io/kare/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
+ <button class="btn big w" data-ext="https://kare-sosyal.web.app/kosullar.html">Kullanım Koşulları</button><div class="alt"><button data-act="logout">Çıkış yap</button></div></div>`}
 
 /* ---------- yerel uygulama köprüsü (Capacitor: iOS / Android) ----------
    Web'de hiçbir şey yapmaz. Uygulama mağazadan kurulduğunda telefonun kendi paylaşma menüsü, titreşim,
@@ -2900,7 +2900,7 @@ function wpHelp(err){const ua=navigator.userAgent,an=/Android/.test(ua),xi=/Redm
  const APK=KARE_APK;
  const apk=an?`<div style="margin:14px 0 4px;padding:12px;border-radius:14px;background:var(--soft,rgba(127,127,127,.12))"><b>En kolay çözüm: Kare uygulamasını kur</b><br>Uygulama, bildirimleri tarayıcı yerine telefonun kendi sistemiyle alır. İndirdikten sonra dosyayı aç, "Bilinmeyen kaynaklara izin ver" de ve kur.<br><button class="btn pri" style="width:100%;margin-top:10px" data-ext="${APK}">Kare uygulamasını indir (APK)</button></div>`:'';
  const how=navigator.brave?'Brave kullanıyorsun: Brave Ayarlar → Gizlilik ve güvenlik → <b>"Anlık mesajlar için Google hizmetlerini kullan"</b> seçeneğini aç, Brave\'i kapatıp aç ve tekrar dene.'
-  :/SamsungBrowser|OPR\/|Opera|MiuiBrowser|XiaoMi\/|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser/.test(ua)?'Bu tarayıcı bildirim sunucusuna bağlanamıyor. Kare\'yi <b>Chrome</b>\'da aç (modafebric.github.io/kare) ve bildirimleri oradan aç.'
+  :/SamsungBrowser|OPR\/|Opera|MiuiBrowser|XiaoMi\/|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser/.test(ua)?'Bu tarayıcı bildirim sunucusuna bağlanamıyor. Kare\'yi <b>Chrome</b>\'da aç (kare-sosyal.web.app) ve bildirimleri oradan aç.'
   :xi?'Xiaomi/Redmi telefonlar Chrome\'un arka planda Google\'a bağlanmasını engelliyor. Şunları yap:<br>1. Ayarlar → Uygulamalar → Uygulamaları yönet → <b>Chrome</b> → <b>Otomatik başlatma: AÇ</b>, Pil tasarrufu: <b>Kısıtlama yok</b>.<br>2. Aynı yerden <b>Google Play hizmetleri</b> için de Otomatik başlatma: AÇ, Pil: Kısıtlama yok.<br>3. Chrome\'u son uygulamalardan kapat, tekrar aç ve "Tekrar dene"ye bas.'
   :an?'Telefon Google bildirim hizmetine bağlanamadı. Şunları dene:<br>1. Play Store\'da <b>Google Play Hizmetleri</b> ve <b>Chrome</b>\'u güncelle.<br>2. Ayarlar → Uygulamalar → Chrome → Pil: <b>Kısıtlanmamış</b>.<br>3. VPN ya da reklam engelleyici varsa kapat.<br>4. Chrome\'u kapatıp aç, tekrar dene.'
   :'Tarayıcı bildirim sunucusuna bağlanamadı. İnternetini kontrol et, tarayıcıyı kapatıp açıp tekrar dene.';
