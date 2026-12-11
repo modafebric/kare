@@ -1,0 +1,19 @@
+name: Resmi Kare hesabı
+on:
+  push:
+    branches: [main]
+    paths: ['resmi/**', .github/workflows/resmi.yml]
+  workflow_dispatch:
+concurrency: { group: resmi, cancel-in-progress: false }
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --silent --no-save firebase-admin@12 >/dev/null
+      - run: node resmi/kur.mjs

@@ -356,8 +356,51 @@ async function capsuleOpenings(env) {
   return n;
 }
 
+/* ---------- Resmi Kare hesabı: yeni gelenleri karşılar ----------
+   Son 3 günde kaydolup henüz karşılanmamış (wk yok) her kullanıcı için tek işlemde:
+   Kare hesabını takip eder (kendi takip listesine 'kare' eklenir, istediğinde çıkarabilir), Kare de onu takip eder,
+   "Kare seni takip etmeye başladı" bildirimi ve hoş geldin mesajı yazılır, wk işaretlenir. Sonra bildirim gönderilir. */
+const KARE = 'kare';
+const fv = (v) => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(fv) } } : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fv(x)])) } } : { nullValue: null };
+const fdoc = (o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, fv(x)]));
+async function welcomeNew(env) {
+  const at = await accessToken(env), now = Date.now(), H = { authorization: 'Bearer ' + at, 'content-type': 'application/json' };
+  const base = FS.replace(/\/documents$/, ''), doc = (p) => FS.replace(/^https:\/\/firestore\.googleapis\.com\/v1\//, '') + '/' + p;
+  const r = await fetch(`${base}/documents:runQuery`, { method: 'POST', headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'users' }],
+    where: { fieldFilter: { field: { fieldPath: 't' }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(now - 3 * 86400e3) } } }, limit: 200 } }) });
+  if (!r.ok) throw new Error('users query ' + r.status);
+  let n = 0;
+  for (const row of await r.json()) {
+    if (!row.document) continue;
+    const u = row.document.name.split('/').pop(), d = fields(row.document.fields);
+    if (u === KARE || d.wk || !d.h) continue;
+    const ad = String(d.n || d.h || '').split(' ')[0].slice(0, 30), t = Date.now();
+    const cid = [KARE, u].sort().join('_'), mid = 'hosgeldin';
+    const x = `Merhaba ${ad}! 👋 Kare'ye hoş geldin.\n\nBaşlamak için: profil fotoğrafını ekle, arkadaşlarını davet et ve ilk anını paylaş 📸\n\nİpucu: Keşfet'teki "Çevremi getir" ile yakınındaki paylaşımları görebilirsin. Keyifli paylaşımlar!`;
+    const writes = [
+      /* wk yoksa yaz: iki çalışma çakışırsa ikincisi başarısız olur, kimse iki kez karşılanmaz */
+      { update: { name: doc(`users/${u}`), fields: fdoc({ wk: t }) }, updateMask: { fieldPaths: ['wk'] }, currentDocument: { updateTime: row.document.updateTime },
+        updateTransforms: [{ fieldPath: 'fol', appendMissingElements: { values: [fv(KARE)] } }] },
+      { transform: { document: doc(`users/${KARE}`), fieldTransforms: [{ fieldPath: 'fol', appendMissingElements: { values: [fv(u)] } }] } },
+      { update: { name: doc(`users/${u}/notifs/kare-takip`), fields: fdoc({ k: 'follow', from: KARE, t }) } },
+      { update: { name: doc(`chats/${cid}`), fields: fdoc({ m: [KARE, u].sort(), by: KARE, t, last: { x: x.slice(0, 120), k: 't', from: KARE, t }, seen: { [KARE]: t }, acc: { [KARE]: true, [u]: true } }) } },
+      { update: { name: doc(`chats/${cid}/msgs/${mid}`), fields: fdoc({ k: 't', x, from: KARE, t }) } },
+    ];
+    const c = await fetch(`${base}/documents:commit`, { method: 'POST', headers: H, body: JSON.stringify({ writes }) });
+    if (!c.ok) { console.log(JSON.stringify({ tur: 'karsilama', u, hata: c.status, m: (await c.text()).slice(0, 200) })); continue; }
+    n++;
+    await send(env, u, 'Kare', `Hoş geldin ${ad}! 👋 Kare sana bir mesaj gönderdi.`, { c: cid }, '', cid).catch(() => 0);
+  }
+  console.log(JSON.stringify({ tur: 'karsilama', yeni: n }));
+  return n;
+}
+
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(capsuleOpenings(env).catch((e) => console.log(JSON.stringify({ tur: 'kapsul', hata: String(e.message || e) })))); },
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(capsuleOpenings(env).catch((e) => console.log(JSON.stringify({ tur: 'kapsul', hata: String(e.message || e) }))));
+    ctx.waitUntil(welcomeNew(env).catch((e) => console.log(JSON.stringify({ tur: 'karsilama', hata: String(e.message || e) }))));
+  },
   async fetch(req, env, ctx) {
     const origin = req.headers.get('origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
