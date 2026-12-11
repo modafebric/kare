@@ -2,7 +2,7 @@
 const MQ=q=>{try{return window.matchMedia&&window.matchMedia(q)||{matches:false}}catch(e){return{matches:false}}};
 /* ===================== Kare v3 — çekirdek ===================== */
 const CONFIG={
-  firebase:{apiKey:"AIzaSyB60DquTubu3g2pwPq3fNNsY7V5o7zQm9A",authDomain:"kare-burak-34e3b.firebaseapp.com",projectId:"kare-burak-34e3b",storageBucket:"kare-burak-34e3b.firebasestorage.app",messagingSenderId:"299584379838",appId:"1:299584379838:web:d9b9b8bf03000e7d8577ef"},
+  firebase:{apiKey:"AIzaSyB60DquTubu3g2pwPq3fNNsY7V5o7zQm9A",authDomain:"kare-sosyal.web.app",projectId:"kare-burak-34e3b",storageBucket:"kare-burak-34e3b.firebasestorage.app",messagingSenderId:"299584379838",appId:"1:299584379838:web:d9b9b8bf03000e7d8577ef"},
   cloudinary:{cloud:"mxq13etu",preset:"ml_default"}
 };
 const $=s=>document.querySelector(s);
