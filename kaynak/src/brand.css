@@ -47,3 +47,38 @@ body:has(.gate) #hdr{display:none}
 .ktag{font:800 34px/1.02 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-1.4px;margin:14px 0 6px;color:var(--ink)}
 @media (prefers-reduced-motion:no-preference){.khero b{animation:kdrop .7s cubic-bezier(.2,.9,.25,1.15) both}.khero b:nth-child(2){animation-delay:.08s}.khero b:nth-child(3){animation-delay:.16s}}
 @keyframes kdrop{from{opacity:0;translate:0 -18px}}
+/* ===== v16.1 arayüz: yüzen alt menü, akış sekmeleri, X tarzı yazılar, WhatsApp tarzı sohbet ===== */
+.tabs{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom))!important;width:min(360px,calc(100% - 28px))!important;height:64px!important;border-radius:26px!important;padding:0 8px!important;background:color-mix(in srgb,var(--bg) 82%,transparent)!important;backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--line)!important;box-shadow:0 14px 34px -16px #17141a66!important;justify-content:space-around!important;align-items:center!important}
+.tabs>button{position:relative;width:52px;height:48px;border-radius:20px;display:grid;place-items:center;flex:none}
+.tabs>button.on:not([data-act]){background:var(--ink);color:var(--bg)}
+.tabs>button.on:not([data-act]) .av{outline:2px solid var(--bg)!important}
+.tabs>button[data-act=create]{width:46px;height:44px;border-radius:17px;background:var(--brand);color:#fff;transform:rotate(-8deg);box-shadow:0 8px 18px -8px #ff6a2b}
+.tabs>button[data-act=create] .i{background:none!important;padding:0!important;width:26px!important;height:26px!important;transform:rotate(8deg)}
+.tabs>button[data-act=create] rect{display:none}
+#dmTab[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:5px;right:6px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#ff6a2b;color:#fff;font:700 10px/17px Inter,sans-serif;text-align:center;border:2px solid var(--bg)}
+body:not(.notabs) #main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.fseg{display:flex;gap:22px;justify-content:center;padding:2px 16px 8px;position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:7;background:var(--bg)}
+.fseg button{font-weight:600;font-size:15px;color:var(--mute);padding:6px 0;border-bottom:2px solid transparent;min-height:36px}
+.fseg button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.txcomp{display:flex!important;justify-content:flex-start;align-items:center;gap:10px;width:calc(100% - 32px);margin:10px 16px 4px;padding:8px 8px 8px 10px;border-radius:20px;background:var(--soft);text-align:left;min-height:52px}
+.txcomp .rg{flex:none}.txcomp>span:not(.rg){flex:1 1 auto;display:block;text-align:left!important;white-space:nowrap;color:var(--mute);font-size:15px}.txcomp i{font-style:normal;font-weight:700;font-size:14px;padding:8px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.txm{position:relative;padding:2px 16px 6px 60px}
+.txm .txt{font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.txm .pop{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.post:has(.txm) .acts{padding-left:52px}
+.txlist{padding-top:4px}
+.gtx{position:absolute;inset:0;padding:10px;display:flex;align-items:center;font-size:12.5px;line-height:1.35;text-align:left;background:var(--soft);color:var(--ink);overflow:hidden}
+.grid>button{position:relative}
+.txed{display:flex;gap:12px}.txed textarea{flex:1;border:0;background:none;color:var(--ink);font:400 17px/1.45 Inter,sans-serif;resize:none;outline:none;min-height:120px}
+.txft{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+/* Hikâyeler ve profil resimleri: yuvarlak kare */
+.av,.rg{border-radius:34%!important}.rg>.av{border-radius:30%!important}
+/* Gönderi medyası: kenardan boşluklu, yuvarlak köşeli */
+.post>.media{margin:0 12px;border-radius:24px;overflow:hidden}
+/* Sohbet: WhatsApp tarzı balonlar */
+.bub{border-radius:18px 18px 18px 6px}
+.bub.me{border-radius:18px 18px 6px 18px}
+body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
+.dmchips{display:flex;gap:8px;padding:8px 16px 2px;overflow-x:auto;scrollbar-width:none}
+.dmchips button{flex:none;height:34px;padding:0 14px;border-radius:17px;background:var(--soft);font-weight:600;font-size:13.5px;white-space:nowrap}
+.dmchips button.on{background:var(--ink);color:var(--bg)}

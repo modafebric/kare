@@ -176,7 +176,7 @@ const okF=f=>LEGACY_F.some(x=>x===f)?f:'';
 const LEGACY_F=['','saturate(1.25) contrast(1.05) sepia(.12)','saturate(.85) hue-rotate(-8deg) brightness(1.05) contrast(1.05)','sepia(.28) contrast(1.1) brightness(.98) saturate(.9)','saturate(1.6) contrast(1.12)','contrast(.88) brightness(1.08) saturate(.85)','grayscale(1) contrast(1.15)'];
 
 /* avatars */
-function av(uid,s=32,ring){const p=U(uid),g=grad(uid),a=`<div class="av" style="width:${s}px;height:${s}px;font-size:${s*.4}px;background:linear-gradient(135deg,${g[0]},${g[1]})">${okUrl(p.av)?`<img src="${esc(tf(p.av,`c_fill,w_${Math.min(320,s*3)},h_${Math.min(320,s*3)},q_auto,f_auto`))}" alt="">`:esc((p.h||'?')[0].toUpperCase())}</div>`;
+function av(uid,s=32,ring){const p=U(uid),g=grad(uid),a=`<div class="av" style="width:${s}px;height:${s}px;font-size:${s*.4}px;background:linear-gradient(135deg,${g[0]},${g[1]})">${okUrl(p.av)?`<img src="${esc(tf(p.av,`c_fill,w_${Math.min(320,s*3)},h_${Math.min(320,s*3)},q_auto,f_auto`))}" alt="" loading="lazy" decoding="async">`:esc((p.h||'?')[0].toUpperCase())}</div>`;
  const r=ring===undefined?(liveStories(uid).length&&!hidden(uid)?(S.seen.has(uid)?'seen':hasGreen(uid)?'cf':''):'no'):ring;return `<span class="rg ${r}">${a}${online(uid)&&s<=56&&uid!==ME()&&ring!=='no'?'<i class="on-dot"></i>':''}</span>`}
 const avOn=(uid,s)=>`<span class="rg no">${av(uid,s,'no').replace(/^<span class="rg no">|<\/span>$/g,'')}${online(uid)?'<i class="on-dot"></i>':''}</span>`;
 

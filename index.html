@@ -33,7 +33,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://firestore.googleapis.com">
 <link href="vendor/fonts/ui.css" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=a9e116c5">
+<link rel="stylesheet" href="app.css?v=d1f4338b">
 </head>
 <body>
 <div class="app">
@@ -41,9 +41,9 @@
 <main id="main"><div class="splash"><div class="logo"><i></i>Kare</div></div></main>
 <nav class="tabs" id="tabs" style="display:none">
   <button data-tab="home" aria-label="Ana sayfa"><svg class="i home" viewBox="0 0 24 24"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg></button>
-  <button data-tab="explore" aria-label="Keşfet"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.5-4.5"/></svg></button>
-  <button data-act="create" aria-label="Oluştur"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button data-tab="reels" aria-label="Klipler"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h2.2M4 12h2.2M4 16.5h2.2M17.8 7.5H20M17.8 12H20M17.8 16.5H20M10.2 9.2v5.6l4.6-2.8z"/></svg></button>
+  <button data-act="create" aria-label="Oluştur"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M12 8v8M8 12h8"/></svg></button>
+  <button data-tab="dms" id="dmTab" aria-label="Mesajlar"><svg class="i" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-12.5 7.5L3.5 20.5l1.1-4.2A8.5 8.5 0 1 1 20.5 12z"/></svg></button>
   <button data-tab="me" aria-label="Profil" id="meTab"></button>
 </nav>
 </div>
@@ -56,6 +56,6 @@ window.kareSentry=function(){try{if(!window.Sentry)return;var h=location.hostnam
  beforeSend:function(ev){try{if(ev.request&&ev.request.url)ev.request.url=ev.request.url.split('#')[0]}catch(e){}return ev}})}catch(e){}};
 </script>
 <script src="vendor/sentry/bundle.tracing.min.js" onload="kareSentry()" async></script>
-<script type="module" src="app.js?v=a9e116c5"></script>
+<script type="module" src="app.js?v=d1f4338b"></script>
 </body>
 </html>
