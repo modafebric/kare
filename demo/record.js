@@ -38,6 +38,6 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
   mark('klipler'); await tap('[data-tab=reels]', 5000); await pg.mouse.move(W / 2, H * .6); await pg.mouse.wheel(0, 700); await wait(4200);
   mark('keşfet'); await tap('[data-tab=explore]', 2600); mark('son');
   if (ff) { ff.stdin.write('q'); await new Promise(r => ff.on('close', r)); }
-  await ctx.close(); await b.close();
+  await ctx.close().catch(() => {}); await b.close();
   console.log('MARKS', JSON.stringify(marks)); console.log('ERRS', JSON.stringify(errs)); console.log('VIDEO', fs.readdirSync(OUT).map(f => path.join(OUT, f)).join(','));
 })().catch(e => { console.error('FAIL', e.message.split('\n')[0]); process.exit(1); });
