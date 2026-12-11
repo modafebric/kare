@@ -1,0 +1,25 @@
+name: Resmi Kare paylaşımı
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: 'res.cloudinary.com adresi', required: true }
+      tur: { description: 'post ya da reel', required: true, default: 'post' }
+      aciklama: { description: 'Açıklama', required: false, default: '' }
+      kimlik: { description: 'Benzersiz kısa ad', required: true }
+jobs:
+  paylas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --silent --no-save firebase-admin@12 >/dev/null
+      - run: node resmi/paylas.mjs
+        env:
+          URL: ${{ inputs.url }}
+          TUR: ${{ inputs.tur }}
+          ACIKLAMA: ${{ inputs.aciklama }}
+          KIMLIK: ${{ inputs.kimlik }}
