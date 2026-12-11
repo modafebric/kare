@@ -78,6 +78,6 @@ fade[:fi] = np.linspace(0, 1, fi); fade[-fo:] = np.linspace(1, 0, fo)
 out *= fade[:, None]
 out = np.tanh(out * 1.6) * 0.8
 pcm = (out * 32767).astype('<i2')
-with wave.open('/home/claude/ad/music.wav', 'wb') as w:
+with wave.open('music.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
 print('ok', DUR)
