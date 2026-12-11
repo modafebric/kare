@@ -184,7 +184,13 @@ function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');try{i
 /* ---------- upload ---------- */
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src})}
 async function fileImage(file){const u=URL.createObjectURL(file);try{return await loadImage(u)}finally{setTimeout(()=>URL.revokeObjectURL(u),30000)}}
-async function compress(file,max=1440){const im=await fileImage(file),k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return canvasBlob(c)}
+/* Fotoğraf kalitesi korunur: 4K fotoğraf 4K yüklenir. Yalnızca yükleme sınırları (10 MB, 25 megapiksel) aşılırsa küçültülür.
+   Sınırların altındaki JPEG/WebP hiç yeniden sıkıştırılmadan, olduğu gibi gider. */
+const IMG_MAX_B=9.5e6,IMG_MAX_PX=24e6;
+async function compress(file,max=8192){const im=await fileImage(file);
+ if(/^image\/(jpeg|webp)$/i.test(file.type||'')&&file.size<=IMG_MAX_B&&im.width*im.height<=IMG_MAX_PX&&Math.max(im.width,im.height)<=max)return file;
+ const k=Math.min(1,max/Math.max(im.width,im.height),Math.sqrt(IMG_MAX_PX/(im.width*im.height))),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ for(const q of [.93,.88,.82,.75]){const b=await canvasBlob(c,'image/jpeg',q);if(b.size<=IMG_MAX_B||q===.75)return b}}
 const canvasBlob=(c,type='image/jpeg',q=.9)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas')),type,q));
 async function upload(file,onp){
  /* video: önce telefonda hızlıca küçült (p30); ilerleme çubuğunun ilk %40'ı küçültme, kalanı yükleme */
@@ -499,7 +505,7 @@ function storyRow(){
  ids.map(u=>`<button class="st" data-story="${esc(u)}">${av(u,64)}<span>${esc(handle(u))}</span></button>`).join('')+'</div>'}
 function likeLine(p){const L=arr(p,'likes').filter(u=>!(USERS_RAW[u]?hidden(u):blocked(u))),n=L.length,own=p.u===ME();if(p.hl&&!own)return n?'<b>Diğerleri</b> beğendi':'';if(!n)return'İlk beğenen sen ol';const fr=L.filter(u=>isFol(u)),f=fr[0]||L.find(u=>u!==ME()&&USERS_RAW[u])||L[0];return n===1?`<b>${esc(handle(f))}</b> beğendi`:`<span class="lkav">${L.filter(u=>USERS_RAW[u]).slice(0,3).map(u=>av(u,18,'no')).join('')}</span><b>${esc(handle(f))}</b> ve <b>diğer ${(n-1).toLocaleString('tr-TR')} kişi</b> beğendi`}
 function mediaHTML(p){const f=okF(p.f),ar=arCss(p.ar||(p.kind==='reel'?'4:5':'1:1'));
- return (p.media||[]).filter(m=>okUrl(m.url)).map((m,i)=>{const tags=arr(p,'pp').filter(t=>t.i===i&&S.users[t.u]);return `<div class="slide" style="aspect-ratio:${ar}">${m.type==='video'?`<video data-v src="${esc(tf(m.url,'c_limit,w_720,q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} muted playsinline loop preload="metadata"></video>`:imgTag(m.url,1080,'gimg',f,p.ar&&!/^\d/.test(p.ar)?`c_fill,ar_${p.ar}`:'')}${tags.length?`<div class="ptags">${tags.map(t=>`<button class="ptag" data-go="user" data-a="${esc(t.u)}" style="left:${num(t.x,5,95,50)}%;top:${num(t.y,5,95,50)}%">${esc(handle(t.u))}</button>`).join('')}</div><span class="tagic">${I.tag}</span>`:''}${p.alt&&i===0?`<span class="sr">${esc(p.alt)}</span>`:''}</div>`}).join('')}
+ return (p.media||[]).filter(m=>okUrl(m.url)).map((m,i)=>{const tags=arr(p,'pp').filter(t=>t.i===i&&S.users[t.u]);return `<div class="slide" style="aspect-ratio:${ar}">${m.type==='video'?`<video data-v src="${esc(tf(m.url,'c_limit,w_1080,q_auto'))}" ${poster(m.url)?`poster="${esc(poster(m.url))}"`:''} muted playsinline loop preload="metadata"></video>`:imgTag(m.url,1080,'gimg',f,p.ar&&!/^\d/.test(p.ar)?`c_fill,ar_${p.ar}`:'')}${tags.length?`<div class="ptags">${tags.map(t=>`<button class="ptag" data-go="user" data-a="${esc(t.u)}" style="left:${num(t.x,5,95,50)}%;top:${num(t.y,5,95,50)}%">${esc(handle(t.u))}</button>`).join('')}</div><span class="tagic">${I.tag}</span>`:''}${p.alt&&i===0?`<span class="sr">${esc(p.alt)}</span>`:''}</div>`}).join('')}
 function postHTML(p,opts={}){
  const RP=reposted(p.id),L=arr(p,'likes').includes(ME()),long=p.cap&&p.cap.length>125,n=(p.media||[]).length,hasV=(p.media||[]).some(m=>m.type==='video'),own=p.u===ME(),fol=isFol(p.u);
  const sub=[p.mu?`<small class="mtag" data-audio="${esc(p.id)}">${I.note.replace('class="i"','class="i" style="width:12px;height:12px"')} ${esc(p.mu.n)}${p.mu.ar?' · '+esc(p.mu.ar):''}</small>`:'',p.loc?`<small><button class="lnk2" data-place="${esc(p.loc)}">${esc(p.loc)}</button></small>`:'',!own&&!fol&&!opts.noSugg?'<small class="mute">Senin için önerildi</small>':''].filter(Boolean).join('');
@@ -581,7 +587,7 @@ function vReels(){
  const rs=S.reels.filter(p=>!p.arc&&!hidden(p.u)&&!muted(p.u)&&(S.reelMode!=='fl'||p.u===ME()||isFol(p.u))).filter(p=>p.u===ME()||!U(p.u).priv||isFol(p.u));const rsOrd=reelsRanked(rs);
  if(!rsOrd.length)return `<div class="reels" style="display:grid;place-items:center;text-align:center;color:#fff;padding:30px;position:relative">${S.reelMode==='fl'?reelTop():''}<div>${I.reel.replace('class="i"','class="i" style="width:56px;height:56px;margin:0 auto 12px;stroke-width:1.2"')}<b style="font-size:20px;display:block;margin-bottom:6px">${S.reelMode==='fl'?'Takip ettiklerinden Reels yok':'Henüz Reels yok'}</b><span style="color:#aaa">${S.reelMode==='fl'?'“Senin için” akışına geç ya da ilk videoyu sen paylaş.':'İlk videoyu sen paylaş.'}</span><br><button class="btn pri" style="margin-top:14px" data-act="newreel">Reels paylaş</button></div></div>`;
  return `<div class="reels" id="reels">${rsOrd.map(p=>{const L=arr(p,'likes').includes(ME()),v=(p.media||[]).find(m=>m.type==='video');if(!v||!okUrl(v.url))return'';
-  return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'c_limit,w_720,q_auto,vc_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline ${S.rauto?'':'loop'} muted preload="metadata"></video>
+  return `<section class="reel" data-id="${esc(p.id)}"><video data-rv src="${esc(tf(v.url,'c_limit,w_1080,q_auto,vc_auto'))}" ${poster(v.url)?`poster="${esc(poster(v.url))}"`:''} playsinline ${S.rauto?'':'loop'} muted preload="metadata"></video>
   <div class="mute-ind"><span>${I.mute}</span></div><div class="pop"><svg viewBox="0 0 24 24">${HP}</svg></div><div class="rprog"><i></i></div>
   ${reelTop()}
   <div class="rside"><button class="ib ${L?'liked':''}" data-like aria-label="Beğen">${I.heart}</button><span>${p.hl&&p.u!==ME()?'':nf(arr(p,'likes').length)}</span>${p.nc?'':`<button class="ib" data-cm aria-label="Yorumlar">${I.cm}</button><span>${nf(p.cc||0)}</span>`}${p.u===ME()||!U(p.u).priv?`<button class="ib rpb ${reposted(p.id)?'on':''}" data-act="repost" aria-label="Yeniden paylaş">${I.repost}</button>`:''}<button class="ib" data-act="sharepost" aria-label="Gönder">${I.send}</button><button class="ib ${S.saved[p.id]?'saved':''}" data-save aria-label="Kaydet">${I.save}</button><button class="ib" data-act="pmenu" aria-label="Seçenekler">${I.dots}</button><span class="rdisc">${av(p.u,30,'no')}</span></div>
@@ -659,7 +665,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -778,7 +784,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}return true}catch(e){err(e)}}
 
 /* ---------- music ---------- */
-function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
+function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(tooBig(f)){toast('Dosya çok büyük');return done(null)}
  const url=URL.createObjectURL(f),pv=new Audio(url);await new Promise(r=>{pv.onloadedmetadata=r;pv.onerror=r;setTimeout(r,4000)});const dur=isFinite(pv.duration)?pv.duration:30,max=Math.max(0,Math.floor(dur-15));let st=0,len=15,tm;
  const base=f.name.replace(/\.[^.]+$/,'').slice(0,60),sp=base.split(' - ');
  const s=sheet('Müzik ekle',`<div class="mhead">${I.note}<div><input id="mn" maxlength="60" value="${esc(sp[1]||base)}" aria-label="Şarkı adı" placeholder="Şarkı adı"><input id="ma" maxlength="40" value="${esc(sp[1]?sp[0]:'')}" aria-label="Sanatçı" placeholder="Sanatçı"></div></div>
@@ -800,7 +806,7 @@ function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Reels',i
 const visFor=(t,kind)=>S.me?.priv?{pt:0,rt:0,pub:false}:{pt:t,rt:kind==='reel'?t:0,pub:true};
 
 /* ---------- post editor: crop → edit → share ---------- */
-async function newPost(pre,draft){const files=pre||await pick(true);if(!files.length)return;if(files.length>20)toast('En fazla 20 dosya seçebilirsin, ilk 20\'si alındı');const fs=files.slice(0,20);if(fs.some(f=>f.size>95e6))return toast('Bir dosya çok büyük (en fazla 95 MB)');
+async function newPost(pre,draft){const files=pre||await pick(true);if(!files.length)return;if(files.length>20)toast('En fazla 20 dosya seçebilirsin, ilk 20\'si alındı');const fs=files.slice(0,20);if(fs.some(f=>tooBig(f)))return toast('Bir dosya çok büyük (en fazla 95 MB)');
  const items=[];for(const f of fs){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(e){toast('Bir fotoğraf açılamadı');continue}}items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}
  if(!items.length)return;const first=items.find(x=>x.im);
  const E={items,i:0,step:0,arKey:first?(first.im.width/first.im.height<.95?'4:5':'1:1'):'4:5',tags:[],mu:null,opts:{hl:false,nc:false,alt:''}};
@@ -857,7 +863,7 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
    try{const media=[],n=E.items.length+(E.mu?1:0),ar=arVal();
     for(let j=0;j<E.items.length;j++){const x=E.items[j];msg.textContent=`Yükleniyor ${j+1}/${n}`;const onp=f=>bar.style.width=((j+f)/n*100)+'%';
      if(x.isV){const r=await upload(x.f,onp);media.push({url:r.url,type:'video'})}
-     else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),1080),blob=await canvasBlob(cv,'image/jpeg',.9);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
+     else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),photoOutW(x.im,ar,x.cs)),blob=await jpegFit(cv);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
     if(E.mu)msg.textContent='Müzik yükleniyor…';const m=await uploadMusic(E.mu);const cap=(E.cap||'').trim().slice(0,2200),t2=Date.now();
     const arKey=E.arKey==='o'?String(Math.round(ar*100)/100):E.arKey;
     const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:thumbOf({media})}).catch(()=>{});
@@ -897,7 +903,7 @@ function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.ur
 /* ---------- reels ---------- */
 async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;
  /* tek video: kırpmalı klasik düzenleyici; birden çok klip ya da fotoğraf: çok klipli düzenleyici (p26) */
- if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(file.size>95e6)return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
+ if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(tooBig(file))return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
  const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>
@@ -937,7 +943,7 @@ function ovItemHTML(o,i,edit){const x=num(o.x,0,100,50),y=num(o.y,0,100,50),s=nu
 const ovLayer=(ov,edit)=>Array.isArray(ov)&&ov.length?ov.slice(0,20).map((o,i)=>ovItemHTML(o,i,edit)).join(''):'';
 
 /* ---------- editor ---------- */
-async function addStory(preset){loadStoryFonts();let file=preset?.file||null;const bgp=preset&&!preset.file?preset:null;if(!preset){[file]=await pick(false);if(!file)return;if(file.size>95e6)return toast('Dosya çok büyük')}
+async function addStory(preset){loadStoryFonts();let file=preset?.file||null;const bgp=preset&&!preset.file?preset:null;if(!preset){[file]=await pick(false);if(!file)return;if(tooBig(file))return toast('Dosya çok büyük')}
  const isV=file?file.type.startsWith('video/'):false,url=file?URL.createObjectURL(file):null;let im=null;if(file&&!isV){try{im=await loadImage(url)}catch(e){return toast('Fotoğraf açılamadı')}}
  const E={ov:preset?.ov||[],strokes:[],mode:'',col:'#ffffff',font:0,bg:false,pen:6,mu:null,sel:-1};
  const s=sheet('',`<div class="sedit"><div class="sted" id="sted">${bgp?`<div class="pbg" style="background:${bgp.bg}"></div>`:isV?`<video src="${url}" muted playsinline autoplay loop></video>`:`<img src="${url}" alt="">`}<canvas id="drw"></canvas><div class="ovl edit" id="ovl"></div><div class="trash" id="trash">${I.trash}</div>
@@ -1220,7 +1226,7 @@ function stopRec(send){if(!rec)return;const r=rec;rec=null;clearInterval(recT);c
   const blob=new Blob(r.ch,{type:r.mt});if(blob.size<500)return toast('Ses kaydedilemedi, mikrofon iznini kontrol et');const f=new File([blob],'ses.'+(r.mt.includes('webm')?'webm':'m4a'),{type:r.mt.split(';')[0]});sendVoice(f,Math.round(dur),cid)};
  try{r.mr.stop()}catch(e){r.st.getTracks().forEach(t=>t.stop());toast('Ses kaydı durdurulamadı')}const b=$('#cbar');if(b)b.innerHTML=barHTML()}
 function playVoice(url){if(vAu.dataset.src===url&&!vAu.paused){vAu.pause();return renderChat()}vAu.src=url;vAu.dataset.src=url;vAu.play().catch(()=>toast('Ses çalınamadı'));vAu.onended=vAu.onpause=()=>renderChat();renderChat()}
-async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.slice(0,10)){if(f.size>95e6){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
+async function sendMedia(files,cid=cur.a,vo=0,retry=null){for(const f of files.slice(0,10)){if(tooBig(f)){toast('Dosya çok büyük (en fazla 95 MB)');continue}const isV=f.type.startsWith('video/'),loc=URL.createObjectURL(f);
   const oldUrl=retry?.local&&typeof retry.url==='string'&&retry.url.startsWith('blob:')?retry.url:null;const ob=retry||outboxAdd(cid,{k:isV?'video':'img',url:loc,x:'',t:Date.now(),...(vo?{vo}:{}),...((r=>r?{rp:r}:{})(takeReply(cid)))});ob.url=loc;ob.local=1;if(oldUrl&&oldUrl!==loc)URL.revokeObjectURL(oldUrl);ob.file=f;ob.prog=.02;ob.pending=1;ob.failed=0;S.toBottom=1;if(cur.v==='chat'&&cur.a===cid)renderChat();let lt=0;
   try{const r=await upload(f,p=>{ob.prog=Math.max(.02,Math.min(.97,p));const n=Date.now();if(n-lt>120&&cur.v==='chat'&&cur.a===cid){lt=n;renderChat()}});ob.prog=1;await sendTo(cid,{k:isV?'video':'img',url:r.url,x:'',...(vo?{vo}:{}),...(ob.t?{t:ob.t}:{})},ob)}catch(e){outboxFail(ob,e)}}}
 function msgMenu(mid){const m=chatMsgs.find(x=>x.id===mid);if(!m)return;const mine=m.from===ME();
@@ -1433,7 +1439,7 @@ async function openCamera(mode,opts={}){
  try{C.fs=JSON.parse(localStorage.getItem('kare-fxs')||'{}')||{}}catch(_){C.fs={}}
  const fxStr=i=>{const u=C.fs?.[i];return typeof u==='number'?u:(FX_STR[i]??1)};
  const w=document.createElement('div');w.className='camwrap';document.body.append(w);document.body.classList.add('noscroll');
- w.innerHTML=`<div class="cam"><div class="cview" id="cview"><video id="cvid" playsinline muted autoplay></video><canvas id="ccv" width="720" height="1280"></canvas><canvas id="carfx" class="clay"></canvas><canvas id="clay" class="clay"></canvas><div class="cflash" id="cflash"></div>
+ w.innerHTML=`<div class="cam"><div class="cview" id="cview"><video id="cvid" playsinline muted autoplay></video><canvas id="ccv" width="1080" height="1920"></canvas><canvas id="carfx" class="clay"></canvas><canvas id="clay" class="clay"></canvas><div class="cflash" id="cflash"></div>
   <div class="ctop"><button class="cib" data-c="x" aria-label="Kapat">${I.x}</button><span class="cmid" id="cmid"></span><button class="cib" data-c="flash" aria-label="Flaş" id="cfl">${CI.flashOff}</button></div>
   <div class="crec" id="crec"><i></i><span>0:00</span></div>
   <div class="cside" id="cside"></div><div class="csub" id="csub"></div>
@@ -1523,7 +1529,7 @@ async function openCamera(mode,opts={}){
  const canRec=()=>!!(window.MediaRecorder&&cv.captureStream);
  const getMic=async()=>{if(C.astream||C.noMic)return;try{C.astream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){C.noMic=true;toast('Mikrofon izni yok, video sessiz kaydedilecek')}};
  const recStart=async()=>{if(C.rec||C.busy)return;if(C.arLoading)return toast('Yüz filtresi hazırlanıyor…');if(!canRec()){toast('Bu cihaz kamerayla video kaydını desteklemiyor, galeriden seçebilirsin');return}C.busy=true;await getMic();C.busy=false;if(C.dead){C.astream?.getTracks().forEach(t=>t.stop());C.astream=null;return}if(C.rec)return;if(C.wantStop){C.wantStop=false;return}
-  let recCanvas=null;const vs=C.arFx?(recCanvas=document.createElement('canvas'),recCanvas.width=cv.width,recCanvas.height=cv.height,recCanvas.captureStream(30)):cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...(C.astream?C.astream.getAudioTracks():[])]),mt=pickMime();let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:5e6}:{})}catch(e){try{r=new MediaRecorder(ms)}catch(e2){vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}}
+  let recCanvas=null;const vs=C.arFx?(recCanvas=document.createElement('canvas'),recCanvas.width=cv.width,recCanvas.height=cv.height,recCanvas.captureStream(30)):cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...(C.astream?C.astream.getAudioTracks():[])]),mt=pickMime();let r;try{r=new MediaRecorder(ms,mt?{mimeType:mt,videoBitsPerSecond:10e6}:{})}catch(e){try{r=new MediaRecorder(ms)}catch(e2){vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}}
   const chunks=[];r.ondataavailable=e=>e.data.size&&chunks.push(e.data);C.rec={r,chunks,t0:performance.now(),mt:r.mimeType||mt,recCanvas,videoStream:vs};r.onerror=()=>{if(C.rec?.r===r){C.rec=null;cancelAnimationFrame(C.recRAF);vs.getTracks().forEach(t=>t.stop());w.classList.remove('rec');toast('Video kaydında hata oluştu')}};try{r.start(250)}catch(e){C.rec=null;vs.getTracks().forEach(t=>t.stop());return toast('Video kaydı başlatılamadı')}if(recCanvas){const rx=recCanvas.getContext('2d');const composite=()=>{if(!C.rec)return;rx.clearRect(0,0,recCanvas.width,recCanvas.height);rx.drawImage(cv,0,0,recCanvas.width,recCanvas.height);rx.drawImage(arCanvas,0,0,recCanvas.width,recCanvas.height);rx.drawImage(lay,0,0,recCanvas.width,recCanvas.height);C.recRAF=requestAnimationFrame(composite)};composite()}if(C.flash)torch(true);
   if(C.mode==='reel'&&C.mu){C.mua=new Audio(C.mu.remote||URL.createObjectURL(C.mu.file));try{C.mua.currentTime=C.mu.start||0}catch(e){};C.mua.play().catch(()=>{})}
   w.classList.add('rec');haptic(15);const ring=$c('#cring'),L=2*Math.PI*38,lbl=$c('#crec span');ring.style.strokeDasharray=L;
@@ -1534,7 +1540,7 @@ async function openCamera(mode,opts={}){
  const boomerang=async()=>{if(!canRec())return toast('Bu cihaz Boomerang’ı desteklemiyor');busy(true,'');w.classList.add('rec');const fr=[],t0=performance.now(),W=540,H=960;
   await new Promise(res=>{const grab=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0,W,H);fr.push(c);if(performance.now()-t0<1000&&fr.length<40)requestAnimationFrame(grab);else res()};requestAnimationFrame(grab)});
   w.classList.remove('rec');busy(true,'Boomerang hazırlanıyor…');const half=fr.filter((_,i)=>i%2===0),seq=[...half,...half.slice(1,-1).reverse()],all=[];for(let k=0;k<4;k++)all.push(...seq);
-  const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:4e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
+  const out=document.createElement('canvas');out.width=W;out.height=H;const x=out.getContext('2d');x.drawImage(all[0],0,0);const mt=pickMime();const r=new MediaRecorder(out.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:8e6}:{});const ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);
   const done=new Promise(res=>r.onstop=res);r.start(200);let i=0;await new Promise(res=>{const iv=setInterval(()=>{x.drawImage(all[i],0,0);if(++i>=all.length){clearInterval(iv);setTimeout(res,120)}},1000/30)});r.stop();await done;r.stream.getTracks().forEach(t=>t.stop());busy(false);
   const type=(r.mimeType||mt||'video/webm').split(';')[0];finish(new File([new Blob(ch,{type})],'boomerang-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'),{type}))};
  const countdown=n=>new Promise(res=>{const el=$c('#ccount');w.classList.add('cnt');C.cd={cancel:()=>{clearTimeout(C.cd?.t);C.cd=null;el.textContent='';w.classList.remove('cnt');res(false)}};const step=()=>{if(C.dead||!C.cd)return;if(n===0){C.cd=null;el.textContent='';w.classList.remove('cnt');return res(true)}el.innerHTML=`<span>${n}</span>`;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');haptic();n--;C.cd.t=setTimeout(step,1000)};step()});
@@ -1547,8 +1553,8 @@ async function openCamera(mode,opts={}){
  const shut=()=>{if(C.dead)return;C.dead=true;AR.dispose();cancelAnimationFrame(C.raf);cancelAnimationFrame(C.rt);clearInterval(C.ti);clearTimeout(C.mt);removeEventListener('resize',onRs);CAM_LAND?.removeEventListener?.('change',onRs);clearTimeout(C.cd?.t);C.cd=null;if(C.rec){const R=C.rec;C.rec=null;cancelAnimationFrame(C.recRAF);R.r.onstop=null;R.r.onerror=null;R.videoStream?.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{R.r.stop()}catch(e){}}stopV();C.astream?.getTracks().forEach(t=>t.stop());if(C.mua)C.mua.pause();G?.kill();w.classList.add('out');setTimeout(()=>w.remove(),220);document.removeEventListener('visibilitychange',vis);if(!document.querySelector('.sheet:not(.out),.camwrap:not(.out)'))document.body.classList.remove('noscroll')};
  const thumbOfFile=async f=>{try{if(f.type.startsWith('image/')){const im=await fileImage(f),c=document.createElement('canvas');c.width=c.height=96;const k=Math.max(96/im.width,96/im.height);c.getContext('2d').drawImage(im,(96-im.width*k)/2,(96-im.height*k)/2,im.width*k,im.height*k);S.camThumb=c.toDataURL('image/jpeg',.7)}}catch(e){}};
  const route=(files,mode,mu)=>{try{if(typeof prepVideo==='function')files.forEach(f=>prepVideo(f))}catch(_){}const back=()=>openCamera(mode,opts);if(mode==='story')return addStory({file:files[0],back,ov:opts.ov?opts.ov.map(o=>({...o})):undefined});if(mode==='post')return newPost(files);return newReel(files[0],mu)};
- async function finish(file){if(C.dead)return;if(file.size>95e6)return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(file);const m=C.mode,mu=C.mu;shut();route([file],m,mu)}
- const gallery=async()=>{const m=C.mode,mu=C.mu;const files=await pick(m==='post',m==='reel'?'video/*':'image/*,video/*');if(!files.length)return;if(files.some(f=>f.size>95e6))return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(files[0]);shut();route(m==='post'?files:[files[0]],m,mu)};
+ async function finish(file){if(C.dead)return;if(tooBig(file))return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(file);const m=C.mode,mu=C.mu;shut();route([file],m,mu)}
+ const gallery=async()=>{const m=C.mode,mu=C.mu;const files=await pick(m==='post',m==='reel'?'video/*':'image/*,video/*');if(!files.length)return;if(files.some(f=>tooBig(f)))return toast('Dosya çok büyük (en fazla 95 MB)');thumbOfFile(files[0]);shut();route(m==='post'?files:[files[0]],m,mu)};
  const vis=()=>{if(document.hidden){if(C.rec)recStop();return}if(C.dead)return;const tr=C.vstream?.getVideoTracks()[0];if(!tr||tr.readyState==='ended'||tr.muted)return start();if(vid.paused)vid.play().catch(()=>{})};document.addEventListener('visibilitychange',vis);
 
  /* --- events --- */
@@ -2557,7 +2563,7 @@ async function newReelMulti(files,mu0){
  if(!files?.length)return;files=[...files];
  files=files.filter(f=>f.type.startsWith('image/')||mcIsVideo(f));if(files.length>MC_MAX_CLIPS){toast('En fazla 8 klip seçebilirsin; ilk 8 klip kullanılacak.');files=files.slice(0,MC_MAX_CLIPS)}
  if(!files.length)return toast('Fotoğraf veya video seçmelisin.');
- if(files.some(f=>f.size>95e6))return toast('Bir dosya çok büyük (en fazla 95 MB).');
+ if(files.some(f=>tooBig(f)))return toast('Bir dosya çok büyük (en fazla 95 MB).');
  const clips=[];for(const f of files){try{clips.push(await mcLoadClip(f))}catch(e){toast(e.message)}}
  if(!clips.length)return;
  let mu=mu0||null,cancelled=false,rendering=false,uploading=false;
@@ -2580,7 +2586,7 @@ async function newReelMulti(files,mu0){
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
   if((up||dn||rm||e.target.closest('[data-mc-add]'))&&(rendering||uploading))return;if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
   if(rm){const i=+rm.dataset.mcRemove;const [x]=clips.splice(i,1);mcReleaseClip(x);if(!clips.length){close(s);return}active=Math.min(active,clips.length-1);paint();return}
-  if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(f.size>95e6){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
+  if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(tooBig(f)){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
   if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(m)mu=m;return}
   if(e.target.closest('[data-mc-cancel]')){if(rendering){cancelled=true;status.textContent='İşlem iptal ediliyor…';share.disabled=true}else if(uploading){status.textContent='Yükleme sürüyor; tamamlanınca kapatabilirsin.'}else close(s);return}
   if(e.target.closest('[data-mc-share]')){if(rendering||uploading)return;if(!clips.length)return toast('En az bir klip ekle');const duration=mcTotal(clips);if(duration>MC_MAX_TOTAL)return toast('Toplam video süresi 90 saniyeyi geçemez');if(duration<1)return toast('Video en az 1 saniye olmalı');
@@ -2589,7 +2595,7 @@ async function newReelMulti(files,mu0){
     if(!out){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
     if(cancelled){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
     const ext=out.type.includes('mp4')?'mp4':'webm',file=new File([out.blob],'kare-multiclip-'+Date.now()+'.'+ext,{type:out.type});
-    if(file.size>95e6)throw new Error('Oluşturulan video 95 MB sınırını aştı.');
+    if(tooBig(file))throw new Error('Oluşturulan video 95 MB sınırını aştı.');
     uploading=true;rendering=false;status.textContent='Video yükleniyor…';const uploaded=await upload(file,p=>{progress.style.width=(75+Math.round(p*25))+'%';status.textContent='Yükleniyor %'+Math.round(p*100)});
     if(uploaded.type!=='video')throw new Error('Video sunucuya yüklenemedi.');
     const m=mu?await uploadMusic(mu):null,cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
@@ -2872,43 +2878,59 @@ try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare===
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
 
-/* ---------- Telefonda hızlı video küçültme ----------
+/* ---------- Telefonda video sığdırma ----------
    mediabunny (lib/, açık kaynak, MPL-2.0) + WebCodecs: video telefonun kendi video çipinde 720p H.264'e çevrilir.
    Gerçek zamandan çok daha hızlıdır; yükleme de küçülen dosya sayesinde kısalır.
    Desteklemeyen telefonda ya da herhangi bir hatada video olduğu gibi yüklenir (Cloudinary işler). */
 let MB_P=null;
 const mbLoad=()=>MB_P||(MB_P=import(new URL('lib/mediabunny.mjs',document.baseURI).href).catch(e=>{MB_P=null;throw e}));
 const fastVideoOk=()=>typeof VideoEncoder!=='undefined'&&typeof VideoDecoder!=='undefined'&&typeof VideoFrame!=='undefined';
+/* Kalite önceliği (Burak'ın isteği): video olduğu çözünürlükte yüklenir — 1080p 1080p, 4K 4K kalır.
+   Yalnızca yükleme sınırını (Cloudinary ücretsiz planda 100 MB) aşan videolar, çözünürlüğü korunarak bit hızı düşürülüp sığdırılır;
+   bit hızı bütçesi çok düşükse (uzun 4K) 1080p'ye inilir. */
+const VID_LIMIT=95e6,VID_BUDGET=88e6;
+const tooBig=f=>!!f&&(String(f.type||'').startsWith('video/')&&fastVideoOk()?f.size>6e8:f.size>VID_LIMIT);
 async function fastVideoRun(file,onp){
  if(!file||!String(file.type||'').startsWith('video/')||file.preprocessed||!fastVideoOk())return file;
- if(file.size<5e6&&/mp4/i.test(file.type))return file; // zaten küçük ve uyumlu
+ if(file.size<=VID_LIMIT)return file; // sınırın altında: hiç dokunma, orijinal kalite
  const t0=performance.now();let conv=null,timer=null;
  try{const M=await mbLoad();
   if(!(await M.canEncodeVideo('avc')))return file;
   const input=new M.Input({source:new M.BlobSource(file),formats:M.ALL_FORMATS});
   const vt=await input.getPrimaryVideoTrack();if(!vt)return file;
   const w0=vt.displayWidth,h0=vt.displayHeight;if(!w0||!h0)return file;
-  const k=Math.min(1,1280/Math.max(w0,h0)),ev=x=>Math.max(2,Math.round(x/2)*2);
+  const dur=Math.max(1,await input.computeDuration().catch(()=>0)||file.size*8/20e6);
+  const budget=Math.floor(VID_BUDGET*8/dur)-192000; // ses payı
+  let k=Math.min(1,3840/Math.max(w0,h0));
+  const need=Math.max(w0,h0)*k>=2560?9e6:Math.max(w0,h0)*k>=1600?4e6:2e6; // bu çözünürlük için makul en düşük bit hızı
+  if(budget<need)k=Math.min(k,1920/Math.max(w0,h0)); // uzun 4K: 1080p'ye in
+  if(budget<1.5e6)k=Math.min(k,1280/Math.max(w0,h0));
+  const ev=x=>Math.max(2,Math.round(x/2)*2),W=ev(w0*k),H=ev(h0*k),px=W*H;
+  const ideal=px>=6e6?20e6:px>=1.8e6?10e6:px>=8e5?5e6:2.5e6;
+  const bitrate=Math.max(1e6,Math.min(ideal,budget));
   const output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
-  conv=await M.Conversion.init({input,output,video:{width:ev(w0*k),height:ev(h0*k),fit:'fill',codec:'avc',bitrate:2_500_000,forceTranscode:true}});
+  conv=await M.Conversion.init({input,output,video:{width:W,height:H,fit:'fill',codec:'avc',bitrate,forceTranscode:true}});
   if(!conv.isValid)return file;
   conv.onProgress=p=>{try{onp&&onp(Math.max(0,Math.min(1,p)))}catch(_){}};
-  timer=setTimeout(()=>{try{conv.cancel()}catch(_){}},180000);
+  timer=setTimeout(()=>{try{conv.cancel()}catch(_){}},600000);
   await conv.execute();
   const buf=output.target.buffer;
-  if(!buf||buf.byteLength<2000||buf.byteLength>=file.size*.95)return file;
+  if(!buf||buf.byteLength<2000||buf.byteLength>=file.size)return file;
   const out=new File([buf],(String(file.name||'video').replace(/\.[^.]+$/,''))+'.mp4',{type:'video/mp4'});out.preprocessed=true;
-  console.info('KARE video:',Math.round(file.size/1e6*10)/10+'MB →',Math.round(out.size/1e6*10)/10+'MB,',Math.round(performance.now()-t0)+'ms');
+  console.info('KARE video:',W+'x'+H,Math.round(bitrate/1e5)/10+'Mbps,',Math.round(file.size/1e6)+'MB →',Math.round(out.size/1e6)+'MB,',Math.round(performance.now()-t0)+'ms');
   return out}
- catch(e){console.warn('KARE video küçültme atlandı:',e);try{window.Sentry?.captureException(e,{tags:{alan:'video-kucultme'}})}catch(_){}return file}
+ catch(e){console.warn('KARE video sığdırma başarısız:',e);try{window.Sentry?.captureException(e,{tags:{alan:'video-sigdirma'}})}catch(_){}return file}
  finally{clearTimeout(timer)}}
 /* Arka planda başlat: video seçildiği anda küçültme başlar, kullanıcı açıklama yazarken biter.
    Yükleme anında hazırsa hiç beklenmez; hâlâ sürüyorsa kaldığı yerden ilerleme gösterilir. Videolar sırayla işlenir. */
 const FV=new WeakMap();let FVQ=Promise.resolve();
-const fvWorth=f=>f&&String(f.type||'').startsWith('video/')&&!f.preprocessed&&fastVideoOk()&&!(f.size<5e6&&/mp4/i.test(f.type));
+const fvWorth=f=>f&&String(f.type||'').startsWith('video/')&&!f.preprocessed&&fastVideoOk()&&f.size>VID_LIMIT;
 function prepVideo(f){if(!fvWorth(f))return null;let st=FV.get(f);if(st)return st.pr;st={p:0,subs:new Set()};
  st.pr=FVQ=FVQ.catch(()=>{}).then(()=>fastVideoRun(f,p=>{st.p=p;st.subs.forEach(fn=>{try{fn(p)}catch(_){}})}));FV.set(f,st);mbLoad().catch(()=>{});return st.pr}
 async function fastVideo(f,onp){if(!fvWorth(f))return f;prepVideo(f);const st=FV.get(f);if(!st)return f;if(onp){onp(st.p);st.subs.add(onp)}try{return await st.pr}finally{if(onp)st.subs.delete(onp)}}
+/* gönderi fotoğrafı: kırpılan alanın gerçek çözünürlüğünde (4K'ya kadar), 24 MP ve 9,5 MB sınırında */
+function photoOutW(im,ar,cs){try{const r=cropRect(im.naturalWidth||im.width,im.naturalHeight||im.height,ar,cs);return Math.max(1080,Math.min(Math.round(r[2]),4096,Math.floor(Math.sqrt(IMG_MAX_PX*ar))))}catch(e){return 1080}}
+async function jpegFit(c){for(const q of [.93,.88,.82,.75]){const b=await canvasBlob(c,'image/jpeg',q);if(b.size<=IMG_MAX_B||q===.75)return b}}
 
 /* ---------- Arkadaş daveti ----------
    Herkesin kendi davet bağlantısı var: .../kare/?ref=kullaniciadi

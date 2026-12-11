@@ -184,7 +184,13 @@ function err(e){console.warn(e);const c=String(e&&(e.code||e.message)||'');try{i
 /* ---------- upload ---------- */
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src})}
 async function fileImage(file){const u=URL.createObjectURL(file);try{return await loadImage(u)}finally{setTimeout(()=>URL.revokeObjectURL(u),30000)}}
-async function compress(file,max=1440){const im=await fileImage(file),k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return canvasBlob(c)}
+/* Fotoğraf kalitesi korunur: 4K fotoğraf 4K yüklenir. Yalnızca yükleme sınırları (10 MB, 25 megapiksel) aşılırsa küçültülür.
+   Sınırların altındaki JPEG/WebP hiç yeniden sıkıştırılmadan, olduğu gibi gider. */
+const IMG_MAX_B=9.5e6,IMG_MAX_PX=24e6;
+async function compress(file,max=8192){const im=await fileImage(file);
+ if(/^image\/(jpeg|webp)$/i.test(file.type||'')&&file.size<=IMG_MAX_B&&im.width*im.height<=IMG_MAX_PX&&Math.max(im.width,im.height)<=max)return file;
+ const k=Math.min(1,max/Math.max(im.width,im.height),Math.sqrt(IMG_MAX_PX/(im.width*im.height))),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ for(const q of [.93,.88,.82,.75]){const b=await canvasBlob(c,'image/jpeg',q);if(b.size<=IMG_MAX_B||q===.75)return b}}
 const canvasBlob=(c,type='image/jpeg',q=.9)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas')),type,q));
 async function upload(file,onp){
  /* video: önce telefonda hızlıca küçült (p30); ilerleme çubuğunun ilk %40'ı küçültme, kalanı yükleme */

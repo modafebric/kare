@@ -54,7 +54,7 @@ async function addComment(pid,x,re){const p=findP(pid);if(p&&blockedMe(p.u))retu
  Promise.all(mentions(x).slice(0,20).map(uidOfHandle)).then(l=>l.filter(u=>u&&!sent.has(u)).forEach(u=>{sent.add(u);S.api.notify(u,{k:'mention',p:pid,x:x.slice(0,80),th}).catch(()=>{})}));if(!S.openC){toast('Yorumun paylaşıldı');draw(true)}return true}catch(e){err(e)}}
 
 /* ---------- music ---------- */
-function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(f.size>95e6){toast('Dosya çok büyük');return done(null)}
+function fileMusicSheet(){return new Promise(async done=>{const [f]=await pick(false,'audio/*');if(!f)return done(null);if(tooBig(f)){toast('Dosya çok büyük');return done(null)}
  const url=URL.createObjectURL(f),pv=new Audio(url);await new Promise(r=>{pv.onloadedmetadata=r;pv.onerror=r;setTimeout(r,4000)});const dur=isFinite(pv.duration)?pv.duration:30,max=Math.max(0,Math.floor(dur-15));let st=0,len=15,tm;
  const base=f.name.replace(/\.[^.]+$/,'').slice(0,60),sp=base.split(' - ');
  const s=sheet('Müzik ekle',`<div class="mhead">${I.note}<div><input id="mn" maxlength="60" value="${esc(sp[1]||base)}" aria-label="Şarkı adı" placeholder="Şarkı adı"><input id="ma" maxlength="40" value="${esc(sp[1]?sp[0]:'')}" aria-label="Sanatçı" placeholder="Sanatçı"></div></div>
@@ -76,7 +76,7 @@ function createMenu(){menuSheet([{t:'Gönderi',ic:I.grid,f:newPost},{t:'Reels',i
 const visFor=(t,kind)=>S.me?.priv?{pt:0,rt:0,pub:false}:{pt:t,rt:kind==='reel'?t:0,pub:true};
 
 /* ---------- post editor: crop → edit → share ---------- */
-async function newPost(pre,draft){const files=pre||await pick(true);if(!files.length)return;if(files.length>20)toast('En fazla 20 dosya seçebilirsin, ilk 20\'si alındı');const fs=files.slice(0,20);if(fs.some(f=>f.size>95e6))return toast('Bir dosya çok büyük (en fazla 95 MB)');
+async function newPost(pre,draft){const files=pre||await pick(true);if(!files.length)return;if(files.length>20)toast('En fazla 20 dosya seçebilirsin, ilk 20\'si alındı');const fs=files.slice(0,20);if(fs.some(f=>tooBig(f)))return toast('Bir dosya çok büyük (en fazla 95 MB)');
  const items=[];for(const f of fs){const isV=f.type.startsWith('video/'),url=URL.createObjectURL(f);let im=null;if(!isV){try{im=await loadImage(url)}catch(e){toast('Bir fotoğraf açılamadı');continue}}items.push({f,isV,url,im,cs:{z:1,x:0,y:0},adj:{},fi:0})}
  if(!items.length)return;const first=items.find(x=>x.im);
  const E={items,i:0,step:0,arKey:first?(first.im.width/first.im.height<.95?'4:5':'1:1'):'4:5',tags:[],mu:null,opts:{hl:false,nc:false,alt:''}};
@@ -133,7 +133,7 @@ async function newPost(pre,draft){const files=pre||await pick(true);if(!files.le
    try{const media=[],n=E.items.length+(E.mu?1:0),ar=arVal();
     for(let j=0;j<E.items.length;j++){const x=E.items[j];msg.textContent=`Yükleniyor ${j+1}/${n}`;const onp=f=>bar.style.width=((j+f)/n*100)+'%';
      if(x.isV){const r=await upload(x.f,onp);media.push({url:r.url,type:'video'})}
-     else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),1080),blob=await canvasBlob(cv,'image/jpeg',.9);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
+     else{const cv=renderPhoto(x.im,ar,x.cs,mergeAdj(FILTERS[x.fi][1],x.adj),photoOutW(x.im,ar,x.cs)),blob=await jpegFit(cv);const r=await uploadBlob(blob,onp);media.push({url:r.url,type:'image'})}}
     if(E.mu)msg.textContent='Müzik yükleniyor…';const m=await uploadMusic(E.mu);const cap=(E.cap||'').trim().slice(0,2200),t2=Date.now();
     const arKey=E.arKey==='o'?String(Math.round(ar*100)/100):E.arKey;
     const id=await S.api.createPost({kind:'post',media,f:'',cap,loc:(E.loc||'').trim().slice(0,60),t:t2,...visFor(t2,'post'),tags:hashtags(cap),ar:arKey,pp:E.tags.slice(0,20),pu:[...new Set(E.tags.map(x=>x.u))],alt:E.opts.alt.slice(0,200),hl:E.opts.hl,nc:E.opts.nc,...(m?{mu:m}:{}),...(E.co&&!S.me?.priv?{co:E.co,coOk:false}:{})});if(E.co&&!S.me?.priv)S.api.notify(E.co,{k:'collab',p:id,th:thumbOf({media})}).catch(()=>{});
@@ -173,7 +173,7 @@ function notifyNew(cap,pid,m,tagged=[]){const th=m?(m.type==='video'?poster(m.ur
 /* ---------- reels ---------- */
 async function newReel(pre,mu0){let fs=pre?[pre]:await pick(true,'image/*,video/*');if(!fs?.length)return;
  /* tek video: kırpmalı klasik düzenleyici; birden çok klip ya da fotoğraf: çok klipli düzenleyici (p26) */
- if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(file.size>95e6)return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
+ if(fs.length>1||!mcIsVideo(fs[0]))return newReelMulti(fs,mu0);const file=fs[0];if(tooBig(file))return toast('Video çok büyük (en fazla 95 MB)');const u=URL.createObjectURL(file);let mu=mu0||null;const o={hl:false,nc:false};
  const s=sheet('Yeni Reels',`<div class="share1"><div class="sthumb tall"><video src="${u}" muted playsinline autoplay loop></video></div><div style="flex:1;position:relative"><textarea id="ncap" rows="6" maxlength="2200" placeholder="Açıklama yaz… #etiket ve @kişi ekleyebilirsin"></textarea><div id="nac"></div></div></div><div id="trimbox"></div>
  <div class="slist" style="margin:12px -16px 0"><button class="srow" data-addmu><span class="sic">${I.note}</span><span class="st1" id="mut">Müzik ekle</span><span class="chev">${I.fwd}</span></button><p class="hint" style="padding:0 16px">Müzik eklersen videonun kendi sesi kapanır.</p>
  <div class="srow"><span class="sic">${I.heart}</span><span class="st1">Beğeni sayısını gizle</span>${tgl(false,'data-ro="hl"')}</div><div class="srow"><span class="sic">${I.cm}</span><span class="st1">Yorumları kapat</span>${tgl(false,'data-ro="nc"')}</div></div>
