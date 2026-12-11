@@ -255,8 +255,8 @@ async function handle(env, uid, b, ctx) {
   if (b.t === 'test') {
     if (!once('t/' + uid + '/' + Math.floor(Date.now() / 20e3))) return { gonderilen: 0, neden: 'bekle' };
     const push = await getDoc(env, `users/${uid}/priv/push`);
-    const n = arr(push, 'tokens').length;
-    if (!n) return { gonderilen: 0, neden: 'cihaz-yok' };
+    const n = arr(push, 'tokens').length + arr(push, 'subs').length;
+    if (!n) return { gonderilen: 0, cihaz: 0, neden: 'cihaz-yok' };
     /* gecikmeli deneme: kullanıcı uygulamayı kapatsın, 12 sn sonra gelsin (kapalıyken de geliyor mu?) */
     if (b.d && ctx?.waitUntil) { ctx.waitUntil(new Promise((r) => setTimeout(r, 12000)).then(() => send(env, uid, 'Kare', 'Uygulama kapalıyken de bildirim geliyor ✅', {}, '')).catch(() => {})); return { gonderilen: n, cihaz: n, neden: 'gecikmeli' }; }
     const sent = await send(env, uid, 'Kare', 'Bildirimler çalışıyor 🎉', {}, '');

@@ -3007,11 +3007,17 @@ function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||
  sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wplog"]'))return;e.preventDefault();e.stopPropagation();pushLogSheet()},true);
 function pushApi(api){if(!api.idToken)return api;
- const wrap=(k,after)=>{const f=api[k];if(typeof f!=='function')return;api[k]=(...a)=>{const p=f(...a);Promise.resolve(p).then(r=>{try{const b=after(r,...a);if(b)pushPing(b)}catch(e){}},()=>{});return p}};
- wrap('notify',(ref,to)=>ref?.id&&to?{t:'notif',to,id:ref.id}:null);
- wrap('sendMsg',(mid,cid)=>typeof mid==='string'&&cid?{t:'msg',c:cid,m:mid}:null);
+ /* API imzaları p2-api.js ile aynı tutulmalı. Önceki sürüm notify/sendMsg/callCreate/react
+    argümanlarını yanlış sırada okuyordu; Firestore yazılıyor ama push sunucusuna hiç haber gitmiyordu. */
+ const wrap=(k,after)=>{const f=api[k];if(typeof f!=='function')return;api[k]=(...a)=>{let p;try{p=f(...a)}catch(e){throw e}Promise.resolve(p).then(r=>{try{const b=after(r,...a);if(b)pushPing(b)}catch(e){plogAdd({b:{t:k},r:{neden:'istemci-kancasi',hata:String(e?.message||e).slice(0,80)}})}},()=>{});return p}};
+ /* notify(to,d) -> DocumentReference */
+ wrap('notify',(ref,to)=>ref?.id&&typeof to==='string'?{t:'notif',to,id:ref.id}:null);
+ /* sendMsg(cid,msg,extra,mid) -> message id */
+ wrap('sendMsg',(mid,cid)=>typeof mid==='string'&&typeof cid==='string'?{t:'msg',c:cid,m:mid}:null);
+ /* callCreate(data) -> call id */
  wrap('callCreate',id=>typeof id==='string'?{t:'call',id}:null);
- wrap('react',(r,cid,mid,em)=>em&&cid&&mid?{t:'react',c:cid,m:mid}:null);
+ /* react(cid,mid,emoji) */
+ wrap('react',(r,cid,mid,em)=>em&&typeof cid==='string'&&typeof mid==='string'?{t:'react',c:cid,m:mid}:null);
  return api}
 
 /* ---------- web anlık bildirimleri (iPhone'da Ana Ekran'a eklenmiş Kare, Android/masaüstü tarayıcı) ---------- */
