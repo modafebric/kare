@@ -1,0 +1,49 @@
+/* ===== Kare marka katmanı (v16): logo rengi tüm uygulamada, kare motifi, Bricolage başlıklar ===== */
+:root{--kor:#ff6a2b;--gul:#e8365b;--brand:linear-gradient(135deg,#ff8a3d 0%,#ff6a2b 35%,#e8365b 100%);
+ --blue:light-dark(#d2400f,#ff8a57);--v1:#e8541f;--v2:#ff6a2b;--vg:var(--brand);
+ --ring:linear-gradient(45deg,#ffb13b,#ff6a2b 45%,#e8365b);
+ --ink:light-dark(#17141a,#f6f3f5);--soft:light-dark(#f4f1f2,#171417);--line:light-dark(#ebe6e8,#29242a);--mute:light-dark(#6f6870,#a59da6)}
+@supports not (color:light-dark(#000,#fff)){:root{--blue:#d2400f;--ink:#17141a}}
+::selection{background:#ff6a2b33}
+/* Logo: isim "kare" → işaret de kare */
+.logo,.gate .logo{font:800 28px/1 'Bricolage Grotesque',Inter,sans-serif!important;letter-spacing:-1.3px!important;text-transform:lowercase}
+.logo i{width:14px!important;height:14px!important;border-radius:4px!important;background:var(--brand)!important;transform:rotate(-12deg)!important}
+/* Başlıklar */
+.greet h2,.h1btn h1,.pv h2,.sechd b{font-family:'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.5px}
+.greet h2{font-weight:800}.greet em{background:none;color:inherit}
+/* Ana düğmeler */
+.btn.pri{background:var(--brand);color:#fff;border:0;font-weight:700;box-shadow:0 8px 22px -12px #e8365b}
+.btn.pri:active{transform:scale(.985)}
+.tos input{accent-color:#e8541f}
+.xchips .shchip{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.xchips .shchip:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pbn-i,.shi{background:var(--brand)}
+.shk{background:var(--brand);box-shadow:0 10px 30px -10px #e8365b99}
+.shme{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #ff6a2b}
+.live-ring{background:linear-gradient(45deg,#ff6a2b,#e8365b)}
+/* Giriş ekranları: üst çubukta ikinci logo olmasın */
+body:has(.gate) #hdr{display:none}
+.gate{justify-content:flex-start;padding-top:max(28px,env(safe-area-inset-top))}
+.gate>.logo{justify-content:flex-start;font-size:34px!important;margin:6px 0 0}
+.gate>p{text-align:left;margin:8px 0 22px}
+.gate .alt{text-align:left}
+.gate .fld.pw{position:relative}
+.gate .fld.pw .ib{position:absolute;right:6px;bottom:4px;width:40px;height:40px;color:var(--mute)}
+.gate .fld.pw input{padding-right:48px}
+.gate .gbtn{border-radius:14px}
+/* Karşılama kahramanı: üst üste duran kareler = paylaşılan anlar */
+.khero{position:relative;height:250px;margin:8px -6px 4px}
+.khero b{position:absolute;display:block;border-radius:18px;background:#fff;padding:8px 8px 26px;box-shadow:0 18px 40px -18px #17141a66,0 2px 6px #17141a14}
+.khero b i{display:block;width:100%;aspect-ratio:1;border-radius:11px}
+.khero b:nth-child(1){width:46%;left:2%;top:34px;transform:rotate(-8deg)}
+.khero b:nth-child(1) i{background:radial-gradient(circle at 70% 30%,#ffd29a,transparent 45%),linear-gradient(160deg,#ff8a3d,#e8365b)}
+.khero b:nth-child(2){width:42%;left:30%;top:6px;transform:rotate(4deg);z-index:2}
+.khero b:nth-child(2) i{background:radial-gradient(circle at 30% 75%,#ffe7c2,transparent 40%),linear-gradient(200deg,#2b2236,#5b3a8c 60%,#ff6a2b)}
+.khero b:nth-child(3){width:40%;right:2%;top:58px;transform:rotate(11deg)}
+.khero b:nth-child(3) i{background:linear-gradient(180deg,#9fd3ff,#ffb37a 70%,#ff6a2b)}
+.khero b span{position:absolute;left:12px;bottom:6px;font:600 11px/1 Inter;color:#6f6870}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .khero b{background:#231e25}}
+:root[data-theme=dark] .khero b{background:#231e25}
+.ktag{font:800 34px/1.02 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-1.4px;margin:14px 0 6px;color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.khero b{animation:kdrop .7s cubic-bezier(.2,.9,.25,1.15) both}.khero b:nth-child(2){animation-delay:.08s}.khero b:nth-child(3){animation-delay:.16s}}
+@keyframes kdrop{from{opacity:0;translate:0 -18px}}

@@ -267,7 +267,7 @@ body.noscroll{overflow:hidden}
 .ph .who{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 2px;font-size:14px}
 .ph .who>small{flex-basis:100%;color:var(--ink);opacity:.85}
 .ph .who .fl{color:var(--blue);font-weight:600}.ph .who .tm{color:var(--mute);font-size:13px}
-.lnk2{color:inherit;font-size:12.5px}
+.lnk2{color:inherit;font-size:12.5px;padding:6px 0;margin:-6px 0}
 .acts small{font-weight:600;font-size:14px;margin:0 8px 0 -6px;cursor:pointer}
 .lkav{display:inline-flex;margin-right:6px;vertical-align:-4px}.lkav .rg{margin-left:-6px}.lkav .rg:first-child{margin-left:0}.lkav .av{border:2px solid var(--bg)}
 .qe{display:flex;gap:2px}.qe button{font-size:16px;opacity:1!important;color:inherit!important;padding:0 2px}
@@ -284,7 +284,7 @@ body.noscroll{overflow:hidden}
 .more{min-height:200px}
 .sugg h4 button{font-weight:600}
 .scard{position:relative;width:160px;gap:4px}.scard b{margin-top:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scard small{white-space:normal;line-height:1.25;min-height:30px}
-.scard .sx{position:absolute;top:4px;right:4px;color:var(--mute)}.scard .sx .i{width:16px;height:16px}
+.scard .sx{position:absolute;top:0;right:0;padding:10px;color:var(--mute)}.scard .sx .i{width:16px;height:16px}
 .inst img{border-radius:10px}
 .search{display:flex;align-items:center;gap:10px}.search label{flex:1}.search .cancel{font-weight:600}
 .stabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:calc(56px + env(safe-area-inset-top));background:var(--bg);z-index:9}.stabs button{flex:1;height:44px;font-weight:600;color:var(--mute);border-bottom:1px solid transparent}.stabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
@@ -743,6 +743,8 @@ button.blink{background:none;padding:0;text-align:left}.blink .i{flex:none}.lkro
 
 .mc-speed{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:10px}.mc-speed select{min-width:76px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);padding:5px;font:inherit;font-size:12px}.mc-text-preview{position:absolute;z-index:2;left:7%;width:86%;color:#fff;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(14px,5vw,24px);font-weight:800;line-height:1.15;text-shadow:0 2px 5px #000,1px 0 2px #000;pointer-events:none}.mc-text-preview.top{top:12%}.mc-text-preview.center{top:50%;transform:translateY(-50%)}.mc-text-preview.bottom{bottom:13%}.mc-text-preview[hidden]{display:none!important}
 
+.acts small[data-act=likers],.acts small[data-cm]{display:inline-block;min-width:22px;padding:12px 4px;margin:-12px 0;cursor:pointer}
+
 /* ================= KARE UI — sade, nötr, kendine has =================
    Zemin: saf beyaz / saf siyah (telefon ayarına göre). Instagram düzeni,
    Kare imzası: mor vurgu, yüzen cam menü, mor-pembe hikâye halkası. */
@@ -1076,7 +1078,7 @@ body.kb .tmodal{padding-bottom:10px}
 .ads{margin:12px 16px 6px;padding:14px;border-radius:18px;background:var(--soft)}.ads-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ads-h button{font-size:18px;width:32px;height:32px}
 .ads-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ads-b{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ads-b b{font-size:22px;letter-spacing:-.02em}.ads-b span{font-size:12.5px;color:var(--mute)}.ads-b small{font-size:11.5px;color:#22a55a}
 .obc{margin:6px 14px 14px;padding:14px;border-radius:18px;background:var(--soft)}.obc-h{display:flex;align-items:center;gap:8px}.obc-h b{flex:1;font-size:16px}.obc-h span{font-size:13px;color:var(--mute)}
-.obc-bar{height:6px;border-radius:6px;background:var(--line);margin:10px 0 6px;overflow:hidden}.obc-bar i{display:block;height:100%;background:linear-gradient(90deg,#8b3dff,#e0246b);border-radius:6px;transition:width .4s}
+.obc-bar{height:6px;border-radius:6px;background:var(--line);margin:10px 0 6px;overflow:hidden}.obc-bar i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .4s}
 .obc-r{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;text-align:left;font-size:14.5px}.obc-r i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}.obc-r span{flex:1}.obc-r .i{width:16px;height:16px;opacity:.5}
 .obc-r.ok{opacity:.55}.obc-r.ok i{background:#22a55a;border-color:#22a55a;color:#fff}.obc-r.ok span{text-decoration:line-through}
 /* Yakın arkadaşlar: Kare'ye özgü altın renk (başka uygulamaların yeşil halkasından ayrışır) */
@@ -1136,3 +1138,53 @@ body.kb .tmodal{padding-bottom:10px}
 .arfx-grid button{position:relative;flex-direction:column;justify-content:center;gap:4px!important;padding:12px 6px!important;text-align:center!important}
 .arfx-grid button span{font-size:30px;line-height:1}.arfx-grid button b{font-size:12.5px;font-weight:650}
 .arfx-grid button i{position:absolute;top:6px;right:6px;font-style:normal;font-size:9.5px;font-weight:800;padding:2px 5px;border-radius:6px;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c)}
+
+/* ===== Kare marka katmanı (v16): logo rengi tüm uygulamada, kare motifi, Bricolage başlıklar ===== */
+:root{--kor:#ff6a2b;--gul:#e8365b;--brand:linear-gradient(135deg,#ff8a3d 0%,#ff6a2b 35%,#e8365b 100%);
+ --blue:light-dark(#d2400f,#ff8a57);--v1:#e8541f;--v2:#ff6a2b;--vg:var(--brand);
+ --ring:linear-gradient(45deg,#ffb13b,#ff6a2b 45%,#e8365b);
+ --ink:light-dark(#17141a,#f6f3f5);--soft:light-dark(#f4f1f2,#171417);--line:light-dark(#ebe6e8,#29242a);--mute:light-dark(#6f6870,#a59da6)}
+@supports not (color:light-dark(#000,#fff)){:root{--blue:#d2400f;--ink:#17141a}}
+::selection{background:#ff6a2b33}
+/* Logo: isim "kare" → işaret de kare */
+.logo,.gate .logo{font:800 28px/1 'Bricolage Grotesque',Inter,sans-serif!important;letter-spacing:-1.3px!important;text-transform:lowercase}
+.logo i{width:14px!important;height:14px!important;border-radius:4px!important;background:var(--brand)!important;transform:rotate(-12deg)!important}
+/* Başlıklar */
+.greet h2,.h1btn h1,.pv h2,.sechd b{font-family:'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.5px}
+.greet h2{font-weight:800}.greet em{background:none;color:inherit}
+/* Ana düğmeler */
+.btn.pri{background:var(--brand);color:#fff;border:0;font-weight:700;box-shadow:0 8px 22px -12px #e8365b}
+.btn.pri:active{transform:scale(.985)}
+.tos input{accent-color:#e8541f}
+.xchips .shchip{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.xchips .shchip:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pbn-i,.shi{background:var(--brand)}
+.shk{background:var(--brand);box-shadow:0 10px 30px -10px #e8365b99}
+.shme{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #ff6a2b}
+.live-ring{background:linear-gradient(45deg,#ff6a2b,#e8365b)}
+/* Giriş ekranları: üst çubukta ikinci logo olmasın */
+body:has(.gate) #hdr{display:none}
+.gate{justify-content:flex-start;padding-top:max(28px,env(safe-area-inset-top))}
+.gate>.logo{justify-content:flex-start;font-size:34px!important;margin:6px 0 0}
+.gate>p{text-align:left;margin:8px 0 22px}
+.gate .alt{text-align:left}
+.gate .fld.pw{position:relative}
+.gate .fld.pw .ib{position:absolute;right:6px;bottom:4px;width:40px;height:40px;color:var(--mute)}
+.gate .fld.pw input{padding-right:48px}
+.gate .gbtn{border-radius:14px}
+/* Karşılama kahramanı: üst üste duran kareler = paylaşılan anlar */
+.khero{position:relative;height:250px;margin:8px -6px 4px}
+.khero b{position:absolute;display:block;border-radius:18px;background:#fff;padding:8px 8px 26px;box-shadow:0 18px 40px -18px #17141a66,0 2px 6px #17141a14}
+.khero b i{display:block;width:100%;aspect-ratio:1;border-radius:11px}
+.khero b:nth-child(1){width:46%;left:2%;top:34px;transform:rotate(-8deg)}
+.khero b:nth-child(1) i{background:radial-gradient(circle at 70% 30%,#ffd29a,transparent 45%),linear-gradient(160deg,#ff8a3d,#e8365b)}
+.khero b:nth-child(2){width:42%;left:30%;top:6px;transform:rotate(4deg);z-index:2}
+.khero b:nth-child(2) i{background:radial-gradient(circle at 30% 75%,#ffe7c2,transparent 40%),linear-gradient(200deg,#2b2236,#5b3a8c 60%,#ff6a2b)}
+.khero b:nth-child(3){width:40%;right:2%;top:58px;transform:rotate(11deg)}
+.khero b:nth-child(3) i{background:linear-gradient(180deg,#9fd3ff,#ffb37a 70%,#ff6a2b)}
+.khero b span{position:absolute;left:12px;bottom:6px;font:600 11px/1 Inter;color:#6f6870}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .khero b{background:#231e25}}
+:root[data-theme=dark] .khero b{background:#231e25}
+.ktag{font:800 34px/1.02 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-1.4px;margin:14px 0 6px;color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.khero b{animation:kdrop .7s cubic-bezier(.2,.9,.25,1.15) both}.khero b:nth-child(2){animation-delay:.08s}.khero b:nth-child(3){animation-delay:.16s}}
+@keyframes kdrop{from{opacity:0;translate:0 -18px}}
