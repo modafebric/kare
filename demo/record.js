@@ -9,7 +9,9 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
 (async () => {
   let b, ctx, pg;
   if (X) { // Chromium'u kendimiz uygulama penceresi olarak açıp bağlanıyoruz: adres/çeviri çubuğu yok, pencere tam 360x640 (3x = 1080x1920)
-    const cp = spawn(chromium.executablePath(), ['--user-data-dir=/tmp/kare-prof-' + Date.now(), '--remote-debugging-port=9333', '--app=' + BASE + 'kosullar.html', '--force-device-scale-factor=3', '--window-position=0,0', '--window-size=360,640', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,TranslateUI', '--lang=tr', '--hide-scrollbars', '--disable-infobars', '--autoplay-policy=no-user-gesture-required', '--password-store=basic'], { stdio: 'ignore', env: process.env });
+    const prof = '/tmp/kare-prof-' + Date.now(); fs.mkdirSync(prof + '/Default', { recursive: true });
+    fs.writeFileSync(prof + '/Default/Preferences', JSON.stringify({ translate: { enabled: false }, translate_blocked_languages: ['tr', 'en'], intl: { accept_languages: 'tr-TR,tr' }, browser: { has_seen_welcome_page: true } }));
+    const cp = spawn(chromium.executablePath(), ['--user-data-dir=' + prof, '--disable-translate', '--remote-debugging-port=9333', '--app=' + BASE + 'kosullar.html', '--force-device-scale-factor=3', '--window-position=0,0', '--window-size=360,640', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,TranslateUI', '--lang=tr', '--hide-scrollbars', '--disable-infobars', '--autoplay-policy=no-user-gesture-required', '--password-store=basic'], { stdio: 'ignore', env: { ...process.env, LANG: 'tr_TR.UTF-8', LANGUAGE: 'tr' } });
     let br = null; for (let i = 0; i < 40 && !br; i++) { await new Promise(r => setTimeout(r, 250)); br = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
     ctx = br.contexts()[0]; pg = ctx.pages()[0] || await ctx.newPage(); b = { close: async () => { await br.close().catch(() => {}); cp.kill(); } };
   } else {
