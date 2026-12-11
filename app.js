@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 16.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 16.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1499,6 +1499,8 @@ async function ckVar(){if(CK_VAR!==null)return CK_VAR;const CK=window.Capacitor?
 async function ckDosya(CK,r){const parts=[];let ofs=0,boyut=Infinity;const L=2*1024*1024;
  while(ofs<boyut){const o=await CK.oku({yol:r.yol,ofs,len:L});boyut=o.boyut;const bin=atob(o.veri||'');if(!bin.length)break;const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);parts.push(u);ofs+=u.length}
  const tur=r.tur||'image/jpeg';return new File(parts,'kare-cift-'+Date.now()+(tur.startsWith('video')?'.mp4':'.jpg'),{type:tur})}
+const DUAL_PHOTO_ONLY=()=>!window.Capacitor?.Plugins?.CiftKamera&&/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
+const DUAL_LBL=()=>DUAL_PHOTO_ONLY()?'Çift fotoğraf':'Çift çekim';
 function dualRect(W,H){const w=Math.round(W*.34),h=Math.round(w*H/W);return{x:Math.round(W*.045),y:Math.round(H*.12),w,h,r:Math.round(w*.12),bw:Math.max(4,Math.round(W*.006))}}
 function dualInset(x,v,W,H,mirror){const R=dualRect(W,H),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;const ra=R.w/R.h;let sw,sh;if(vw/vh>ra){sh=vh;sw=sh*ra}else{sw=vw;sh=sw/ra}
  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
@@ -1582,8 +1584,8 @@ async function openCamera(mode,opts={}){
 
  /* --- UI state --- */
  const side=()=>{const T=[];const tb=(k,ic,l,on)=>`<button class="cst${on?' on':''}" data-t="${k}"><span>${ic}</span><b>${l}</b></button>`;
-  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('dual',DUAL_IC,'Çift çekim',C.tool==='dual'),tb('hands',CI.hands,'Eller Serbest',C.hands));
-  if(C.mode==='post')T.push(tb('dual',DUAL_IC,'Çift çekim',C.tool==='dual'));
+  if(C.mode==='story')T.push(tb('create','<em>Aa</em>','Oluştur'),tb('boom',CI.inf,'Döngü',C.tool==='boom'),tb('layout',CI.lay,'Yerleşim',C.tool==='layout'),tb('dual',DUAL_IC,DUAL_LBL(),C.tool==='dual'),tb('hands',CI.hands,'Eller Serbest',C.hands));
+  if(C.mode==='post')T.push(tb('dual',DUAL_IC,DUAL_LBL(),C.tool==='dual'));
   if(C.mode==='reel')T.push(tb('music',I.note,C.mu?esc(C.mu.n):'Ses',!!C.mu),tb('dur',CI.dur,C.dur+' sn'),tb('hands',CI.hands,'Eller Serbest',C.hands));
   T.push(tb('arfx','✨','Yüz filtresi',!!C.arFx));T.push(tb('timer',CI.timer,C.timer?C.timer+' sn':'Zamanlayıcı',!!C.timer));
   const sd=$c('#cside');sd.innerHTML=T.join('');clearTimeout(C.mt);if(C.tool==='layout')sd.classList.add('mini');else{sd.classList.remove('mini');C.mt=setTimeout(()=>sd.classList.add('mini'),3500)}
@@ -1702,7 +1704,7 @@ async function openCamera(mode,opts={}){
  // shutter: tap = photo, hold = video, drag up while recording = zoom
  const sh=$c('#cshut');let hold=null,held=false,y0=0,z0=1;
  sh.addEventListener('pointerdown',e=>{if(C.cd){e.preventDefault();return}if(C.busy||vid.readyState<2)return;e.preventDefault();sh.setPointerCapture?.(e.pointerId);held=false;y0=e.clientY;z0=C.z;sh.classList.add('down');
-  if(!C.rec&&!C.hands&&(!C.tool||C.tool==='dual')&&!C.timer)hold=setTimeout(()=>{held=true;recStart()},280)});
+  if(!C.rec&&!C.hands&&(!C.tool||C.tool==='dual')&&!C.timer)hold=setTimeout(()=>{if(C.tool==='dual'&&!C.v2&&DUAL_PHOTO_ONLY()){toast('iPhone tarayıcısı iki kamerayla aynı anda video çekemiyor; çift fotoğraf için dokun');return}held=true;recStart()},280)});
  sh.addEventListener('pointermove',e=>{if(C.rec&&held)C.z=Math.max(1,Math.min(5,z0+(y0-e.clientY)/70))});
  const up=()=>{sh.classList.remove('down');clearTimeout(hold);if(held){held=false;return recStop()}};
  sh.addEventListener('pointerup',e=>{const wasHeld=held;up();if(!wasHeld&&(!C.busy||C.cd))shoot()});sh.addEventListener('pointercancel',up);sh.addEventListener('contextmenu',e=>e.preventDefault());
