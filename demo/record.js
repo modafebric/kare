@@ -1,19 +1,23 @@
 // Kare tanıtım kaydı (Node + Playwright): akış, beğeni, hikâye, takip, mesaj, klipler, keşfet
-const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const X = process.env.DISPLAY; // Xvfb varsa ekranı gerçek çözünürlükte (3x) kaydet
 const [BASE = 'http://localhost:8770/', OUT = 'rec', MOCK = 'demomock.js'] = process.argv.slice(2);
 const W = 360, H = 640;
 const TAP = `(()=>{const st=document.createElement('style');st.textContent='.__tap{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(0,0,0,.25);pointer-events:none;z-index:2147483647;animation:__tp .45s ease-out forwards}@keyframes __tp{from{transform:scale(.4);opacity:1}to{transform:scale(1.25);opacity:0}}';
 addEventListener('DOMContentLoaded',()=>document.head.appendChild(st));
 addEventListener('pointerdown',e=>{const d=document.createElement('div');d.className='__tap';d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';document.documentElement.appendChild(d);setTimeout(()=>d.remove(),500)},true)})();`;
 (async () => {
-  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 3, locale: 'tr-TR', recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } });
+  const b = await chromium.launch(X ? { headless: false, args: ['--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=3', '--kiosk', '--window-position=0,0', '--window-size=360,640', '--hide-scrollbars', '--disable-infobars', '--no-first-run'] } : { args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await b.newContext(X ? { viewport: null, locale: 'tr-TR' } : { viewport: { width: W, height: H }, deviceScaleFactor: 3, locale: 'tr-TR', recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } });
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await pg.addInitScript({ path: MOCK }); await pg.addInitScript(TAP);
   const marks = [], t0 = Date.now(), mark = n => marks.push([n, (Date.now() - t0) / 1000]); const wait = ms => pg.waitForTimeout(ms);
   const tap = async (sel, w = 900) => { console.log('tap', sel); const el = pg.locator(sel).first(); await el.waitFor({ state: 'visible', timeout: 5000 }); await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.click(x, y); await wait(w); };
   const smooth = (dy, ms) => pg.evaluate(([dy, ms]) => new Promise(r => { const s = scrollY, t0 = performance.now(); const f = t => { const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; scrollTo(0, s + dy * e); k < 1 ? requestAnimationFrame(f) : r() }; requestAnimationFrame(f) }), [dy, ms]);
-  await pg.goto(BASE); await wait(2200); mark('akış'); await wait(800);
+  let ff = null; fs.mkdirSync(OUT, { recursive: true });
+  await pg.goto(BASE); await wait(1500);
+  if (X) { console.log('iç boyut', JSON.stringify(await pg.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))); ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '1080x1920', '-framerate', '30', '-i', X + '.0+0,0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', path.join(OUT, 'ekran.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] }); await wait(700); }
+  await wait(700); mark('akış'); await wait(800);
   await smooth(1500, 3200); await wait(500); await smooth(-1500, 1600); await wait(500);
   mark('beğeni'); const m = pg.locator('.post[data-id=p1] .media').first(); await m.scrollIntoViewIfNeeded(); let bb = await m.boundingBox();
   const x = bb.x + bb.width / 2, y = bb.y + Math.min(bb.height, H - bb.y - 60) / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.dblclick(x, y); await wait(1600);
@@ -27,6 +31,7 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
   for (let i = 0; i < 3 && !(await pg.locator('[data-tab=reels]').first().isVisible()); i++) await tap('[data-back]:visible', 700);
   mark('klipler'); await tap('[data-tab=reels]', 5000); await pg.mouse.move(W / 2, H * .6); await pg.mouse.wheel(0, 700); await wait(4200);
   mark('keşfet'); await tap('[data-tab=explore]', 2600); mark('son');
+  if (ff) { ff.stdin.write('q'); await new Promise(r => ff.on('close', r)); }
   await ctx.close(); await b.close();
   console.log('MARKS', JSON.stringify(marks)); console.log('ERRS', JSON.stringify(errs)); console.log('VIDEO', fs.readdirSync(OUT).map(f => path.join(OUT, f)).join(','));
 })().catch(e => { console.error('FAIL', e.message.split('\n')[0]); process.exit(1); });
