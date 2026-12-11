@@ -669,7 +669,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3025,6 +3025,20 @@ async function shakeOpen(){if(!ME())return;SH.found.clear();const motionP=shakeM
  if(await motionP){addEventListener('devicemotion',shakeOnMotion)}else shakeStatus('Hareket sensörü kullanılamıyor; aşağıdaki düğmeye dokunarak deneyebilirsin.')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shake"]'))return;e.preventDefault();e.stopPropagation();shakeOpen()},true);
 
+
+/* ---------- Yeni sürüm gelince kendiliğinden yenile ----------
+   iPhone ana ekran uygulaması arka plandan dönünce sayfayı yeniden yüklemez; eski kod bellekte kalır.
+   Görünür olunca yayındaki sürümü kontrol et; farklıysa ve kullanıcı bir şey yazmıyor/çekmiyorsa sessizce yenile,
+   meşgulse "Kare güncellendi · Yenile" göster. */
+(()=>{const curV=()=>(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1];let busy=false,lastChk=0;
+ const idle=()=>!document.querySelector('.sheet:not(.out),.camwrap,.story,.live-shell,.callw')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName));
+ async function chk(){if(busy||!navigator.onLine||Date.now()-lastChk<20000)return;busy=true;lastChk=Date.now();
+  try{const h=await (await fetch('./?vchk='+Date.now(),{cache:'no-store'})).text();const v=(h.match(/app\.js\?v=(\w+)/)||[])[1],c=curV();
+   if(v&&c&&v!==c){if(idle()){try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(_){}location.reload()}
+    else{const t=$('#toast');if(t){t.innerHTML='Kare güncellendi ✨ <button id="tupd2">Yenile</button>';t.classList.add('on');$('#tupd2').onclick=()=>location.reload()}}}}catch(e){}
+  busy=false}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(chk,800)});
+ setTimeout(chk,6000);setInterval(()=>{if(document.visibilityState==='visible')chk()},5*60e3)})();
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

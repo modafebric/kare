@@ -1,4 +1,4 @@
-const C='kare-ce54778c';
+const C='kare-c60d9367';
 const CORE=['./','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'no-cache'}))).then(()=>c.match('./')).then(r=>r&&r.text()).then(h=>h&&c.addAll([...h.matchAll(/(?:src|href)="(app\.(?:js|css)\?v=\w+)"/g)].map(m=>'./'+m[1])))).catch(()=>{}))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
@@ -10,7 +10,8 @@ self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;c
  if(/[?&]v=\w+/.test(u.search)||/\.(png|webmanifest)$/.test(u.pathname)){e.respondWith(cacheFirst(q));return}
  e.respondWith(new Promise(res=>{let done=false;const fb=()=>caches.match(q).then(r=>r||caches.match('./'));
   const t=setTimeout(()=>fb().then(r=>{if(r&&!done){done=true;res(r)}}),2500);
-  fetch(q,{cache:'no-cache'}).then(r=>{put(q,r);if(!done){done=true;clearTimeout(t);res(r)}}).catch(()=>fb().then(r=>{if(!done){done=true;clearTimeout(t);res(r||Response.error())}}))}))});
+  /* sayfa isteği (navigate) RequestInit ile kopyalanamaz: adresten yeni istek kur, yoksa her açılışta eski önbellek gösteriliyordu */
+  fetch(new Request(q.url,{cache:'no-cache',credentials:'same-origin'})).then(r=>{put(q,r);if(!done){done=true;clearTimeout(t);res(r)}}).catch(()=>fb().then(r=>{if(!done){done=true;clearTimeout(t);res(r||Response.error())}}))}))});
 /* anlık bildirimler (Firebase Cloud Messaging web push)
    Her push'ta mutlaka bir bildirim gösterilir (iOS bunu şart koşar); hata olursa sade bildirime düşülür. */
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){try{d={notification:{body:e.data&&e.data.text()}}}catch(__){d={}}}
