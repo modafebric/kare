@@ -695,7 +695,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1579,15 +1579,15 @@ async function openCamera(mode,opts={}){
  const flipTo=async f=>{if(C.face===f)return;C.face=f;C.z=1;await start();const t0=performance.now();while(!C.dead&&(vid.readyState<2||!vid.videoWidth)&&performance.now()-t0<3000)await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,350))};
  /* iki kamera aynı anda: yalnızca destekleyen cihazlarda (bazı Android'ler); bir kez denenir, sonuç cihazda saklanır */
  const dualClose=()=>{if(C.s2){C.s2.getTracks().forEach(t=>t.stop());C.s2=null}if(C.v2){C.v2.remove();C.v2=null}};
- const dualOpen=async()=>{if(C.v2)return true;const K='kare-dual-live';if(ls.get(K)==='0')return false;let s2=null;
+ const dualOpen=async()=>{if(C.v2)return true;const K='kare-dual-live';if(ls.get(K)==='0'||/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document)return false;let s2=null;
   try{if(C.face!=='environment'){C.face='environment';await start()}
    s2=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'user'},width:{ideal:1280},height:{ideal:720}}});
    const v2=document.createElement('video');v2.className='cdual';v2.muted=true;v2.playsInline=true;v2.setAttribute('playsinline','');v2.srcObject=s2;view.append(v2);await v2.play().catch(()=>{});
    const t0=vid.currentTime;await new Promise(r=>setTimeout(r,900));
    const m=C.vstream?.getVideoTracks()[0],ok=!C.dead&&m&&m.readyState==='live'&&!m.muted&&s2.getVideoTracks()[0].readyState==='live'&&v2.videoWidth>0&&vid.videoWidth>0&&vid.currentTime>t0;
    if(ok&&C.tool==='dual'){C.s2=s2;C.v2=v2;ls.set(K,'1');return true}
-   v2.remove();s2.getTracks().forEach(t=>t.stop());if(!ok)ls.set(K,'0');if(!C.vstream||C.vstream.getVideoTracks()[0]?.readyState!=='live')await start();return false}
-  catch(e){s2?.getTracks().forEach(t=>t.stop());ls.set(K,'0');if(!C.dead&&(!C.vstream||C.vstream.getVideoTracks()[0]?.readyState!=='live'))await start().catch(()=>{});return false}};
+   v2.remove();s2.getTracks().forEach(t=>t.stop());if(!ok)ls.set(K,'0');if(!C.dead)await start();return false}
+  catch(e){s2?.getTracks().forEach(t=>t.stop());ls.set(K,'0');if(!C.dead)await start().catch(()=>{});return false}};
  const dualShot=async()=>{if(C.v2&&C.v2.videoWidth){busy(true,'');try{const a=await photoCanvas();const o=document.createElement('canvas');o.width=a.width;o.height=a.height;const x=o.getContext('2d');x.drawImage(a,0,0);dualInset(x,C.v2,o.width,o.height,true);const bl=await toBlob(o);if(!bl)throw new Error('blob');haptic?.(20);finish(new File([bl],'kare-cift-'+Date.now()+'.jpg',{type:'image/jpeg'}))}catch(e){console.warn(e);toast('Çift çekim yapılamadı')}finally{busy(false)}return}
   const f0=C.face;busy(true,'');try{const a=await photoCanvas();if(C.dead)return;
    const tip=$c('#ccount');tip.innerHTML=`<span style="font-size:30px">${f0==='user'?'Şimdi önün! 📸':'Şimdi sen! 😄'}</span>`;w.classList.add('cnt');
@@ -1640,7 +1640,7 @@ async function openCamera(mode,opts={}){
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
   if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');if(!C.dead)side();try{await AR.set(key)}catch(e){C.arFx='';await AR.set('');if(!C.dead)side();throw e}finally{C.arLoading=false;if(!C.dead)side()}});
    if(t==='create'){const cols=CREATE_BG[Math.floor(Math.random()*CREATE_BG.length)];shut();return addStory({bg:`linear-gradient(160deg,${cols.join(',')})`,cols,text:true,back:()=>openCamera('story')})}
-  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();side();if(C.tool){const live=await dualOpen();toast(live?'Çift kamera açık: dokun fotoğraf, basılı tut video':'Çift çekim: bu cihaz iki kamerayı aynı anda açamıyor, iki kare art arda çekilecek')}else dualClose();return}
+  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();side();if(C.tool){const live=await dualOpen();toast(live?'Çift kamera açık: dokun fotoğraf, basılı tut video':'Çift çekim açık: dokununca iki kamerayla art arda çekilecek 📸')}else dualClose();return}
   if(t!=='dual'&&t!=='timer'&&t!=='flash'&&C.v2&&['boom','layout','hands','create','music'].includes(t))dualClose();
   if(t==='boom'){C.tool=C.tool==='boom'?'':'boom';C.lay=null;C.hands=false;drawLay();return side()}
   if(t==='layout'){if(C.tool==='layout'){C.tool='';C.lay=null}else{C.tool='layout';C.lay={g:'4',cells:[]};C.hands=false}drawLay();return side()}
