@@ -7,9 +7,15 @@ const TAP = `(()=>{const st=document.createElement('style');st.textContent='.__t
 addEventListener('DOMContentLoaded',()=>document.head.appendChild(st));
 addEventListener('pointerdown',e=>{const d=document.createElement('div');d.className='__tap';d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';document.documentElement.appendChild(d);setTimeout(()=>d.remove(),500)},true)})();`;
 (async () => {
-  const b = await chromium.launch(X ? { headless: false, args: ['--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=3', '--kiosk', '--window-position=0,0', '--window-size=360,640', '--hide-scrollbars', '--disable-infobars', '--no-first-run'] } : { args: ['--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext(X ? { viewport: null, locale: 'tr-TR' } : { viewport: { width: W, height: H }, deviceScaleFactor: 3, locale: 'tr-TR', recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } });
-  const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
+  let b, ctx, pg;
+  if (X) { // uygulama penceresi: adres çubuğu/çeviri çubuğu yok, ekranı tam kaplar
+    ctx = await chromium.launchPersistentContext('/tmp/kare-prof-' + Date.now(), { headless: false, viewport: null, locale: 'tr-TR', ignoreDefaultArgs: ['--enable-automation'],
+      args: ['--app=about:blank', '--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=3', '--window-position=0,0', '--window-size=360,640', '--hide-scrollbars', '--disable-infobars', '--no-first-run', '--lang=tr', '--disable-features=Translate,TranslateUI'] });
+    b = { close: async () => {} }; pg = ctx.pages()[0] || await ctx.newPage();
+  } else {
+    b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+    ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 3, locale: 'tr-TR', recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } }); pg = await ctx.newPage();
+  } const errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await pg.addInitScript({ path: MOCK }); await pg.addInitScript(TAP);
   const marks = [], t0 = Date.now(), mark = n => marks.push([n, (Date.now() - t0) / 1000]); const wait = ms => pg.waitForTimeout(ms);
   const tap = async (sel, w = 900) => { console.log('tap', sel); const el = pg.locator(sel).first(); await el.waitFor({ state: 'visible', timeout: 5000 }); await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2; await pg.mouse.move(x, y, { steps: 8 }); await pg.mouse.click(x, y); await wait(w); };
