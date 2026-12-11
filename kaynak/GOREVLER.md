@@ -4,7 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
-- [ ] **KARE KAPSÜL — Zaman kapsülü arayüzü:** kullanıcı kapsül oluşturabilsin, davet koduyla katılabilsin, açılma tarihini görsün ve fotoğraf/video anısı ekleyebilsin. UI `p34-capsule.js`; API ve güvenlik Claude görevinde.
+- [x] **KARE KAPSÜL — Zaman kapsülü arayüzü:** kullanıcı kapsül oluşturabilsin, davet koduyla katılabilsin, açılma tarihini görsün ve fotoğraf/video anısı ekleyebilsin. UI `p34-capsule.js`; API ve güvenlik Claude görevinde.
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
       hesap kimliği (`ME()`) eklenmeli; eski anahtardan bir kerelik taşıma yapılmalı.
