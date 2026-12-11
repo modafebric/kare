@@ -623,7 +623,7 @@ function vProfile(uid){if(uid&&uid!==ME())userFresh(uid,30000);
  const vis=(c||[]).filter(x=>!x.arc).sort((a,b)=>(b.top||0)-(a.top||0)||b.t-a.t),posts=vis.filter(x=>x.kind!=='reel'),reels=vis.filter(x=>x.kind==='reel');
  if(mine&&ptab==='saved')Object.keys(S.saved).forEach(id=>needPost(id,'me'));const svd=allKnownPosts().concat(Object.values(S.single).filter(Boolean)).filter((x,i,a)=>S.saved[x.id]&&!x.gone&&a.findIndex(y=>y.id===x.id)===i).sort((a,b)=>(S.saved[b.id].t||0)-(S.saved[a.id].t||0));
  const mu=mine?[]:mutuals(uid),lk=okLink(p.link);
- const top=`<div class="prof"><div class="pr1"><button ${st?`data-story="${esc(uid)}"`:mine?'data-act="addstory"':''} aria-label="Hikâye" style="position:relative">${av(uid,86,st?undefined:'no')}${mine?`<span class="plus" ${st?'data-act="addstory"':''} style="width:26px;height:26px">+</span>`:''}${(mine||canSeeNote(uid))&&noteOf(uid)?`<span class="nbub pnb" data-pnb="${esc(uid)}">${esc(noteOf(uid).x)}</span>`:''}</button><div class="pr1r"><b class="pname">${esc(p.n||p.h)}</b><div class="nums"><div><b>${see&&c?nf(vis.length):'–'}</b><span>gönderi</span></div><button data-act="fs" data-u="${esc(uid)}"><b>${nf(fs.length)}</b><span>takipçi</span></button><button data-act="fg" data-u="${esc(uid)}"><b>${nf(fg.length)}</b><span>takip</span></button></div></div></div>
+ const top=`<div class="prof"><div class="pr1"><button ${st?`data-story="${esc(uid)}"`:mine?'data-act="addstory"':`data-avz="${esc(uid)}"`} data-avlp="${esc(uid)}" aria-label="${st?'Hikâye':'Profil fotoğrafı'}" style="position:relative">${av(uid,86,st?undefined:'no')}${mine?`<span class="plus" ${st?'data-act="addstory"':''} style="width:26px;height:26px">+</span>`:''}${(mine||canSeeNote(uid))&&noteOf(uid)?`<span class="nbub pnb" data-pnb="${esc(uid)}">${esc(noteOf(uid).x)}</span>`:''}</button><div class="pr1r"><b class="pname">${esc(p.n||p.h)}</b><div class="nums"><div><b>${see&&c?nf(vis.length):'–'}</b><span>gönderi</span></div><button data-act="fs" data-u="${esc(uid)}"><b>${nf(fs.length)}</b><span>takipçi</span></button><button data-act="fg" data-u="${esc(uid)}"><b>${nf(fg.length)}</b><span>takip</span></button></div></div></div>
  <div class="bio">${p.cat?`<span class="mute">${esc(p.cat)}</span>`:''}${mine&&!p.bio?'<button class="mute" data-act="edit">Biyografi ekle</button>':rich(p.bio||'')}${lk?(()=>{const ls2=userLinks(p);return ls2.length>1?`<button class="blink" data-links="${esc(uid)}">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,32))} ve ${ls2.length-1} diğer</button>`:`<a class="blink" href="${esc(lk)}" target="_blank" rel="noopener nofollow">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,40))}</a>`})():''}</div>
  ${mu.length?`<button class="mutual" data-act="fs" data-u="${esc(uid)}"><span class="stack2">${mu.slice(0,2).map(u=>av(u,20,'no')).join('')}</span><span><b>${esc(handle(mu[0]))}</b>${mu.length>1?` ve diğer ${mu.length-1} kişi`:''} takip ediyor</span></button>`:''}
  ${!mine&&followsMe(uid)?'<p class="mute small" style="margin:6px 0 0">Seni takip ediyor</p>':''}
@@ -669,7 +669,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3046,6 +3046,19 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shake"]')
   busy=false}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(chk,800)});
  setTimeout(chk,6000);setInterval(()=>{if(document.visibilityState==='visible')chk()},5*60e3)})();
+/* ---------- Profil fotoğrafını büyüt ----------
+   Başkasının profilinde fotoğrafa dokun (hikâyesi yoksa) ya da her zaman basılı tut: büyük halini gösterir. */
+function avZoom(uid){const p=U(uid);if(!okUrl(p.av)){toast('Profil fotoğrafı yok');return}haptic();
+ const o=document.createElement('div');o.className='avzoom';o.setAttribute('role','dialog');o.setAttribute('aria-label','Profil fotoğrafı');
+ o.innerHTML=`<div class="avz-in"><img src="${esc(tf(p.av,'c_fill,g_face,w_900,h_900,q_auto,f_auto'))}" alt=""><b>${esc(p.n||p.h)}</b><small>@${esc(p.h)}</small></div>`;
+ const shut=()=>{o.classList.remove('on');setTimeout(()=>o.remove(),220);removeEventListener('keydown',esc_)};const esc_=e=>{if(e.key==='Escape')shut()};
+ o.addEventListener('click',shut);addEventListener('keydown',esc_);document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-avz]');if(!b)return;e.preventDefault();e.stopPropagation();avZoom(b.dataset.avz)},true);
+(()=>{let t=null,fired=false;const clear=()=>{clearTimeout(t);t=null};
+ document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-avlp]');if(!b)return;fired=false;clear();t=setTimeout(()=>{fired=true;avZoom(b.dataset.avlp)},450)},true);
+ ['pointerup','pointercancel','pointerleave','scroll'].forEach(k=>document.addEventListener(k,clear,true));
+ document.addEventListener('click',e=>{if(fired&&e.target.closest('[data-avlp]')){e.preventDefault();e.stopPropagation();fired=false}},true);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-avlp]'))e.preventDefault()},true)})();
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;
