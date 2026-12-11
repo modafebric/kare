@@ -24,6 +24,6 @@ Bu dosya öneridir; mevcut `firestore.rules` dosyasına uygulanmış değildir.
 - `capsuleCreate({title, description, openAt})` → kapsül kimliği.
 - `capsuleWatch(id, callback)` → yalnızca yetkili üyeye veri akışı; unsubscribe döndürür.
 - `capsuleJoin(code)` → davet kodunu doğrular ve üyeliği kurar.
-- `capsuleAddItem(id, {url, type, caption})` → üye ve zaman koşullarını sunucuda doğrular.
+- `capsuleAddItem(id, file, {type, caption})` → dosyayı özel/korumalı depolamaya yükler; üye ve zaman koşullarını sunucuda doğrular. Cloudinary public upload URL'si kullanılmamalı.
 
 Bu sözleşme arayüzün ihtiyaçlarını tarif eder; güvenlik kuralları ve medya erişimi tasarlanıp test edilmeden canlıya alınmamalıdır.
