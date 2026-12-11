@@ -1114,3 +1114,17 @@ body.kb .tmodal{padding-bottom:10px}
 .gate .a2hs img{border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .a2st{display:flex;gap:12px;align-items:flex-start;padding:10px 0;line-height:1.45;font-size:15px}
 .a2st>span{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#ff7a2e,#ec3a5c)}
+/* iPhone ana ekrana ekle oku */
+.a2ok{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.62);animation:a2in .25s ease both}
+.a2ok.out{opacity:0;transition:opacity .25s}
+@keyframes a2in{from{opacity:0}}
+.a2kart{position:absolute;left:16px;right:16px;bottom:calc(120px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;background:#16161a;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.a2ok.ust .a2kart{bottom:auto;top:calc(120px + env(safe-area-inset-top))}
+.a2kart img{border-radius:11px;flex:0 0 auto}
+.a2kart b{display:block;font-size:17px;margin-bottom:4px}
+.a2kart p{margin:0;font-size:15px;line-height:1.45}.a2kart p b{display:inline;font-size:inherit}
+.a2kart button{margin-top:8px;padding:0;background:none;border:0;color:#ff7a5c;font-weight:700;font-size:14px}
+.a2ok-ok{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff7a2e,#ec3a5c);box-shadow:0 0 0 8px rgba(236,58,92,.25);animation:a2zipla 1s ease-in-out infinite}
+.a2ok.ust .a2ok-ok{bottom:auto;top:calc(14px + env(safe-area-inset-top))}.a2ok.ust .a2ok-ok svg{transform:rotate(180deg)}
+@keyframes a2zipla{50%{transform:translate(-50%,10px)}}
+.a2ok.ust .a2ok-ok{animation-name:a2zipla2}@keyframes a2zipla2{50%{transform:translate(-50%,-10px)}}

@@ -110,6 +110,7 @@ const IN_APP=/TikTok|musical_ly|Bytedance|BytedanceWebview|Instagram|FBAN|FBAV|S
 function a2hsBtn(){if(standalone||window.Capacitor?.isNativePlatform?.())return'';return `<button class="btn big w a2hs" data-act="a2hs"><img src="icon-192.png" alt="" width="26" height="26"> Ana ekrana ekle</button>`}
 async function a2hs(){
  if(A2HS_EV){const e=A2HS_EV;try{await e.prompt();const c=await e.userChoice;if(c?.outcome==='accepted')A2HS_EV=null}catch(_){}return}
+ if(isIOS&&!IN_APP&&!a2hs.detay)return a2hsOk();a2hs.detay=false;
  const st=(n,t)=>`<div class="a2st"><span>${n}</span><div>${t}</div></div>`,url=location.origin+location.pathname;
  const and=/Android/.test(navigator.userAgent);
  const body=IN_APP?st(1,'Bu sayfa uygulama içi tarayıcıda açık; buradan ana ekrana eklenemiyor.')+st(2,`Sağ üstteki <b>•••</b> menüsünden <b>${isIOS?'Safari\'de aç':'Tarayıcıda aç'}</b>’a dokun.`)+st(3,'Açılan sayfada bu düğmeye tekrar bas.')+`<button class="btn pri big w" data-a2copy style="margin-top:12px">Bağlantıyı kopyala</button>`
@@ -118,6 +119,12 @@ async function a2hs(){
   :st(1,'Adres çubuğunun sağındaki <b>yükle</b> simgesine (⊕) tıkla.')+st(2,'<b>Yükle</b>’ye tıkla; Kare kendi penceresinde açılır.');
  const s=sheet('Kare’yi ana ekrana ekle',`<div style="padding:4px 18px 18px">${body}</div>`);
  s?.addEventListener?.('click',async ev=>{if(!ev.target.closest('[data-a2copy]'))return;try{await navigator.clipboard.writeText(url);toast('Bağlantı kopyalandı')}catch(_){toast(url)}})}
+/* iPhone: Safari'nin menü düğmesini gösteren zıplayan ok (iOS 26+: adres kutusundaki ☰ menü; eski sürümler: alttaki Paylaş; iPad: sağ üst) */
+function a2hsOk(){document.querySelector('.a2ok')?.remove();const v=+((navigator.userAgent.match(/Version\/(\d+)/)||[])[1]||0),ipad=/iPad/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+ const yeni=v>=26,x=ipad?'calc(100% - 92px)':yeni?'24%':'50%',ust=ipad;
+ const ne=yeni?'<b>☰</b> menüye dokun → <b>Paylaş</b> → <b>Ana Ekrana Ekle</b>':'<b>Paylaş ⬆︎</b> düğmesine dokun → <b>Ana Ekrana Ekle</b>';
+ const o=document.createElement('div');o.className='a2ok'+(ust?' ust':'');o.innerHTML=`<div class="a2kart"><img src="icon-192.png" alt="" width="44" height="44"><div><b>Kare'yi ana ekrana ekle</b><p>${ust?'Yukarıdaki':'Aşağıdaki'} ${ne}</p><button data-a2d>Adım adım göster</button></div></div><div class="a2ok-ok" style="left:${x}"><svg viewBox="0 0 24 24" width="54" height="54"><path d="M12 3v15m0 0-6-6m6 6 6-6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+ o.addEventListener('click',e=>{if(e.target.closest('[data-a2d]')){a2hs.detay=true;o.remove();return a2hs()}o.classList.add('out');setTimeout(()=>o.remove(),250)});document.body.appendChild(o);haptic?.()}
 function instHTML(){if(!isIOS||standalone||ls.get('kare-inst'))return'';return `<div class="inst"><img src="apple-touch-icon.png" alt="" width="40" height="40"><div style="flex:1"><b>Kare'yi ana ekrana ekle</b>Safari'de <b style="display:inline">Paylaş</b> → <b style="display:inline">Ana Ekrana Ekle</b></div><button class="ib" data-act="instx" aria-label="Kapat">${I.x}</button></div>`}
 function skelPosts(n=2){return Array.from({length:n},()=>`<div class="post"><div class="ph"><div class="sk" style="width:34px;height:34px;border-radius:50%"></div><div class="sk" style="width:140px;height:12px;border-radius:6px"></div></div><div class="sk" style="aspect-ratio:1"></div><div style="padding:12px 14px"><div class="sk" style="width:60%;height:12px;border-radius:6px"></div></div></div>`).join('')}
 function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?'Günaydın':hr<18?'İyi günler':hr<22?'İyi akşamlar':'İyi geceler',n=String(S.me?.n||S.me?.h||'').split(' ')[0];
