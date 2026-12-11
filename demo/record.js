@@ -24,7 +24,12 @@ addEventListener('pointerdown',e=>{const d=document.createElement('div');d.class
   const smooth = (dy, ms) => pg.evaluate(([dy, ms]) => new Promise(r => { const s = scrollY, t0 = performance.now(); const f = t => { const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; scrollTo(0, s + dy * e); k < 1 ? requestAnimationFrame(f) : r() }; requestAnimationFrame(f) }), [dy, ms]);
   let ff = null; fs.mkdirSync(OUT, { recursive: true });
   await pg.goto(BASE); await wait(1500);
-  if (X) { console.log('iç boyut', JSON.stringify(await pg.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))); ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '1080x1920', '-framerate', '30', '-i', X + '.0+0,0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', path.join(OUT, 'ekran.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] }); await wait(700); }
+  let TOP = 0;
+  if (X) { // üstteki bilgi çubuğu kadar pencereyi uzat, kaydı çubuğun altından al
+    const cdp = await ctx.newCDPSession(pg); const { windowId } = await cdp.send('Browser.getWindowForTarget');
+    for (let k = 0; k < 3; k++) { const [iw, ih, oh] = await pg.evaluate(() => [innerWidth, innerHeight, outerHeight]); TOP = oh - ih; if (iw === W && ih === H) break; await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 0, top: 0, width: W, height: H + TOP } }); await wait(600); }
+  }
+  if (X) { console.log('iç boyut', JSON.stringify(await pg.evaluate(() => [innerWidth, innerHeight, outerHeight, devicePixelRatio])), 'üst', TOP); ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-video_size', '1080x1920', '-framerate', '30', '-i', X + '.0+0,' + (TOP * 3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', path.join(OUT, 'ekran.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] }); await wait(700); }
   await wait(700); mark('akış'); await wait(800);
   await smooth(1500, 3200); await wait(500); await smooth(-1500, 1600); await wait(500);
   mark('beğeni'); const m = pg.locator('.post[data-id=p1] .media').first(); await m.scrollIntoViewIfNeeded(); let bb = await m.boundingBox();
