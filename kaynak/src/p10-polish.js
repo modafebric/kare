@@ -24,7 +24,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-emopick]')
 
 /* story fonts are loaded only when a story is created or viewed */
 let storyFontsLoaded=false;
-function loadStoryFonts(){if(storyFontsLoaded)return;storyFontsLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bungee&family=Caveat+Brush&family=Dancing+Script:wght@700&family=Pacifico&family=Playfair+Display:ital,wght@1,800&family=Righteous&family=Space+Mono:wght@700&family=Inter:wght@800&display=swap';document.head.append(l)}
+function loadStoryFonts(){if(storyFontsLoaded)return;storyFontsLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/fonts/story.css';document.head.append(l)}
 async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([Promise.all((ov||[]).filter(o=>o.k==='t').map(o=>document.fonts.load(FONTS[num(o.f,0,FONTS.length-1,0)][1].replace('{s}','48'),String(o.v||'a')))),new Promise(r=>setTimeout(r,2500))])}catch(e){}}
 {const st=document.createElement('style');st.textContent=FONTS.map(([,,fam,ex,up],j)=>`.ovt.f${j},.tmodal textarea.f${j},.tmfonts .f${j}{font-family:${fam};${ex||''}${up?'text-transform:uppercase;':''}}`).join('')+'.ovt.f3,.tmodal textarea.f3{text-shadow:0 0 .3em currentColor,0 0 .7em currentColor}';document.head.append(st)}
 

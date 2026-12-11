@@ -3,7 +3,7 @@ name: Firebase Hosting (kısa adres)
 on:
   push:
     branches: [main]
-    paths: [index.html, app.js, app.css, sw.js, 'lib/**', manifest.webmanifest, '*.png', gizlilik.html, kosullar.html, push.json, apk.json, .github/workflows/hosting.yml]
+    paths: [index.html, app.js, app.css, sw.js, 'lib/**', 'vendor/**', manifest.webmanifest, '*.png', gizlilik.html, kosullar.html, push.json, apk.json, .github/workflows/hosting.yml]
   workflow_dispatch:
 concurrency: { group: hosting, cancel-in-progress: false }
 jobs:
@@ -50,10 +50,10 @@ jobs:
           S: ${{ steps.site.outputs.s }}
         run: |
           mkdir -p _h/public
-          cp -r index.html app.js app.css sw.js lib manifest.webmanifest *.png gizlilik.html kosullar.html push.json apk.json _h/public/
+          cp -r index.html app.js app.css sw.js lib vendor manifest.webmanifest *.png gizlilik.html kosullar.html push.json apk.json _h/public/
           cd _h
           jq -n --arg s "$S" '{hosting:{site:$s,public:"public",cleanUrls:false,
             headers:[{source:"**/*.@(html|js|css|json|webmanifest)",headers:[{key:"Cache-Control",value:"no-cache"}]},
-                     {source:"**/*.@(png|jpg|svg|woff2|wasm|task|tflite)",headers:[{key:"Cache-Control",value:"public, max-age=86400"}]}]}}' > firebase.json
+                     {source:"**/*.@(png|jpg|svg|woff2|wasm|task|tflite)",headers:[{key:"Cache-Control",value:"public, max-age=86400"}]},{source:"vendor/**",headers:[{key:"Cache-Control",value:"public, max-age=604800"}]}]}}' > firebase.json
           firebase deploy --only "hosting:$S" --project "$P" --non-interactive
           curl -sSf -o /dev/null -w "kontrol: %{http_code}\n" "https://$S.web.app/"

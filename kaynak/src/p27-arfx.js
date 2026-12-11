@@ -4,20 +4,21 @@
    böylece fotoğraf/video kaydı ve remix eskisi gibi tek katmanı birleştirir.
    Baş pozu: MediaPipe'ın yüz dönüşüm matrisi (dönüş + uzaklık); konum: 2D göz noktaları. Kafa arkası
    görünmez bir elipsoidle örtülür (gözlük sapları, kulaklar kafanın arkasına gerçekten girer). */
+const AR_VB=p=>new URL('vendor/'+p,document.baseURI).href;/* yüz efekti dosyaları kendi sunucumuzdan */
 let AR_VISION_PROMISE=null,AR_VISION_MOD=null,AR_THREE_PROMISE=null;
 async function arFxLoad(){
  if(AR_VISION_PROMISE)return AR_VISION_PROMISE;
  AR_VISION_PROMISE=(async()=>{
-  const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');AR_VISION_MOD=vision;
-  const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  const model='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const vision=await import(AR_VB('mediapipe/vision_bundle.mjs'));AR_VISION_MOD=vision;
+  const files=await vision.FilesetResolver.forVisionTasks(AR_VB('mediapipe/wasm'));
+  const model=AR_VB('mediapipe/face_landmarker.task');
   const opts={baseOptions:{modelAssetPath:model,delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true};
   try{return await vision.FaceLandmarker.createFromOptions(files,opts)}
   catch(e){console.warn('KARE AR GPU fallback:',e);opts.baseOptions.delegate='CPU';return vision.FaceLandmarker.createFromOptions(files,opts)}
  })().catch(e=>{AR_VISION_PROMISE=null;throw e});
  return AR_VISION_PROMISE
 }
-const arThree=()=>AR_THREE_PROMISE||(AR_THREE_PROMISE=import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js').catch(e=>{AR_THREE_PROMISE=null;throw e}));
+const arThree=()=>AR_THREE_PROMISE||(AR_THREE_PROMISE=import(AR_VB('three/three.module.min.js')).catch(e=>{AR_THREE_PROMISE=null;throw e}));
 
 /* efekt listesi: [anahtar, ad, simge, 3D mi] */
 const AR_FX_LIST=[['','Kapalı','⊘',0],['glasses','Güneş gözlüğü','🕶️',1],['crown','Taç','👑',1],['dog','Köpek','🐶',1],['cat','Kedi','🐱',1],['hearts','Aşık gözler','😍',1],['halo','Melek','😇',1],['devil','Şeytan','😈',1],['neon','Neon maske','🌈',0],['makeup','Makyaj','💄',0],['beauty','Pürüzsüz cilt','✨',0]];

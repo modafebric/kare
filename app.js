@@ -265,7 +265,7 @@ function snapBatch(api){if(typeof filterApi==='function')filterApi(api);if(typeo
 const POLLS=new Set();
 let FB_MODS=null;const FB_APPS={};
 async function firebaseApi(slot=0){
- const B='https://www.gstatic.com/firebasejs/10.12.2/';
+ const B=new URL('vendor/firebase/',document.baseURI).href;/* Firebase SDK kendi sunucumuzdan (vendor/) */
  FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
  const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;
@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 15.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 15.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1380,7 +1380,7 @@ function aboutAccount(u){const p=U(u);sheet('Bu hesap hakkında',`<div style="te
 function userMenu(u){menuSheet([u!==ME()?{t:isFav(u)?'Favorilerden çıkar':'Favorilere ekle',ic:I.star,f:()=>toggleFav(u)}:null,{t:isRst(u)?'Kısıtlamayı kaldır':'Kısıtla',ic:I.lock,f:()=>restrictSheet(u)},{t:blocked(u)?'Engeli kaldır':'Engelle',ic:I.ban,cls:'red',f:()=>blocked(u)?unblock(u):confirmBlock(u)},{t:'Şikâyet et',ic:I.flag,cls:'red',f:()=>reportSheet('user',u)},{t:muted(u)?'Sesi aç':'Sessize al',ic:I.bellOff,f:()=>toggleMute(u)},{t:S.cf.includes(u)?'Yakın arkadaşlardan çıkar':'Yakın arkadaşlara ekle',ic:I.star,f:async()=>{const on=!S.cf.includes(u);S.cf=on?[...S.cf,u]:S.cf.filter(x=>x!==u);try{await S.api.setCF(S.cf);toast(on?'Yakın arkadaşlara eklendi':'Yakın arkadaşlardan çıkarıldı')}catch(er){err(er)}}},{t:'Bu hesap hakkında',ic:I.info,f:()=>aboutAccount(u)},{t:'Profil bağlantısını kopyala',ic:I.link,f:()=>copyLink('#u-'+U(u).h)},{t:'QR kodu göster',ic:I.qr,f:()=>qrSheet(u)}])}
 let qrLib=null;
 async function qrSheet(u=ME()){const url=webBase()+'#u-'+U(u).h;const s=sheet('',`<div class="qrcard"><div id="qrc" class="qrbox"><div class="sk" style="width:220px;height:220px"></div></div><b>@${esc(U(u).h).toUpperCase()}</b></div><div class="shrow"><button data-q="copy"><span>${I.link}</span>Bağlantıyı kopyala</button>${navigator.share?`<button data-q="share"><span>${I.send}</span>Paylaş…</button>`:''}</div>`);
- try{if(!qrLib)qrLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=()=>res(window.qrcode);sc.onerror=rej;document.head.appendChild(sc)});const qr=(await qrLib)(0,'M');qr.addData(url);qr.make();s.querySelector('#qrc').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){s.querySelector('#qrc').innerHTML='<p class="mute">QR kod yüklenemedi.</p>'}
+ try{if(!qrLib)qrLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vendor/qrcode.min.js';sc.onload=()=>res(window.qrcode);sc.onerror=rej;document.head.appendChild(sc)});const qr=(await qrLib)(0,'M');qr.addData(url);qr.make();s.querySelector('#qrc').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){s.querySelector('#qrc').innerHTML='<p class="mute">QR kod yüklenemedi.</p>'}
  s.addEventListener('click',e=>{const k=e.target.closest('[data-q]')?.dataset.q;if(k==='copy')copyLink('#u-'+U(u).h);if(k==='share')navigator.share({title:'Kare',url}).catch(()=>{})})}
 function similarSheet(u){const fs=new Set(following(u));const l=Object.keys(S.users).filter(x=>x!==ME()&&x!==u&&!isFol(x)&&!hidden(x)).sort((a,b)=>(fs.has(b)-fs.has(a))||(mutuals(b).length-mutuals(a).length)).slice(0,20);
  const s=sheet('Önerilen hesaplar',l.length?`<div class="ul" style="margin:0 -16px">${l.map(x=>`<div><button data-gou="${esc(x)}">${av(x,44,'no')}</button><div class="tx"><b>${esc(handle(x))}</b><small>${esc(U(x).n||'')}</small></div>${followBtn(x)}</div>`).join('')}</div>`:'<div class="empty">Şu an öneri yok.</div>');
@@ -1804,7 +1804,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-emopick]')
 
 /* story fonts are loaded only when a story is created or viewed */
 let storyFontsLoaded=false;
-function loadStoryFonts(){if(storyFontsLoaded)return;storyFontsLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bungee&family=Caveat+Brush&family=Dancing+Script:wght@700&family=Pacifico&family=Playfair+Display:ital,wght@1,800&family=Righteous&family=Space+Mono:wght@700&family=Inter:wght@800&display=swap';document.head.append(l)}
+function loadStoryFonts(){if(storyFontsLoaded)return;storyFontsLoaded=true;const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/fonts/story.css';document.head.append(l)}
 async function fontsReady(ov){if(!document.fonts)return;try{await Promise.race([Promise.all((ov||[]).filter(o=>o.k==='t').map(o=>document.fonts.load(FONTS[num(o.f,0,FONTS.length-1,0)][1].replace('{s}','48'),String(o.v||'a')))),new Promise(r=>setTimeout(r,2500))])}catch(e){}}
 {const st=document.createElement('style');st.textContent=FONTS.map(([,,fam,ex,up],j)=>`.ovt.f${j},.tmodal textarea.f${j},.tmfonts .f${j}{font-family:${fam};${ex||''}${up?'text-transform:uppercase;':''}}`).join('')+'.ovt.f3,.tmodal textarea.f3{text-shadow:0 0 .3em currentColor,0 0 .7em currentColor}';document.head.append(st)}
 
@@ -2728,20 +2728,21 @@ async function newReelMulti(files,mu0){
    böylece fotoğraf/video kaydı ve remix eskisi gibi tek katmanı birleştirir.
    Baş pozu: MediaPipe'ın yüz dönüşüm matrisi (dönüş + uzaklık); konum: 2D göz noktaları. Kafa arkası
    görünmez bir elipsoidle örtülür (gözlük sapları, kulaklar kafanın arkasına gerçekten girer). */
+const AR_VB=p=>new URL('vendor/'+p,document.baseURI).href;/* yüz efekti dosyaları kendi sunucumuzdan */
 let AR_VISION_PROMISE=null,AR_VISION_MOD=null,AR_THREE_PROMISE=null;
 async function arFxLoad(){
  if(AR_VISION_PROMISE)return AR_VISION_PROMISE;
  AR_VISION_PROMISE=(async()=>{
-  const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');AR_VISION_MOD=vision;
-  const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  const model='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const vision=await import(AR_VB('mediapipe/vision_bundle.mjs'));AR_VISION_MOD=vision;
+  const files=await vision.FilesetResolver.forVisionTasks(AR_VB('mediapipe/wasm'));
+  const model=AR_VB('mediapipe/face_landmarker.task');
   const opts={baseOptions:{modelAssetPath:model,delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true};
   try{return await vision.FaceLandmarker.createFromOptions(files,opts)}
   catch(e){console.warn('KARE AR GPU fallback:',e);opts.baseOptions.delegate='CPU';return vision.FaceLandmarker.createFromOptions(files,opts)}
  })().catch(e=>{AR_VISION_PROMISE=null;throw e});
  return AR_VISION_PROMISE
 }
-const arThree=()=>AR_THREE_PROMISE||(AR_THREE_PROMISE=import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js').catch(e=>{AR_THREE_PROMISE=null;throw e}));
+const arThree=()=>AR_THREE_PROMISE||(AR_THREE_PROMISE=import(AR_VB('three/three.module.min.js')).catch(e=>{AR_THREE_PROMISE=null;throw e}));
 
 /* efekt listesi: [anahtar, ad, simge, 3D mi] */
 const AR_FX_LIST=[['','Kapalı','⊘',0],['glasses','Güneş gözlüğü','🕶️',1],['crown','Taç','👑',1],['dog','Köpek','🐶',1],['cat','Kedi','🐱',1],['hearts','Aşık gözler','😍',1],['halo','Melek','😇',1],['devil','Şeytan','😈',1],['neon','Neon maske','🌈',0],['makeup','Makyaj','💄',0],['beauty','Pürüzsüz cilt','✨',0]];

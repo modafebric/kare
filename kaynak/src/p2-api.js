@@ -10,7 +10,7 @@ function snapBatch(api){if(typeof filterApi==='function')filterApi(api);if(typeo
 const POLLS=new Set();
 let FB_MODS=null;const FB_APPS={};
 async function firebaseApi(slot=0){
- const B='https://www.gstatic.com/firebasejs/10.12.2/';
+ const B=new URL('vendor/firebase/',document.baseURI).href;/* Firebase SDK kendi sunucumuzdan (vendor/) */
  FB_MODS=FB_MODS||await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);const [{initializeApp},A,F]=FB_MODS;
  const app=FB_APPS[slot]||(FB_APPS[slot]=slot?initializeApp(CONFIG.firebase,'acct'+slot):initializeApp(CONFIG.firebase)),auth=A.getAuth(app);auth.languageCode='tr';const db=F.getFirestore(app);
  const {collection:col,doc,onSnapshot:on,query:q,where:w,orderBy:ob,limit:lim,limitToLast:limL,startAfter,getDocs,getDoc,setDoc,addDoc,updateDoc,deleteDoc,writeBatch,arrayUnion,arrayRemove,increment,deleteField,documentId,startAt,endAt}=F;

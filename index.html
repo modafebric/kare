@@ -21,7 +21,7 @@
 <link rel="canonical" href="https://kare-sosyal.web.app/">
 <script>/* eski adres → yeni kısa adres (Android uygulaması hariç; o kendi sürümüyle eski adreste kalır) */
 (function(){try{var u=navigator.userAgent,N='https://kare-sosyal.web.app/';if(location.hostname!=='modafebric.github.io'||window.Capacitor||/; wv\)/.test(u))return;
- var sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+ var sa=navigator.standalone||!!(window.matchMedia&&(matchMedia('(display-mode: standalone)')||{}).matches);
  if(!sa)return location.replace(N+location.search+location.hash);
  /* ana ekrandaki eski simgeden açıldıysa yönlendirme tarayıcı çubuklarıyla açılır: yeni adresten yeniden eklemesini anlat */
  window.__KARE_TASINDI=1;addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0f0f10;color:#fff;font:16px/1.5 -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:14px';
@@ -31,9 +31,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="tr_TR">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://www.gstatic.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Fraunces:ital,opsz,wght@1,9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=115813e8">
+<link rel="preconnect" href="https://res.cloudinary.com"><link rel="preconnect" href="https://firestore.googleapis.com">
+<link href="vendor/fonts/ui.css" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=e1e00689">
 </head>
 <body>
 <div class="app">
@@ -50,11 +50,12 @@
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* Sentry: telefonlarda oluşan hatalar otomatik raporlanır (kişisel veri gönderilmez, ekran kaydı yok) */
-window.sentryOnLoad=function(){Sentry.init({environment:location.hostname.endsWith('github.io')?'production':'test',sendDefaultPii:false,tracesSampleRate:0.1,replaysSessionSampleRate:0,replaysOnErrorSampleRate:0,
+window.kareSentry=function(){try{if(!window.Sentry)return;var h=location.hostname;Sentry.init({dsn:'https://94c287ad819b415066b24538a57e1cb7@o4512580072112128.ingest.de.sentry.io/4512580080107600',
+ environment:/(github\.io|web\.app|firebaseapp\.com)$/.test(h)?'production':'test',sendDefaultPii:false,tracesSampleRate:0.1,integrations:[Sentry.browserTracingIntegration()],
  ignoreErrors:['ResizeObserver loop','Non-Error promise rejection captured','AbortError','The play() request was interrupted','NotAllowedError'],
- beforeSend:function(ev){try{if(ev.request&&ev.request.url)ev.request.url=ev.request.url.split('#')[0]}catch(e){}return ev}})};
+ beforeSend:function(ev){try{if(ev.request&&ev.request.url)ev.request.url=ev.request.url.split('#')[0]}catch(e){}return ev}})}catch(e){}};
 </script>
-<script src="https://js-de.sentry-cdn.com/94c287ad819b415066b24538a57e1cb7.min.js" crossorigin="anonymous"></script>
-<script type="module" src="app.js?v=115813e8"></script>
+<script src="vendor/sentry/bundle.tracing.min.js" onload="kareSentry()" async></script>
+<script type="module" src="app.js?v=e1e00689"></script>
 </body>
 </html>
