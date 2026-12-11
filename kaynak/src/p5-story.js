@@ -26,7 +26,7 @@ const ovLayer=(ov,edit)=>Array.isArray(ov)&&ov.length?ov.slice(0,20).map((o,i)=>
 
 /* ---------- editor ---------- */
 async function addStory(preset){loadStoryFonts();let file=preset?.file||null;const bgp=preset&&!preset.file?preset:null;if(!preset){[file]=await pick(false);if(!file)return;if(tooBig(file))return toast('Dosya çok büyük')}
- const isV=file?file.type.startsWith('video/'):false,url=file?URL.createObjectURL(file):null;let im=null;if(file&&!isV){try{im=await loadImage(url)}catch(e){return toast('Fotoğraf açılamadı')}}
+ const isV=file?file.type.startsWith('video/'):false,url=file?URL.createObjectURL(file):null;let im=null;if(file&&!isV){try{im=await loadImage(url)}catch(e){if(url)URL.revokeObjectURL(url);return toast('Fotoğraf açılamadı')}}
  const E={ov:preset?.ov||[],strokes:[],mode:'',col:'#ffffff',font:0,bg:false,pen:6,mu:null,sel:-1};
  const s=sheet('',`<div class="sedit"><div class="sted" id="sted">${bgp?`<div class="pbg" style="background:${bgp.bg}"></div>`:isV?`<video src="${url}" muted playsinline autoplay loop></video>`:`<img src="${url}" alt="">`}<canvas id="drw"></canvas><div class="ovl edit" id="ovl"></div><div class="trash" id="trash">${I.trash}</div>
   <div class="stop2"><button class="ib" data-se="close" aria-label="Kapat">${I.x}</button><span class="sp"></span><button class="ib" data-se="text" aria-label="Yazı">${I.text}</button><button class="ib" data-se="stk" aria-label="Çıkartma">${I.smile}</button><button class="ib" data-se="draw" aria-label="Çiz">${I.pen}</button><button class="ib" data-se="music" aria-label="Müzik">${I.note}</button><button class="ib" data-se="save" aria-label="Telefona kaydet"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button></div>

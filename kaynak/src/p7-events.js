@@ -1,4 +1,5 @@
 /* ===================== Olaylar ve başlangıç ===================== */
+let pAvUrl=null;
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;
 document.addEventListener('pointerdown',e=>{lpFired=false;const b=e.target.closest('.chat [data-mid]');if(!b)return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;haptic(10);msgMenu(b.dataset.mid)},450)});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>clearTimeout(lpT)));
@@ -24,7 +25,7 @@ document.addEventListener('click',async e=>{
  if(act==='verified'){const b=c('[data-act]');b.disabled=true;try{const u=await S.api.reload();if(u.emailVerified){S.au=u;afterAuth()}else toast('Henüz doğrulanmamış. Gmail\'indeki bağlantıya dokundun mu?')}catch(er){err(er)}b.disabled=false;return}
  if(act==='resend'){try{await S.api.sendVerify();toast('Doğrulama bağlantısı tekrar gönderildi')}catch(er){err(er)}return}
  if(act==='logout')return confirmSheet('Çıkış yapılsın mı?',accts().length>1?'Bu hesaptan çıkacaksın, diğer hesabına geçilecek.':'','Çıkış yap',logoutCurrent);
- if(c('#pav')){const [f]=await pick(false,'image/*');if(f){pAv=f;c('#pav').querySelector('.av').innerHTML=`<img src="${esc(URL.createObjectURL(f))}" alt="">`}return}
+ if(c('#pav')){const pav=c('#pav'),[f]=await pick(false,'image/*');if(f&&pav.isConnected){if(pAvUrl)URL.revokeObjectURL(pAvUrl);pAv=f;pAvUrl=URL.createObjectURL(f);pav.querySelector('.av').innerHTML=`<img src="${esc(pAvUrl)}" alt="">`}return}
  /* chat bubbles */
  const mb=c('.chat [data-mid]');
  if(mb&&!c('[data-go]')&&!c('video')){const n=Date.now();if(n-lastTap<320&&lastTapEl===mb){lastTap=0;const m=chatMsgs.find(x=>x.id===mb.dataset.mid);if(!m)return;S.api.react(cur.a,mb.dataset.mid,m?.re?.[ME()]==='❤️'?null:'❤️').catch(err);return}lastTap=n;lastTapEl=mb;
@@ -120,7 +121,7 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
  if(f.id==='fPr'){const h=$('#ph').value.trim().toLowerCase(),er=$('#perr');if(!/^[a-z0-9._]{3,24}$/.test(h)){er.textContent='3-24 karakter: küçük harf, rakam, nokta veya alt çizgi';return}
   b.disabled=true;b.textContent='Kontrol ediliyor…';try{if(await S.api.handleTaken(h)){er.textContent='Bu kullanıcı adı alınmış';b.disabled=false;b.textContent='Başla';return}
    let avu='';if(pAv){b.textContent='Fotoğraf yükleniyor…';const cv=document.createElement('canvas'),im=await fileImage(pAv),m=Math.min(im.width,im.height);cv.width=cv.height=640;cv.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,640,640);avu=(await uploadBlob(await canvasBlob(cv))).url}
-   await S.api.createProfile({h,n:$('#pn').value.trim().slice(0,30),bio:'',av:avu,fol:[],ok:[],rej:[],blk:[],mut:[],hw:[],priv:false,as:true,t:Date.now()});pAv=null}catch(x){err(x);b.disabled=false;b.textContent='Başla'}}
+   await S.api.createProfile({h,n:$('#pn').value.trim().slice(0,30),bio:'',av:avu,fol:[],ok:[],rej:[],blk:[],mut:[],hw:[],priv:false,as:true,t:Date.now()});pAv=null;if(pAvUrl){URL.revokeObjectURL(pAvUrl);pAvUrl=null}}catch(x){err(x);b.disabled=false;b.textContent='Başla'}}
 });
 document.addEventListener('input',e=>{const id=e.target.id;
  if(id==='q'){cur.q=e.target.value;const el=e.target;draw(true,1);if(document.activeElement!==el){const q=$('#q');if(q){const pos=el.selectionStart;q.focus();q.setSelectionRange(pos,pos)}}}
