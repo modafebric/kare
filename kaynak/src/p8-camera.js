@@ -69,6 +69,15 @@ function glFx(cv){let gl=null;try{gl=cv.getContext('webgl',{preserveDrawingBuffe
   kill(){gl.getExtension('WEBGL_lose_context')?.loseContext()}}}
 
 const DUAL_IC='<svg viewBox="0 0 24 24" class="i" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="6" y="6" width="7" height="9" rx="2"/></svg>';
+/* yerli çift kamera desteği (yalnızca Android uygulaması; bir kez sorulur) */
+let CK_VAR=null;
+async function ckVar(){if(CK_VAR!==null)return CK_VAR;const CK=window.Capacitor?.Plugins?.CiftKamera;
+ if(!CK||window.Capacitor?.getPlatform?.()!=='android'){CK_VAR=false;return false}
+ try{CK_VAR=!!(await Promise.race([CK.destek(),new Promise((_,j)=>setTimeout(()=>j(0),4000))]))?.var}catch(e){CK_VAR=false}return CK_VAR}
+/* yerli dosyayı parça parça (base64) okuyup File yapar: uzak siteden yerel dosya adresi açılamadığı için */
+async function ckDosya(CK,r){const parts=[];let ofs=0,boyut=Infinity;const L=2*1024*1024;
+ while(ofs<boyut){const o=await CK.oku({yol:r.yol,ofs,len:L});boyut=o.boyut;const bin=atob(o.veri||'');if(!bin.length)break;const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);parts.push(u);ofs+=u.length}
+ const tur=r.tur||'image/jpeg';return new File(parts,'kare-cift-'+Date.now()+(tur.startsWith('video')?'.mp4':'.jpg'),{type:tur})}
 function dualRect(W,H){const w=Math.round(W*.34),h=Math.round(w*H/W);return{x:Math.round(W*.045),y:Math.round(H*.12),w,h,r:Math.round(w*.12),bw:Math.max(4,Math.round(W*.006))}}
 function dualInset(x,v,W,H,mirror){const R=dualRect(W,H),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;const ra=R.w/R.h;let sw,sh;if(vw/vh>ra){sh=vh;sw=sh*ra}else{sw=vw;sh=sw/ra}
  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
@@ -192,6 +201,11 @@ async function openCamera(mode,opts={}){
   const o=snap(1080,1920);$c('#cflash').classList.remove('on');if(C.flash&&C.torch)torch(false);const f=$c('#cflash');f.classList.add('shot');setTimeout(()=>f.classList.remove('shot'),180);return o};
  const flipTo=async f=>{if(C.face===f)return;C.face=f;C.z=1;await start();const t0=performance.now();while(!C.dead&&(vid.readyState<2||!vid.videoWidth)&&performance.now()-t0<3000)await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,350))};
  /* iki kamera aynı anda: yalnızca destekleyen cihazlarda (bazı Android'ler); bir kez denenir, sonuç cihazda saklanır */
+ /* Android uygulamasında yerli ekran: ön ve arka kamera gerçekten aynı anda (fotoğraf + video) */
+ const nativeDual=async()=>{const CK=window.Capacitor?.Plugins?.CiftKamera;if(!CK)return;dualClose();stopV();busy(true,'');let r=null;
+  try{r=await CK.ac({maxSn:Math.round(C.mode==='reel'?C.dur:60)});const f=await ckDosya(CK,r);if(C.dead)return;haptic?.(20);busy(false);finish(f)}
+  catch(e){const m=String(e?.message||e||'');busy(false);C.tool='';side();if(!/iptal/i.test(m))toast(m&&m.length<90?m:'Çift kamera açılamadı');if(!C.dead)await start().catch(()=>{})}
+  finally{if(r?.yol)CK.sil({yol:r.yol}).catch(()=>{})}};
  const dualClose=()=>{if(C.s2){C.s2.getTracks().forEach(t=>t.stop());C.s2=null}if(C.v2){C.v2.remove();C.v2=null}};
  const dualOpen=async()=>{if(C.v2)return true;const K='kare-dual-live';if(ls.get(K)==='0'||/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document)return false;let s2=null;
   try{if(C.face!=='environment'){C.face='environment';await start()}
@@ -254,7 +268,7 @@ async function openCamera(mode,opts={}){
   if(ly){if(ly==='undo'){C.lay.cells.pop()}else C.lay={g:ly,cells:[]};drawLay();return side()}
   if(t==='arfx')return arFxSheet(C.arFx,async key=>{C.arFx=key;C.arLoading=!!key;if(key)toast('Yüz takibi hazırlanıyor…');if(!C.dead)side();try{await AR.set(key)}catch(e){C.arFx='';await AR.set('');if(!C.dead)side();throw e}finally{C.arLoading=false;if(!C.dead)side()}});
    if(t==='create'){const cols=CREATE_BG[Math.floor(Math.random()*CREATE_BG.length)];shut();return addStory({bg:`linear-gradient(160deg,${cols.join(',')})`,cols,text:true,back:()=>openCamera('story')})}
-  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();side();if(C.tool){const live=await dualOpen();toast(live?'Çift kamera açık: dokun fotoğraf, basılı tut video':'Çift çekim açık: dokununca iki kamerayla art arda çekilecek 📸')}else dualClose();return}
+  if(t==='dual'){C.tool=C.tool==='dual'?'':'dual';C.lay=null;C.hands=false;drawLay();side();if(C.tool&&await ckVar())return nativeDual();if(C.tool){const live=await dualOpen();toast(live?'Çift kamera açık: dokun fotoğraf, basılı tut video':'Çift çekim açık: dokununca iki kamerayla art arda çekilecek 📸')}else dualClose();return}
   if(t!=='dual'&&t!=='timer'&&t!=='flash'&&C.v2&&['boom','layout','hands','create','music'].includes(t))dualClose();
   if(t==='boom'){C.tool=C.tool==='boom'?'':'boom';C.lay=null;C.hands=false;drawLay();return side()}
   if(t==='layout'){if(C.tool==='layout'){C.tool='';C.lay=null}else{C.tool='layout';C.lay={g:'4',cells:[]};C.hands=false}drawLay();return side()}

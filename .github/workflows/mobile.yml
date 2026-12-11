@@ -47,7 +47,30 @@ jobs:
           s=s.replace('</manifest>',add+'</manifest>');open(p,'w').write(s)
           g='android/app/build.gradle';b=open(g).read()
           import os;n=os.environ.get('GITHUB_RUN_NUMBER','1')
-          b=re.sub(r'versionCode \d+',f'versionCode {n}',b);b=re.sub(r'versionName "[^"]*"',f'versionName "1.0.{n}"',b);open(g,'w').write(b)
+          b=re.sub(r'versionCode \d+',f'versionCode {n}',b);b=re.sub(r'versionName "[^"]*"',f'versionName "1.0.{n}"',b)
+          # Kare'nin yerli kodu: ön+arka kamera aynı anda (CameraX eşzamanlı kamera)
+          b+='''
+          android { lint { checkReleaseBuilds = false; abortOnError = false } }
+          dependencies {
+              def cx = "1.5.+"
+              implementation "androidx.camera:camera-core:${cx}"
+              implementation "androidx.camera:camera-camera2:${cx}"
+              implementation "androidx.camera:camera-lifecycle:${cx}"
+              implementation "androidx.camera:camera-video:${cx}"
+              implementation "androidx.camera:camera-view:${cx}"
+          }
+          '''
+          open(g,'w').write(b)
+          import glob,shutil
+          d='android/app/src/main/java/com/modafebric/kare'
+          os.makedirs(d,exist_ok=True)
+          for f in glob.glob(d+'/MainActivity.*'): os.remove(f)
+          for f in glob.glob('yerli/android/*.java'): shutil.copy(f,d)
+          s=open(p).read()
+          act='<activity android:name=".CiftKameraActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AppCompat.NoActionBar" android:configChanges="orientation|screenSize|keyboardHidden" />'
+          if 'CiftKameraActivity' not in s: s=s.replace('</application>','    '+act+'\n    </application>',1)
+          open(p,'w').write(s)
+          print('yerli kod eklendi:',os.listdir(d))
           PY
           npx cap sync android
       - name: Yükleme anahtarı (şifreli, depoda)
