@@ -53,6 +53,7 @@ async function firebaseApi(slot=0){
   /* ---------- Zaman kapsülü ----------
      Kilit sunucuda: anılar açılış anına kadar kurallarca kimseye okunmaz (sahibi dahil, sunucu saatiyle).
      Medya telefonda şifrelenir; anahtarı kilitli anı kaydındadır. Davet kodunun yalnızca SHA-256 özeti saklanır. */
+  notifsSince:async since=>list(await getDocs(q(col(db,'users',uid(),'notifs'),w('t','>=',since),ob('t','desc'),lim(1500)))),
   capsuleCreate:async({title,description,openAt})=>{const me=uid(),r=doc(col(db,'capsules')),t=Date.now(),b=writeBatch(db);
    b.set(r,{owner:me,title:String(title).slice(0,60),desc:String(description||'').slice(0,240),openAt:Math.round(openAt),t,n:0,m:1});
    b.set(doc(db,'capsules',r.id,'members',me),{uid:me,t,role:'owner'});b.set(doc(db,'users',me,'caps',r.id),{t});await b.commit();return r.id},

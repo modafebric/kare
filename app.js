@@ -304,6 +304,7 @@ async function firebaseApi(slot=0){
   /* ---------- Zaman kapsülü ----------
      Kilit sunucuda: anılar açılış anına kadar kurallarca kimseye okunmaz (sahibi dahil, sunucu saatiyle).
      Medya telefonda şifrelenir; anahtarı kilitli anı kaydındadır. Davet kodunun yalnızca SHA-256 özeti saklanır. */
+  notifsSince:async since=>list(await getDocs(q(col(db,'users',uid(),'notifs'),w('t','>=',since),ob('t','desc'),lim(1500)))),
   capsuleCreate:async({title,description,openAt})=>{const me=uid(),r=doc(col(db,'capsules')),t=Date.now(),b=writeBatch(db);
    b.set(r,{owner:me,title:String(title).slice(0,60),desc:String(description||'').slice(0,240),openAt:Math.round(openAt),t,n:0,m:1});
    b.set(doc(db,'capsules',r.id,'members',me),{uid:me,t,role:'owner'});b.set(doc(db,'users',me,'caps',r.id),{t});await b.commit();return r.id},
@@ -653,7 +654,7 @@ function vProfile(uid){if(uid&&uid!==ME())userFresh(uid,30000);
  <div class="bio">${p.cat?`<span class="mute">${esc(p.cat)}</span>`:''}${mine&&!p.bio?'<button class="mute" data-act="edit">Biyografi ekle</button>':rich(p.bio||'')}${lk?(()=>{const ls2=userLinks(p);return ls2.length>1?`<button class="blink" data-links="${esc(uid)}">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,32))} ve ${ls2.length-1} diğer</button>`:`<a class="blink" href="${esc(lk)}" target="_blank" rel="noopener nofollow">${I.link.replace('class="i"','class="i" style="width:14px;height:14px"')} ${esc(lk.replace(/^https:\/\/(www\.)?/,'').slice(0,40))}</a>`})():''}</div>
  ${mu.length?`<button class="mutual" data-act="fs" data-u="${esc(uid)}"><span class="stack2">${mu.slice(0,2).map(u=>av(u,20,'no')).join('')}</span><span><b>${esc(handle(mu[0]))}</b>${mu.length>1?` ve diğer ${mu.length-1} kişi`:''} takip ediyor</span></button>`:''}
  ${!mine&&followsMe(uid)?'<p class="mute small" style="margin:6px 0 0">Seni takip ediyor</p>':''}
- <div class="pbtn">${mine?`<button class="btn" data-act="edit">Profili düzenle</button><button class="btn" data-act="shareprof">Profili paylaş</button><button class="btn ico" data-act="qr" aria-label="QR kod">${I.qr}</button>`:blocked(uid)?`<button class="btn pri" data-unblock="${esc(uid)}">Engeli kaldır</button>`:`${see&&liveRoomFor(uid)?`<button class="btn pri" data-live-view="${esc(liveRoomFor(uid).id)}">🔴 Canlı yayına katıl</button>`:'' }${followBtn(uid)}<button class="btn" data-go="chat" data-a="${esc(cidOf(uid))}">Mesaj</button><button class="btn ico" data-act="similar" data-u="${esc(uid)}" aria-label="Benzer hesaplar">${I.users}</button>`}</div></div>`;
+ <div class="pbtn">${mine?`<button class="btn" data-act="edit">Profili düzenle</button><button class="btn" data-act="shareprof">Profili paylaş</button><button class="btn" data-act="insights" aria-label="İstatistikler">📊</button><button class="btn ico" data-act="qr" aria-label="QR kod">${I.qr}</button>`:blocked(uid)?`<button class="btn pri" data-unblock="${esc(uid)}">Engeli kaldır</button>`:`${see&&liveRoomFor(uid)?`<button class="btn pri" data-live-view="${esc(liveRoomFor(uid).id)}">🔴 Canlı yayına katıl</button>`:'' }${followBtn(uid)}<button class="btn" data-go="chat" data-a="${esc(cidOf(uid))}">Mesaj</button><button class="btn ico" data-act="similar" data-u="${esc(uid)}" aria-label="Benzer hesaplar">${I.users}</button>`}</div></div>`;
  if(blocked(uid))return top+`<div class="lock">${I.ban}<b>Bu hesabı engelledin</b>Gönderilerini görmek için engeli kaldır.</div>`;
  if(!see)return top+`<div class="lock">${I.lock}<b>Bu hesap gizli</b>Fotoğraf ve videolarını görmek için takip et.</div>`;
  if(S.colSel&&!colNames().includes(S.colSel))S.colSel=null;
@@ -679,7 +680,7 @@ const srow=(ic,t,attrs,right='')=>`<button class="srow" ${attrs}><span class="si
 const tgl=(on,attr)=>`<button class="tgl${on?' on':''}" ${attr} role="switch" aria-checked="${on}"><i></i></button>`;
 function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME()]||[];
  return `<div class="sgroup"><p class="sgt">Hesabın</p>${srow(av(ME(),28,'no'),'Profili düzenle','data-act="edit"',`<span class="sval">${esc(S.me?.h||'')}</span>`)}${srow(I.key,'Şifre','data-act="pwreset"','<span class="sval">Sıfırlama bağlantısı</span>')}</div>
- <div class="sgroup"><p class="sgt">Kare'yi nasıl kullanıyorsun</p>${srow(I.save,'Kaydedilenler','data-act="gosaved"')}${srow(I.arch,'Arşiv','data-go="archive" data-a="posts"')+srow(I.lock,'Zaman kapsülleri','data-act="capsule"')}${srow(I.heart,'Beğendiklerin','data-go="liked"')}${srow(I.clock,'Zaman yönetimi','data-act="timemgmt"',`<span class="sval">${fmtMin(usage()[todayKey()]||0)}</span>`)}</div>
+ <div class="sgroup"><p class="sgt">Kare'yi nasıl kullanıyorsun</p>${srow(I.save,'Kaydedilenler','data-act="gosaved"')}${srow(I.arch,'Arşiv','data-go="archive" data-a="posts"')+srow(I.lock,'Zaman kapsülleri','data-act="capsule"')+srow(I.star,'İstatistikler','data-act="insights"')}${srow(I.heart,'Beğendiklerin','data-go="liked"')}${srow(I.clock,'Zaman yönetimi','data-act="timemgmt"',`<span class="sval">${fmtMin(usage()[todayKey()]||0)}</span>`)}</div>
  <div class="sgroup"><p class="sgt">İçeriğini kimler görebilir</p>${srow(I.lock,'Hesap gizliliği','data-go="privacy"',`<span class="sval">${S.me?.priv?'Gizli':'Herkese açık'}</span>`)}${srow(I.star,'Yakın Arkadaşlar','data-go="cf"',`<span class="sval">${S.cf.length}</span>`)}${srow(I.reply,'Hızlı yanıtlar','data-act="qrset"',`<span class="sval">${qrList().length}</span>`)}${srow(I.ban,'Engellenenler','data-go="blocked"',`<span class="sval">${arr(S.me,'blk').length}</span>`)}</div>
  <div class="sgroup"><p class="sgt">Başkaları seninle nasıl etkileşim kurabilir</p>${srow(I.bellOff,'Sessize alınan hesaplar','data-go="mutedv"',`<span class="sval">${arr(S.me,'mut').length}</span>`)}${srow(I.eyeoff,'Gizli kelimeler','data-go="hw"',`<span class="sval">${arr(S.me,'hw').length}</span>`)}<div class="srow"><span class="sic">${I.clock}</span><span class="st1">Etkinlik durumu<small>Kapalıysa ne zaman aktif olduğunu kimse görmez, sen de başkalarınınkini göremezsin.</small></span>${tgl(S.me?.as!==false,'data-act="tgas"')}</div></div>
  <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${inviteRow()}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${pushRow()}${isAdminMe()?srow(I.lock||I.info,'Moderasyon paneli','data-go="admin"',`<span class="sval">${ADM.open||''}</span>`):''}${srow(I.info,'Hakkında','data-go="about"')}${srow(I.doc||I.info,'Kullanım Koşulları','data-ext="https://modafebric.github.io/kare/kosullar.html"')}${srow(I.lock||I.info,'Gizlilik Politikası','data-ext="https://modafebric.github.io/kare/gizlilik.html"')}</div>
@@ -695,7 +696,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 14.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3348,6 +3349,48 @@ function remixStart(p){if(!rmxOk(p))return toast('Bu klip remixlenemiyor');hapti
 /* kameradan gelen remix kaydı 15 dk içinde paylaşılırsa klibe bağlanır */
 function rmxNow(){const r=S.rmx;return r&&Date.now()-r.t<15*60e3?{p:r.p,u:r.u}:null}
 function rmxTag(p){return p.rmx?.u?`<button class="rmxtag" data-go="post" data-a="${esc(p.rmx.p)}">⧉ Remix · @${esc(handle(p.rmx.u))}</button><br>`:''}
+
+/* ---------- İstatistikler (profesyonel panel) ----------
+   Son 7 / 30 gündeki etkileşimler (bildirim kayıtlarından), önceki dönemle karşılaştırma, günlük grafik,
+   takipçi sayısı, en iyi gönderiler ve aktif hikâyelerin görüntülenmesi. Hepsi senin cihazında hesaplanır. */
+(()=>{const st=document.createElement('style');st.textContent=`
+.ins{padding:2px 16px 24px}.ins .chips{display:flex;gap:8px;margin:2px 0 14px}.ins .chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:600;font-size:13px}.ins .chip.on{background:var(--ink);color:var(--bg,#fff)}
+.insg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.insc{padding:13px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}.insc b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.insc span{font-size:12px;color:var(--mute)}.insc i{font-style:normal;font-size:12px;font-weight:600;margin-left:4px}.insc i.up{color:#16a34a}.insc i.dn{color:#e11d48}
+.insh{font-size:14px;font-weight:700;margin:18px 0 8px}.insbars{display:flex;align-items:flex-end;gap:3px;height:110px;padding:8px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}.insbars div{flex:1;min-width:2px;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,#7c3aed,#2563eb);position:relative}.insbars div.z{background:var(--line)}
+.insax{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:4px}.instop{display:grid;gap:8px}.instop button{display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px;background:var(--soft);border:1px solid var(--line);color:var(--ink);text-align:left;width:100%}
+.instop img{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--line);flex:none}.instop b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.instop span{font-size:12px;color:var(--mute)}.insnote{font-size:12px;color:var(--mute);line-height:1.45;margin-top:14px}`;document.head.append(st)})();
+
+const INS_K={like:['like','slike','clike'],com:['comment','reply','ans'],fol:['follow','acc'],shr:['repost','remix','mention','smention','tag','collab']};
+async function insightsSheet(){
+ const s=sheet('İstatistikler',`<div class="ins"><div class="chips"><button class="chip on" data-ind="7">Son 7 gün</button><button class="chip" data-ind="30">Son 30 gün</button></div><div id="insb"><p class="insnote">Hesaplanıyor…</p></div></div>`);
+ const box=s.querySelector('#insb');let days=7,cache=null;
+ const pct=(a,b)=>b?Math.round((a-b)/b*100):0;
+ const delta=(a,b)=>{const d=pct(a,b);return d===0?'':`<i class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} %${Math.abs(d)}</i>`};
+ const card=(n,l,prev)=>`<div class="insc"><b>${n.toLocaleString('tr-TR')}${prev!=null?delta(n,prev):''}</b><span>${l}</span></div>`;
+ const render=()=>{if(!s.isConnected||!cache)return;const{ns,posts}=cache,now=Date.now(),since=now-days*864e5,prev=since-days*864e5;
+  const mine=ns.filter(n=>n.from!==ME()),cur=mine.filter(n=>n.t>=since),old=mine.filter(n=>n.t>=prev&&n.t<since);
+  const c=(L,k)=>L.filter(n=>INS_K[k].includes(n.k)).length;
+  const fol=followers(ME()).length,myPosts=posts.filter(p=>!p.arch);
+  /* günlük grafik */
+  const buckets=Array(days).fill(0);cur.forEach(n=>{const i=Math.floor((n.t-since)/864e5);if(i>=0&&i<days)buckets[i]++});const mx=Math.max(1,...buckets);
+  const bars=buckets.map((v,i)=>`<div class="${v?'':'z'}" style="height:${v?Math.max(6,v/mx*100):4}%" title="${new Date(since+i*864e5).toLocaleDateString('tr-TR')}: ${v}"></div>`).join('');
+  /* en iyi gönderiler: dönem içinde paylaşılanlar, yoksa tümü */
+  const score=p=>arr(p,'likes').length+(p.cc||0)*2;let pool=myPosts.filter(p=>(p.t||0)>=since);if(!pool.length)pool=myPosts;
+  const top=[...pool].sort((a,b)=>score(b)-score(a)).slice(0,5);
+  box.innerHTML=`<div class="insg">${card(cur.length,'Toplam etkileşim',old.length)}${card(c(cur,'like'),'Beğeni',c(old,'like'))}${card(c(cur,'com'),'Yorum ve yanıt',c(old,'com'))}${card(c(cur,'fol'),'Yeni takipçi',c(old,'fol'))}${card(c(cur,'shr'),'Paylaşım, remix, etiket',c(old,'shr'))}${card(fol,'Toplam takipçi')}</div>
+  <p class="insh">Günlük etkileşim</p><div class="insbars">${bars}</div><div class="insax"><span>${new Date(since).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><span>Bugün</span></div>
+  <p class="insh">${pool===myPosts&&!myPosts.some(p=>(p.t||0)>=since)?'En iyi gönderilerin':'Bu dönemin en iyi gönderileri'}</p>
+  <div class="instop">${top.length?top.map(p=>`<button data-go="post" data-a="${esc(p.id)}"><img src="${esc(thumbOf(p)||'')}" alt="" loading="lazy"><span style="min-width:0;flex:1"><b>${esc((p.cap||'').slice(0,60)||(p.kind==='reel'?'Klip':'Gönderi'))}</b><span>❤️ ${arr(p,'likes').length.toLocaleString('tr-TR')} · 💬 ${(p.cc||0).toLocaleString('tr-TR')} · ${new Date(p.t||0).toLocaleDateString('tr-TR')}</span></span></button>`).join(''):'<p class="insnote">Henüz gönderin yok.</p>'}</div>
+  <p class="insh">Aktif hikâyeler</p><div id="inss" class="insg">${card(S.stories.filter(x=>x.u===ME()&&now-x.t<DAY).length,'Aktif hikâye')}<div class="insc"><b id="insv">…</b><span>Hikâye görüntülenmesi</span></div></div>
+  <p class="insnote">Sayılar senin bildirimlerinden hesaplanır; kendi etkileşimlerin sayılmaz. Bir kişi gönderini beğenip vazgeçerse bildirim kaydı yine de sayılabilir.</p>`;
+  const mineS=S.stories.filter(x=>x.u===ME()&&now-x.t<DAY);
+  Promise.all(mineS.map(x=>S.api.views(x.id).then(v=>v.filter(y=>y.id!==ME()).length).catch(()=>0))).then(a=>{const e=s.querySelector('#insv');if(e)e.textContent=a.reduce((x,y)=>x+y,0).toLocaleString('tr-TR')});
+ };
+ try{const safe=(f,...x)=>{try{return typeof f==='function'?Promise.resolve(f(...x)).catch(()=>[]):Promise.resolve([])}catch(e){return Promise.resolve([])}};const[ns,posts]=await Promise.all([safe(S.api.notifsSince,Date.now()-60*864e5),safe(S.api.userPosts,ME())]);cache={ns,posts};render()}
+ catch(e){console.warn('istatistik',e);box.innerHTML='<p class="insnote">İstatistikler yüklenemedi. Bağlantını kontrol et.</p>'}
+ s.addEventListener('click',e=>{const b=e.target.closest('[data-ind]');if(!b)return;days=+b.dataset.ind;s.querySelectorAll('[data-ind]').forEach(x=>x.classList.toggle('on',x===b));render()});
+}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="insights"]'))return;e.preventDefault();e.stopPropagation();insightsSheet()},true);
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;
