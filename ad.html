@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:M;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:I;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#st{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000;font-family:M,sans-serif;color:#fff}
+.lay{position:absolute;inset:0}
+.clip{position:absolute;inset:0;overflow:hidden}
+.clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 45%}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,4,20,.55) 0%,rgba(8,4,20,0) 34%,rgba(8,4,20,0) 58%,rgba(8,4,20,.6) 100%)}
+.cap{position:absolute;left:84px;right:150px;top:250px}
+.kick{display:inline-block;font:800 30px/1 M;letter-spacing:6px;padding:14px 22px 12px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#2563eb 55%,#06b6d4);margin-bottom:26px}
+.kick.gold{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.big{font:900 104px/1.02 M;letter-spacing:-2px;text-shadow:0 6px 40px rgba(0,0,0,.45)}
+.big .w{display:inline-block;margin-right:22px}
+.sub{font:600 42px/1.3 I;margin-top:26px;opacity:.92;text-shadow:0 3px 18px rgba(0,0,0,.6)}
+.bar{height:10px;border-radius:5px;margin-top:30px;background:linear-gradient(90deg,#7c3aed,#2563eb,#06b6d4);transform-origin:0 50%}
+/* intro / outro */
+.bg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 30% 20%,#3b1a78 0%,transparent 60%),radial-gradient(1100px 900px at 80% 85%,#0e4b6b 0%,transparent 60%),#0b0719}
+.glow{position:absolute;width:900px;height:900px;border-radius:50%;filter:blur(80px);opacity:.55}
+.logo{position:absolute;left:50%;top:640px;width:300px;height:300px;margin-left:-150px;border-radius:72px;box-shadow:0 30px 90px rgba(124,58,237,.55)}
+.word{position:absolute;left:0;right:0;top:990px;text-align:center;font:900 210px/1 M;letter-spacing:-8px}
+.word span{display:inline-block}
+.tag{position:absolute;left:0;right:0;text-align:center;font:600 50px/1.3 I}
+.cta{position:absolute;left:50%;top:1330px;transform:translateX(-50%);padding:34px 70px;border-radius:999px;font:800 54px/1 M;background:linear-gradient(135deg,#7c3aed,#2563eb 55%,#06b6d4);white-space:nowrap;box-shadow:0 20px 60px rgba(37,99,235,.45)}
+.url{position:absolute;left:0;right:0;top:1490px;text-align:center;font:600 40px/1 I;opacity:.9}
+.chips{position:absolute;left:0;right:0;top:1180px;text-align:center;font:700 34px/1 M;opacity:.9}
+/* capsule */
+.cd{display:flex;gap:18px;margin-top:34px}
+.cd div{width:150px;padding:20px 0 16px;border-radius:24px;text-align:center;background:rgba(15,10,35,.55);border:2px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+.cd b{display:block;font:900 66px/1 M;font-variant-numeric:tabular-nums}
+.cd small{font:600 24px/1 I;opacity:.8}
+.lock{font-size:90px;margin-top:28px}
+.flash{position:absolute;inset:0;background:#fff;pointer-events:none}
+.side{position:absolute;right:40px;bottom:520px;display:flex;flex-direction:column;gap:46px;align-items:center}
+.side div{width:92px;height:92px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:48px}
+</style></head>
+<body><div id="st"></div>
+<script>
+const W=1080,H=1920,FPS=30;
+const ease=x=>x<0?0:x>1?1:1-Math.pow(1-x,3);
+const io=(t,a,b)=>ease((t-a)/(b-a));
+/* sahneler: [başla, bitir, tür, klip] — klipler arasında 0.4 sn çapraz geçiş */
+const S=window.SCENES;
+const st=document.getElementById('st');
+const imgCache={};
+function frameSrc(c,t,len){const n=Math.min(c.frames,Math.max(1,Math.floor(t*FPS)+1+(c.offset||0)));return `clips/${c.id}/f_${String(n).padStart(4,'0')}.jpg`}
+function words(txt,t,a,step=.08){return txt.split('\n').map((line,li)=>line.split(' ').map((w,i)=>{const k=io(t,a+(li*3+i)*step,a+(li*3+i)*step+.45);return `<span class="w" style="opacity:${k};transform:translateY(${(1-k)*60}px)">${w}</span>`}).join('')).join('<br>')}
+function clipLayer(sc,t){const lt=t-sc.a,len=sc.b-sc.a;const z=1.0+0.07*(lt/len);return `<div class="clip"><img src="${frameSrc(sc.clip,lt,len)}" style="transform:scale(${z})"></div><div class="shade"></div>`}
+function capLayer(sc,t){const lt=t-sc.a;const c=sc.cap;const ko=io(lt,.15,.5);let h=`<div class="cap">`;
+ if(c.kick)h+=`<div class="kick ${c.gold?'gold':''}" style="opacity:${ko};transform:translateX(${(1-ko)*-40}px)">${c.kick}</div><br>`;
+ h+=`<div class="big">${words(c.big,lt,.25)}</div>`;
+ h+=`<div class="bar" style="width:220px;transform:scaleX(${io(lt,.55,1.1)})"></div>`;
+ if(c.sub){const so=io(lt,.8,1.3);h+=`<div class="sub" style="opacity:${so};transform:translateY(${(1-so)*24}px)">${c.sub}</div>`}
+ if(c.countdown){const left=Math.max(0,c.countdown-(lt-1.0));const open=lt-1.0>=c.countdown;const s=Math.ceil(left);const co=io(lt,.9,1.3);
+  h+=open?`<div class="lock" style="opacity:${io(lt,1.0+c.countdown,1.3+c.countdown)};transform:scale(${.6+.4*io(lt,1.0+c.countdown,1.4+c.countdown)})">🔓</div>`:
+  `<div class="cd" style="opacity:${co}"><div><b>00</b><small>gün</small></div><div><b>00</b><small>saat</small></div><div><b>00</b><small>dk</small></div><div><b>${String(s).padStart(2,'0')}</b><small>sn</small></div></div>`}
+ h+=`</div>`;
+ if(c.side){const so=io(lt,.6,1.1);h+=`<div class="side" style="opacity:${so}"><div>❤️</div><div>💬</div><div>↻</div></div>`}
+ if(c.flashAt!=null){const f=lt-c.flashAt;if(f>=0&&f<.5)h+=`<div class="flash" style="opacity:${(1-f/.5)*.8}"></div>`}
+ return h}
+function intro(t){const lo=io(t,.1,.7);const wd='kare'.split('').map((ch,i)=>{const k=io(t,.55+i*.08,1.0+i*.08);return `<span style="opacity:${k};transform:translateY(${(1-k)*80}px)">${ch}</span>`}).join('');
+ return `<div class="bg"></div><div class="glow" style="left:-200px;top:300px;background:#7c3aed;transform:translateY(${-t*40}px)"></div><div class="glow" style="right:-300px;top:1000px;background:#06b6d4;transform:translateY(${t*30}px)"></div>
+ <img class="logo" src="icon.png" style="opacity:${lo};transform:scale(${.5+.5*lo}) rotate(${(1-lo)*-12}deg)">
+ <div class="word">${wd}</div><div class="tag" style="top:1250px;opacity:${io(t,1.2,1.7)};transform:translateY(${(1-io(t,1.2,1.7))*30}px)">Arkadaşların burada.</div>`}
+function outro(t,len){const lo=io(t,.1,.6);const wd='kare'.split('').map((ch,i)=>{const k=io(t,.3+i*.07,.75+i*.07);return `<span style="opacity:${k};transform:translateY(${(1-k)*80}px)">${ch}</span>`}).join('');
+ const co=io(t,1.0,1.5),pulse=1+0.03*Math.sin(Math.max(0,t-1.5)*6);
+ return `<div class="bg"></div><div class="glow" style="left:-250px;top:200px;background:#7c3aed"></div><div class="glow" style="right:-300px;top:1100px;background:#06b6d4"></div>
+ <img class="logo" src="icon.png" style="top:520px;opacity:${lo};transform:scale(${.6+.4*lo})">
+ <div class="word" style="top:870px">${wd}</div>
+ <div class="chips" style="top:1110px;opacity:${io(t,.7,1.2)}">Klipler · Hikâyeler · Mesajlar · Zaman Kapsülü</div>
+ <div class="cta" style="opacity:${co};transform:translateX(-50%) scale(${(.8+.2*co)*pulse})">Ücretsiz katıl →</div>
+ <div class="url" style="opacity:${io(t,1.4,1.9)}">modafebric.github.io/kare</div>
+ <div class="tag" style="top:1580px;font-size:36px;opacity:${io(t,1.7,2.2)*.8}">İndirme yok · Tarayıcıdan aç, hemen başla</div>`}
+function layerFor(sc,t){const lt=t-sc.a;if(sc.kind==='intro')return intro(lt);if(sc.kind==='outro')return outro(lt,sc.b-sc.a);return clipLayer(sc,t)+capLayer(sc,t)}
+window.render=async t=>{const cur=S.findIndex(s=>t>=s.a&&t<s.b);const sc=S[cur<0?S.length-1:cur];let h=`<div class="lay">${layerFor(sc,t)}</div>`;
+ const nx=S[cur+1];const XF=.4;if(nx&&t>sc.b-XF){h+=`<div class="lay" style="opacity:${(t-(sc.b-XF))/XF}">${layerFor({...nx,a:nx.a-XF,b:nx.b},t)}</div>`}
+ st.innerHTML=h;await Promise.all([...st.querySelectorAll('img')].map(i=>i.complete?0:i.decode().catch(()=>0)));};
+</script></body></html>
