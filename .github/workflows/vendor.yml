@@ -1,0 +1,58 @@
+name: Dış kütüphaneleri kendi sunucumuza al
+# Firebase SDK, yazı tipleri, Sentry, QR, Three.js ve MediaPipe (yüz efektleri) dosyalarını indirip vendor/ klasörüne koyar.
+# Böylece uygulama bu dosyalar için başka sitelere bağlanmaz (daha hızlı, CDN kesintisinden etkilenmez).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/vendor.yml]
+permissions: { contents: write }
+concurrency: { group: vendor, cancel-in-progress: false }
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: İndir
+        run: |
+          set -euo pipefail
+          V=vendor; rm -rf $V; mkdir -p $V/firebase $V/three $V/mediapipe/wasm $V/fonts $V/sentry
+          get(){ curl -fsSL --retry 3 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -o "$2" "$1"; }
+          # Firebase (ESM). Modüller birbirini mutlak gstatic adresiyle çağırır: göreli yap.
+          for m in app auth firestore messaging; do get "https://www.gstatic.com/firebasejs/10.12.2/firebase-$m.js" $V/firebase/firebase-$m.js; done
+          sed -i 's#https://www.gstatic.com/firebasejs/10.12.2/#./#g' $V/firebase/*.js
+          ! grep -l "gstatic.com/firebasejs" $V/firebase/*.js
+          # Three.js + MediaPipe yüz takibi (paket, wasm, model)
+          get https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js $V/three/three.module.min.js
+          get https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs $V/mediapipe/vision_bundle.mjs
+          for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_nosimd_internal.js vision_wasm_nosimd_internal.wasm; do get https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm/$f $V/mediapipe/wasm/$f; done
+          get https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task $V/mediapipe/face_landmarker.task
+          # QR kodu ve Sentry (yalnız hata raporu paketi; olaylar yine Sentry'ye gider)
+          get https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js $V/qrcode.min.js
+          get https://browser.sentry-cdn.com/8.47.0/bundle.tracing.min.js $V/sentry/bundle.tracing.min.js
+          # Yazı tipleri: yalnız latin + latin-ext (Türkçe) woff2
+          fonts(){ # $1 css url, $2 çıktı adı
+            get "$1" /tmp/$2.css
+            python3 - "$2" <<'PY'
+          import re, sys, urllib.request, hashlib, os
+          name = sys.argv[1]; css = open(f'/tmp/{name}.css').read(); out = []
+          for sub, block in re.findall(r'/\* ([a-z-]+) \*/\s*(@font-face\s*{[^}]*})', css):
+              if sub not in ('latin', 'latin-ext'): continue
+              def rep(m):
+                  u = m.group(1); fn = hashlib.sha1(u.encode()).hexdigest()[:12] + '.woff2'
+                  if not os.path.exists('vendor/fonts/' + fn):
+                      req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}); open('vendor/fonts/' + fn, 'wb').write(urllib.request.urlopen(req).read())
+                  return f'url({fn})'
+              out.append(f'/* {sub} */\n' + re.sub(r'url\((https://[^)]+)\)', rep, block))
+          assert out, 'yazı tipi bulunamadı'
+          open(f'vendor/fonts/{name}.css', 'w').write('\n'.join(out) + '\n')
+          PY
+          }
+          fonts "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Fraunces:ital,opsz,wght@1,9..144,700&family=Inter:wght@400;500;600;700&display=swap" ui
+          fonts "https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bungee&family=Caveat+Brush&family=Dancing+Script:wght@700&family=Pacifico&family=Playfair+Display:ital,wght@1,800&family=Righteous&family=Space+Mono:wght@700&family=Inter:wght@800&display=swap" story
+          du -sh $V; find $V -type f | sort
+      - name: Kaydet
+        run: |
+          git config user.name "kare-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor
+          git diff --cached --quiet && echo "değişiklik yok" || { git commit -m "vendor: dış kütüphaneler yerel kopyaya alındı"; git push; }
