@@ -35,7 +35,7 @@ await db.doc(`handles/${h}`).set({ uid: KARE });
 const avUrl = me.av?.includes('kare-resmi') ? me.av : await upload('resmi/avatar.png', 'kare-resmi/avatar');
 await db.doc(`users/${KARE}`).set({
   h, n: 'Kare', bio: "Kare'nin resmi hesabı ✨ Yenilikler, ipuçları ve duyurular", av: avUrl,
-  fol: me.fol || [], ok: [], rej: [], blk: [], mut: [], hw: [], priv: false, as: true, t: me.t || Date.now(), vf: true, wk: 1,
+  fol: [], ok: [], rej: [], blk: [], mut: [], hw: [], priv: false, as: true, t: me.t || Date.now(), vf: true, wk: 1,
 }, { merge: true });
 console.log('profil:', h);
 
@@ -56,6 +56,11 @@ for (let i = 0; i < posts.length; i++) {
   console.log('gönderi:', k);
 }
 
+// 3b) resmi hesap kimseyi takip etmez: eski "Kare seni takip etti" bildirimlerini temizle
+let sil = 0;
+for (const d of (await db.collection('users').select().get()).docs) { const r = db.doc(`users/${d.id}/notifs/kare-takip`); if ((await r.get()).exists) { await r.delete(); sil++; } }
+console.log('silinen takip bildirimi:', sil);
+
 // 4) mevcut kullanıcıları karşıla (worker ile aynı içerik)
 const us = await db.collection('users').get();
 let n = 0;
@@ -66,8 +71,6 @@ for (const d of us.docs) {
   const x = `Merhaba ${ad}! 👋 Kare'ye hoş geldin.\n\nBaşlamak için: profil fotoğrafını ekle, arkadaşlarını davet et ve ilk anını paylaş 📸\n\nİpucu: Keşfet'teki "Çevremi getir" ile yakınındaki paylaşımları görebilirsin. Keyifli paylaşımlar!`;
   const b = db.batch();
   b.update(d.ref, { wk: t, fol: FV.arrayUnion(KARE) }, { lastUpdateTime: d.updateTime });
-  b.update(db.doc(`users/${KARE}`), { fol: FV.arrayUnion(u) });
-  b.set(db.doc(`users/${u}/notifs/kare-takip`), { k: 'follow', from: KARE, t });
   b.set(db.doc(`chats/${cid}`), { m: [KARE, u].sort(), by: KARE, t, last: { x: x.slice(0, 120), k: 't', from: KARE, t }, seen: { [KARE]: t }, acc: { [KARE]: true, [u]: true } }, { merge: true });
   b.set(db.doc(`chats/${cid}/msgs/hosgeldin`), { k: 't', x, from: KARE, t });
   try { await b.commit(); n++; } catch (e) { console.log('atlandı', u, e.message); }

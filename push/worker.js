@@ -358,8 +358,8 @@ async function capsuleOpenings(env) {
 
 /* ---------- Resmi Kare hesabı: yeni gelenleri karşılar ----------
    Son 3 günde kaydolup henüz karşılanmamış (wk yok) her kullanıcı için tek işlemde:
-   Kare hesabını takip eder (kendi takip listesine 'kare' eklenir, istediğinde çıkarabilir), Kare de onu takip eder,
-   "Kare seni takip etmeye başladı" bildirimi ve hoş geldin mesajı yazılır, wk işaretlenir. Sonra bildirim gönderilir. */
+   Kare hesabını takip eder (kendi takip listesine 'kare' eklenir, istediğinde çıkarabilir; resmi hesap kimseyi takip etmez),
+   hoş geldin mesajı yazılır, wk işaretlenir. Sonra bildirim gönderilir. */
 const KARE = 'kare';
 const fv = (v) => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) }
   : Array.isArray(v) ? { arrayValue: { values: v.map(fv) } } : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fv(x)])) } } : { nullValue: null };
@@ -382,8 +382,6 @@ async function welcomeNew(env) {
       /* wk yoksa yaz: iki çalışma çakışırsa ikincisi başarısız olur, kimse iki kez karşılanmaz */
       { update: { name: doc(`users/${u}`), fields: fdoc({ wk: t }) }, updateMask: { fieldPaths: ['wk'] }, currentDocument: { updateTime: row.document.updateTime },
         updateTransforms: [{ fieldPath: 'fol', appendMissingElements: { values: [fv(KARE)] } }] },
-      { transform: { document: doc(`users/${KARE}`), fieldTransforms: [{ fieldPath: 'fol', appendMissingElements: { values: [fv(u)] } }] } },
-      { update: { name: doc(`users/${u}/notifs/kare-takip`), fields: fdoc({ k: 'follow', from: KARE, t }) } },
       { update: { name: doc(`chats/${cid}`), fields: fdoc({ m: [KARE, u].sort(), by: KARE, t, last: { x: x.slice(0, 120), k: 't', from: KARE, t }, seen: { [KARE]: t }, acc: { [KARE]: true, [u]: true } }) } },
       { update: { name: doc(`chats/${cid}/msgs/${mid}`), fields: fdoc({ k: 't', x, from: KARE, t }) } },
     ];
