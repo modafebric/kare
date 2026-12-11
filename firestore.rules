@@ -25,6 +25,19 @@ service cloud.firestore {
     // per-member map fields (seen.<uid>, re.<uid> ...): a user may only touch their own key
     function ownKey(f) { return request.resource.data.get(f, {}).diff(resource.data.get(f, {})).affectedKeys().hasOnly([me()]); }
 
+    // Salla ve bul: yalnızca kaba bölge kodu (geohash 6 hane ~1 km), kullanıcı adı, avatar; kısa ömürlü
+    match /shakes/{u} {
+      allow read: if active();
+      allow create, update: if active() && me() == u
+        && request.resource.data.keys().hasOnly(['g', 't', 'h', 'n', 'a'])
+        && request.resource.data.g is string && request.resource.data.g.size() == 6
+        && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 60000 && request.resource.data.t < request.time.toMillis() + 60000
+        && request.resource.data.h is string && request.resource.data.h.size() <= 30
+        && request.resource.data.n is string && request.resource.data.n.size() <= 40
+        && request.resource.data.a is string && request.resource.data.a.size() <= 400;
+      allow delete: if me() == u;
+    }
+
     match /handles/{h} {
       allow read: if signed();
       allow create: if signed() && request.resource.data.uid == me() && h.matches('^[a-z0-9._]{3,24}$')

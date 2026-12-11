@@ -46,6 +46,10 @@ async function firebaseApi(slot=0){
   stats:async()=>{const N=Date.now(),D=864e5,C=x=>F.getCountFromServer(x).then(s=>s.data().count).catch(()=>null),U=col(db,'users'),P=col(db,'posts');
    const [users,new1,new7,act1,act7,posts,posts1,posts7,reels]=await Promise.all([C(U),C(q(U,w('t','>=',N-D))),C(q(U,w('t','>=',N-7*D))),C(q(U,w('ls','>=',N-D))),C(q(U,w('ls','>=',N-7*D))),C(P),C(q(P,w('t','>=',N-D))),C(q(P,w('t','>=',N-7*D))),C(q(P,w('kind','==','reel')))]);
    return {users,new1,new7,act1,act7,posts,posts1,posts7,reels,at:N}},
+  /* Salla ve bul: kaba bölge kodu + kısa ömürlü kayıt */
+  shakePut:d=>setDoc(doc(db,'shakes',uid()),d),
+  shakeFind:async cells=>list(await getDocs(q(col(db,'shakes'),w('g','in',cells.slice(0,10)),lim(60)))),
+  shakeDel:()=>deleteDoc(doc(db,'shakes',uid())),
   invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],

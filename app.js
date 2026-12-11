@@ -295,6 +295,10 @@ async function firebaseApi(slot=0){
   stats:async()=>{const N=Date.now(),D=864e5,C=x=>F.getCountFromServer(x).then(s=>s.data().count).catch(()=>null),U=col(db,'users'),P=col(db,'posts');
    const [users,new1,new7,act1,act7,posts,posts1,posts7,reels]=await Promise.all([C(U),C(q(U,w('t','>=',N-D))),C(q(U,w('t','>=',N-7*D))),C(q(U,w('ls','>=',N-D))),C(q(U,w('ls','>=',N-7*D))),C(P),C(q(P,w('t','>=',N-D))),C(q(P,w('t','>=',N-7*D))),C(q(P,w('kind','==','reel')))]);
    return {users,new1,new7,act1,act7,posts,posts1,posts7,reels,at:N}},
+  /* Salla ve bul: kaba bölge kodu + kısa ömürlü kayıt */
+  shakePut:d=>setDoc(doc(db,'shakes',uid()),d),
+  shakeFind:async cells=>list(await getDocs(q(col(db,'shakes'),w('g','in',cells.slice(0,10)),lim(60)))),
+  shakeDel:()=>deleteDoc(doc(db,'shakes',uid())),
   invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
@@ -665,7 +669,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1795,7 +1799,7 @@ const syncDrafts=()=>DB.all().then(l=>S.draftCount=l.length).catch(()=>{});syncD
 
 /* explore category chips */
 function exploreChips(){const counts={};allKnownPosts().filter(p=>p.pt>0&&visiblePost(p)).forEach(p=>arr(p,'tags').forEach(t=>counts[t]=(counts[t]||0)+1));const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10),c=cur.cat||'';
- return `<div class="xchips">${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
+ return `<div class="xchips"><button class="shchip" data-act="shake">📳 Salla ve bul</button>${[['','Senin için'],['_reel','Klipler'],['_photo','Fotoğraflar'],['_fol','Takip ettiklerin']].map(([k,t])=>`<button class="${c===k?'on':''}" data-xcat="${k}">${t}</button>`).join('')}${top.map(t=>`<button class="${c===t?'on':''}" data-xcat="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`}
 const exploreFilter=p=>{const c=cur.cat||'';return !c||(c==='_reel'?p.kind==='reel':c==='_photo'?p.kind!=='reel'&&!(p.media||[]).some(m=>m.type==='video'):c==='_fol'?isFol(p.u):arr(p,'tags').includes(c))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xcat]');if(!b)return;cur.cat=b.dataset.xcat||'';haptic();draw(true);b.scrollIntoView?.({inline:'center',block:'nearest',behavior:'smooth'})});
 
@@ -2983,6 +2987,44 @@ function onboardHTML(){try{if(!S.me||Date.now()-(+S.me.t||0)>7*864e5||localStora
   ${st.map(([ok,t,a])=>`<button class="obc-r${ok?' ok':''}" ${ok?'disabled':a}><i>${ok?'✓':''}</i><span>${t}</span>${ok?'':I.fwd}</button>`).join('')}</div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="obx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(OBK(),'1')}catch(_){}draw(true)},true);
 setTimeout(()=>{if(ME()&&S.me&&Date.now()-(+S.me.t||0)<7*864e5)inviteCount()},6000);
+
+/* ---------- Salla ve bul ----------
+   Telefonunu salla: aynı anda (±15 sn) yakınında (yaklaşık 1 km) telefonunu sallayan Kare kullanıcıları listelenir.
+   Gizlilik: yalnızca kaba bölge kodu (geohash, ~1 km) ve kullanıcı adı yazılır; tam konum hiçbir yerde saklanmaz,
+   mesafe gösterilmez, kayıt 20 sn sonra silinir. Yalnızca o an sallayanlar birbirini görür. */
+const GH32='0123456789bcdefghjkmnpqrstuvwxyz';
+function geohash(lat,lon,p=6){let mi=[-90,90],mo=[-180,180],h='',b=0,ch=0,ev=true;while(h.length<p){const r=ev?mo:mi,v=ev?lon:lat,m=(r[0]+r[1])/2;if(v>m){ch|=1<<(4-b);r[0]=m}else r[1]=m;ev=!ev;if(b<4)b++;else{h+=GH32[ch];b=0;ch=0}}return h}
+function ghCells(lat,lon){const dLat=180/Math.pow(2,15),dLon=360/Math.pow(2,15);const s=new Set();for(const a of[-1,0,1])for(const o of[-1,0,1])s.add(geohash(lat+a*dLat*1.05,lon+o*dLon*1.05));return [...s].slice(0,10)}
+const SH={on:false,s:null,pos:null,last:0,hits:0,mine:null,poll:null,found:new Map(),motionOk:false};
+function shakeGeo(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('yok'));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),rej,{enableHighAccuracy:false,maximumAge:120000,timeout:12000})})}
+async function shakeMotionPerm(){try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')return (await DeviceMotionEvent.requestPermission())==='granted';return typeof DeviceMotionEvent!=='undefined'}catch(e){return false}}
+function shakeOnMotion(e){const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;const g=Math.hypot(a.x||0,a.y||0,a.z||0),now=Date.now();
+ if(Math.abs(g-9.8)>11){if(now-SH.last<900)SH.hits++;else SH.hits=1;SH.last=now;if(SH.hits>=3){SH.hits=0;shakeFire()}}}
+async function shakeFire(){if(!SH.on||!SH.pos||SH.busy)return;SH.busy=true;haptic();try{haptic()}catch(_){}
+ const box=SH.s?.querySelector('#shk');box&&box.classList.add('go');
+ try{const g=geohash(SH.pos.lat,SH.pos.lon),me=S.me;await S.api.shakePut({g,t:Date.now(),h:String(me.h||'').slice(0,30),n:String(me.n||'').slice(0,40),a:okUrl(me.av)?String(me.av).slice(0,400):''});SH.mine=Date.now();
+  shakeStatus('Yakınında sallayanlar aranıyor…');clearInterval(SH.poll);let n=0;const cells=ghCells(SH.pos.lat,SH.pos.lon);
+  const tick=async()=>{n++;try{const list=await S.api.shakeFind(cells);const now=Date.now();list.forEach(x=>{if(x.id!==ME()&&Math.abs(now-(+x.t||0))<15000&&!blocked(x.id))SH.found.set(x.id,x)})}catch(e){}shakeRender();if(n>=8){clearInterval(SH.poll);SH.busy=false;box&&box.classList.remove('go');shakeStatus(SH.found.size?'Tekrar sallayarak yenileyebilirsin.':'Şu an yakınında sallayan yok. Arkadaşınla aynı anda salla!')}};
+  tick();SH.poll=setInterval(tick,1500)}
+ catch(e){SH.busy=false;box&&box.classList.remove('go');shakeStatus('Bağlantı sorunu, tekrar dene.')}
+ setTimeout(()=>{if(SH.mine&&Date.now()-SH.mine>=19000)S.api.shakeDel().catch(()=>{})},20000)}
+function shakeStatus(t){const el=SH.s?.querySelector('#shst');if(el)el.textContent=t}
+function shakeRender(){const el=SH.s?.querySelector('#shl');if(!el)return;const xs=[...SH.found.values()];
+ el.innerHTML=xs.length?xs.map(x=>`<div class="shr"><button class="shr-a" data-go="user" data-a="${esc(x.id)}">${x.a&&okUrl(x.a)?`<img src="${esc(tf(x.a,'c_fill,w_96,h_96,q_auto,f_auto'))}" alt="">`:`<span>${esc((x.n||x.h||'?')[0].toUpperCase())}</span>`}</button><button class="shr-t" data-go="user" data-a="${esc(x.id)}"><b>${esc(x.n||x.h)}</b><small>@${esc(x.h)}</small></button>${followBtn(x.id)}</div>`).join(''):''}
+async function shakeOpen(){if(!ME())return;SH.found.clear();const motionP=shakeMotionPerm(); // iPhone: izin dokunma anında istenmeli
+ SH.s=sheet('Salla ve bul',`<div class="shw"><div id="shk" class="shk"><svg viewBox="0 0 24 24" class="i"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2M3.5 8.5c-1 2-1 5 0 7M20.5 8.5c1 2 1 5 0 7"/></svg></div>
+  <p class="shtitle">Telefonunu salla</p><p class="hint" id="shst">Aynı anda telefonunu sallayan yakındaki kişileri bul.</p>
+  <button class="btn" id="shgo" style="margin:4px auto 0;display:block">Sallayamıyorum, dokunarak dene</button>
+  <div id="shl" class="shl"></div>
+  <p class="hint" style="font-size:11.5px;margin-top:14px">Yalnızca yaklaşık bölgen (~1 km) kullanılır; tam konumun ve mesafen kimseye gösterilmez, kaydın 20 saniye sonra silinir. Sadece o an sallayanlar birbirini görür.</p></div>`);
+ SH.on=true;SH.s.onclose=()=>{SH.on=false;clearInterval(SH.poll);removeEventListener('devicemotion',shakeOnMotion);if(SH.mine)S.api.shakeDel().catch(()=>{});SH.mine=null;SH.busy=false};
+ SH.s.querySelector('#shgo').onclick=()=>shakeFire();
+ SH.s.querySelector('#shl').addEventListener('click',async e=>{const f=e.target.closest('[data-follow]');if(!f)return;e.preventDefault();e.stopPropagation();f.disabled=true;try{await toggleFollow(f.dataset.follow)}catch(_){}shakeRender()});
+ shakeStatus('Konumun alınıyor…');
+ try{SH.pos=await shakeGeo();shakeStatus('Hazır! Telefonunu salla.')}catch(e){shakeStatus('Konum izni gerekli. Ayarlardan Kare\'ye konum izni ver ve tekrar dene.');return}
+ if(await motionP){addEventListener('devicemotion',shakeOnMotion)}else shakeStatus('Hareket sensörü kullanılamıyor; aşağıdaki düğmeye dokunarak deneyebilirsin.')}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shake"]'))return;e.preventDefault();e.stopPropagation();shakeOpen()},true);
+
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;
