@@ -33,3 +33,14 @@ setInterval(async()=>{if(REF_DONE||!ME()||!S.me?.h||!S.api?.uidByHandle)return;c
   S.api.notify(uid,{k:'join'}).catch(()=>{});
   localStorage.removeItem(REF_K);toast(`@${r.h} ile bağlandınız 🎉`)}
  catch(e){console.warn('KARE davet:',e);REF_DONE=false}},3000);
+/* ---------- Yönetici: Kare istatistikleri (Moderasyon paneli'nin üstünde) ---------- */
+let ADS={d:null,busy:false,t:0};
+function admStatsLoad(force){if(ADS.busy||!S.api?.stats||(!force&&ADS.d&&Date.now()-ADS.t<120000))return;ADS.busy=true;S.api.stats().then(d=>{ADS.d=d;ADS.t=Date.now()}).catch(()=>{}).finally(()=>{ADS.busy=false;if(cur.v==='admin')draw(true)})}
+function admStatsHTML(){admStatsLoad();const d=ADS.d,v=x=>x==null?'–':typeof x==='string'?x:Number(x).toLocaleString('tr-TR');
+ const box=(n,l,s)=>`<div class="ads-b"><b>${v(n)}</b><span>${l}</span>${s!=null?`<small>${s}</small>`:''}</div>`;
+ return `<div class="ads"><div class="ads-h"><b>Kare istatistikleri</b><button data-ads-refresh aria-label="Yenile">${ADS.busy?'…':'↻'}</button></div>${d?`<div class="ads-g">
+  ${box(d.users,'Toplam kullanıcı',d.new7!=null?`+${v(d.new7)} bu hafta`:null)}${box(d.new1,'Bugün katılan')}
+  ${box(d.act1,'Son 24 saatte aktif')}${box(d.act7,'Son 7 günde aktif')}
+  ${box(d.posts,'Toplam gönderi',d.posts7!=null?`+${v(d.posts7)} bu hafta`:null)}${box(d.posts1,'Bugün paylaşılan')}
+  ${box(d.reels,'Toplam Reels')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-ads-refresh]'))return;e.preventDefault();e.stopPropagation();admStatsLoad(true);draw(true)},true);

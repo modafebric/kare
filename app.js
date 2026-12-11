@@ -285,6 +285,10 @@ async function firebaseApi(slot=0){
    const a=on(doc(db,'users',id),d=>{if(!d.exists()&&d.metadata?.fromCache){er&&er(Object.assign(new Error('offline'),{code:'unavailable'}));return}u0=d.exists()?{id:d.id,...d.data()}:null;if(u0)u0.__pubPv=['mut','fav','hw','dis','rej','rejT'].filter(k=>k in u0);r|=1;emit()},er);if(id!==uid()){r|=2;return a}
    const b=on(doc(db,'users',id,'priv','lists'),d=>{pl=d.exists()?d.data():{};r|=2;emit()},()=>{r|=2;emit()});return()=>{a();b()}},
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  /* yönetici istatistikleri: belgeleri indirmeden sunucuda sayar (her sayım 1 okuma kadar) */
+  stats:async()=>{const N=Date.now(),D=864e5,C=x=>F.getCountFromServer(x).then(s=>s.data().count).catch(()=>null),U=col(db,'users'),P=col(db,'posts');
+   const [users,new1,new7,act1,act7,posts,posts1,posts7,reels]=await Promise.all([C(U),C(q(U,w('t','>=',N-D))),C(q(U,w('t','>=',N-7*D))),C(q(U,w('ls','>=',N-D))),C(q(U,w('ls','>=',N-7*D))),C(P),C(q(P,w('t','>=',N-D))),C(q(P,w('t','>=',N-7*D))),C(q(P,w('kind','==','reel')))]);
+   return {users,new1,new7,act1,act7,posts,posts1,posts7,reels,at:N}},
   invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
@@ -655,7 +659,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2703,7 +2707,7 @@ const ADM_K={post:'Gönderi',story:'Hikâye',comment:'Yorum',message:'Mesaj',use
 function vAdmin(){if(!isAdminMe())return'<div class="empty">Bu sayfa yalnızca yöneticiler içindir.</div>';admLoad();
  if(!ADM.l)return'<div class="empty"><i class="live-spin" style="border-color:var(--line);border-top-color:var(--ink)"></i></div>';
  const l=ADM.l.filter(r=>ADM.f==='open'?!r.st:!!r.st);
- return `<div class="adm"><div class="adm-tabs"><button class="${ADM.f==='open'?'on':''}" data-adm-f="open">Bekleyen (${ADM.open})</button><button class="${ADM.f==='done'?'on':''}" data-adm-f="done">İncelenen</button><button data-adm-refresh aria-label="Yenile">↻</button></div>
+ return `<div class="adm">${typeof admStatsHTML==='function'?admStatsHTML():''}<div class="adm-tabs"><button class="${ADM.f==='open'?'on':''}" data-adm-f="open">Bekleyen (${ADM.open})</button><button class="${ADM.f==='done'?'on':''}" data-adm-f="done">İncelenen</button><button data-adm-refresh aria-label="Yenile">↻</button></div>
  <p class="hint" style="padding:0 16px">Şikâyetleri 24 saat içinde incele. Kaldırılan içerik geri gelmez; askıya alınan hesap yeni içerik paylaşamaz ve mesaj gönderemez.</p>
  ${l.length?l.map(r=>{const c=ADM.ctx[r.id]||{};if(!r.st&&!ADM.ctx[r.id])admCtx(r).then(()=>draw(true));const o=c.o;
   return `<div class="adm-r" data-rid="${esc(r.id)}"><div class="adm-h"><b>${ADM_K[r.k]||esc(r.k)}</b><span class="mute">${esc(r.why||'')}</span><small class="mute">${new Date(r.t||0).toLocaleString('tr-TR')}</small></div>
@@ -2941,6 +2945,17 @@ setInterval(async()=>{if(REF_DONE||!ME()||!S.me?.h||!S.api?.uidByHandle)return;c
   S.api.notify(uid,{k:'join'}).catch(()=>{});
   localStorage.removeItem(REF_K);toast(`@${r.h} ile bağlandınız 🎉`)}
  catch(e){console.warn('KARE davet:',e);REF_DONE=false}},3000);
+/* ---------- Yönetici: Kare istatistikleri (Moderasyon paneli'nin üstünde) ---------- */
+let ADS={d:null,busy:false,t:0};
+function admStatsLoad(force){if(ADS.busy||!S.api?.stats||(!force&&ADS.d&&Date.now()-ADS.t<120000))return;ADS.busy=true;S.api.stats().then(d=>{ADS.d=d;ADS.t=Date.now()}).catch(()=>{}).finally(()=>{ADS.busy=false;if(cur.v==='admin')draw(true)})}
+function admStatsHTML(){admStatsLoad();const d=ADS.d,v=x=>x==null?'–':typeof x==='string'?x:Number(x).toLocaleString('tr-TR');
+ const box=(n,l,s)=>`<div class="ads-b"><b>${v(n)}</b><span>${l}</span>${s!=null?`<small>${s}</small>`:''}</div>`;
+ return `<div class="ads"><div class="ads-h"><b>Kare istatistikleri</b><button data-ads-refresh aria-label="Yenile">${ADS.busy?'…':'↻'}</button></div>${d?`<div class="ads-g">
+  ${box(d.users,'Toplam kullanıcı',d.new7!=null?`+${v(d.new7)} bu hafta`:null)}${box(d.new1,'Bugün katılan')}
+  ${box(d.act1,'Son 24 saatte aktif')}${box(d.act7,'Son 7 günde aktif')}
+  ${box(d.posts,'Toplam gönderi',d.posts7!=null?`+${v(d.posts7)} bu hafta`:null)}${box(d.posts1,'Bugün paylaşılan')}
+  ${box(d.reels,'Toplam Reels')}${box(d.users&&d.act7!=null?Math.round(d.act7/d.users*100)+'%':null,'Haftalık aktiflik')}</div><p class="hint" style="margin:6px 0 0">${new Date(d.at).toLocaleTimeString('tr-TR')} itibarıyla</p>`:'<p class="hint">Yükleniyor…</p>'}</div>`}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-ads-refresh]'))return;e.preventDefault();e.stopPropagation();admStatsLoad(true);draw(true)},true);
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

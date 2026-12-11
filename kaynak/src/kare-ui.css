@@ -328,3 +328,5 @@ body.kb .tmodal{padding-bottom:10px}
 .invb{margin:-4px auto 14px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(139,61,255,.16),rgba(224,36,107,.14));font-size:14px;text-align:center}
 .invl{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--soft)}.invl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .invbtns{display:flex;gap:8px;margin-top:10px}.invbtns .btn{flex:1}
+.ads{margin:12px 16px 6px;padding:14px;border-radius:18px;background:var(--soft)}.ads-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ads-h button{font-size:18px;width:32px;height:32px}
+.ads-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ads-b{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ads-b b{font-size:22px;letter-spacing:-.02em}.ads-b span{font-size:12.5px;color:var(--mute)}.ads-b small{font-size:11.5px;color:#22a55a}

@@ -30,7 +30,7 @@ const ADM_K={post:'Gönderi',story:'Hikâye',comment:'Yorum',message:'Mesaj',use
 function vAdmin(){if(!isAdminMe())return'<div class="empty">Bu sayfa yalnızca yöneticiler içindir.</div>';admLoad();
  if(!ADM.l)return'<div class="empty"><i class="live-spin" style="border-color:var(--line);border-top-color:var(--ink)"></i></div>';
  const l=ADM.l.filter(r=>ADM.f==='open'?!r.st:!!r.st);
- return `<div class="adm"><div class="adm-tabs"><button class="${ADM.f==='open'?'on':''}" data-adm-f="open">Bekleyen (${ADM.open})</button><button class="${ADM.f==='done'?'on':''}" data-adm-f="done">İncelenen</button><button data-adm-refresh aria-label="Yenile">↻</button></div>
+ return `<div class="adm">${typeof admStatsHTML==='function'?admStatsHTML():''}<div class="adm-tabs"><button class="${ADM.f==='open'?'on':''}" data-adm-f="open">Bekleyen (${ADM.open})</button><button class="${ADM.f==='done'?'on':''}" data-adm-f="done">İncelenen</button><button data-adm-refresh aria-label="Yenile">↻</button></div>
  <p class="hint" style="padding:0 16px">Şikâyetleri 24 saat içinde incele. Kaldırılan içerik geri gelmez; askıya alınan hesap yeni içerik paylaşamaz ve mesaj gönderemez.</p>
  ${l.length?l.map(r=>{const c=ADM.ctx[r.id]||{};if(!r.st&&!ADM.ctx[r.id])admCtx(r).then(()=>draw(true));const o=c.o;
   return `<div class="adm-r" data-rid="${esc(r.id)}"><div class="adm-h"><b>${ADM_K[r.k]||esc(r.k)}</b><span class="mute">${esc(r.why||'')}</span><small class="mute">${new Date(r.t||0).toLocaleString('tr-TR')}</small></div>

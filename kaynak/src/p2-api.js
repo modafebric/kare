@@ -42,6 +42,10 @@ async function firebaseApi(slot=0){
    const a=on(doc(db,'users',id),d=>{if(!d.exists()&&d.metadata?.fromCache){er&&er(Object.assign(new Error('offline'),{code:'unavailable'}));return}u0=d.exists()?{id:d.id,...d.data()}:null;if(u0)u0.__pubPv=['mut','fav','hw','dis','rej','rejT'].filter(k=>k in u0);r|=1;emit()},er);if(id!==uid()){r|=2;return a}
    const b=on(doc(db,'users',id,'priv','lists'),d=>{pl=d.exists()?d.data():{};r|=2;emit()},()=>{r|=2;emit()});return()=>{a();b()}},
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  /* yönetici istatistikleri: belgeleri indirmeden sunucuda sayar (her sayım 1 okuma kadar) */
+  stats:async()=>{const N=Date.now(),D=864e5,C=x=>F.getCountFromServer(x).then(s=>s.data().count).catch(()=>null),U=col(db,'users'),P=col(db,'posts');
+   const [users,new1,new7,act1,act7,posts,posts1,posts7,reels]=await Promise.all([C(U),C(q(U,w('t','>=',N-D))),C(q(U,w('t','>=',N-7*D))),C(q(U,w('ls','>=',N-D))),C(q(U,w('ls','>=',N-7*D))),C(P),C(q(P,w('t','>=',N-D))),C(q(P,w('t','>=',N-7*D))),C(q(P,w('kind','==','reel')))]);
+   return {users,new1,new7,act1,act7,posts,posts1,posts7,reels,at:N}},
   invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
