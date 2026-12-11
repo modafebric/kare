@@ -59,7 +59,7 @@ function vVerify(){return `<div class="gate"><div class="logo"><i></i>Kare</div>
 function vReset(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Gmail adresini yaz, şifre sıfırlama bağlantısı gönderelim.</p><form id="fRs"><label class="fld"><span>Gmail adresi</span><input id="re" type="email" inputmode="email" autocapitalize="none" required></label><button class="btn pri big w">Bağlantı gönder</button></form><div class="alt"><button data-go-auth="welcome">Girişe dön</button></div></div>`}
 let pAv=null;
 function vProfileSetup(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Son adım: profilini oluştur.</p><form id="fPr">
- <div style="text-align:center;margin-bottom:16px"><button type="button" id="pav" style="position:relative;display:inline-block"><div class="av" style="width:88px;height:88px;background:var(--soft);color:var(--mute)">${I.cam}</div><span class="plus">+</span></button></div>
+ <div style="text-align:center;margin-bottom:16px"><button type="button" id="pav" aria-label="Profil fotoğrafı seç" style="position:relative;display:inline-block"><div class="av" style="width:88px;height:88px;background:var(--soft);color:var(--mute)">${I.cam}</div><span class="plus">+</span></button></div>
  <label class="fld"><span>Kullanıcı adı</span><input id="ph" maxlength="24" autocapitalize="none" autocomplete="off" placeholder="ornek: burak.d" required></label><div class="hint" id="phh">Küçük harf, rakam, nokta ve alt çizgi kullanabilirsin.</div>
  <label class="fld"><span>Adın</span><input id="pn" maxlength="30" placeholder="Ad Soyad" autocomplete="name"></label><div class="err" id="perr"></div><button class="btn pri big w">Başla</button></form></div>`}
 
