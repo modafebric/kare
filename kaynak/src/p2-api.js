@@ -42,6 +42,7 @@ async function firebaseApi(slot=0){
    const a=on(doc(db,'users',id),d=>{if(!d.exists()&&d.metadata?.fromCache){er&&er(Object.assign(new Error('offline'),{code:'unavailable'}));return}u0=d.exists()?{id:d.id,...d.data()}:null;if(u0)u0.__pubPv=['mut','fav','hw','dis','rej','rejT'].filter(k=>k in u0);r|=1;emit()},er);if(id!==uid()){r|=2;return a}
    const b=on(doc(db,'users',id,'priv','lists'),d=>{pl=d.exists()?d.data():{};r|=2;emit()},()=>{r|=2;emit()});return()=>{a();b()}},
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
   recentUsers:async n=>list(await getDocs(q(col(db,'users'),ob('t','desc'),lim(n||30)))),

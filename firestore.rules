@@ -42,6 +42,7 @@ service cloud.firestore {
         && (!changed().hasAny(['h']) || getAfter(/databases/$(database)/documents/handles/$(request.resource.data.h)).data.uid == me())
         && request.resource.data.get('fol', []).size() <= 2000 && request.resource.data.get('ok', []).size() <= 5000
         && !changed().hasAny(['t']) && request.resource.data.keys().size() <= 60
+        && (!changed().hasAny(['ref']) || (resource.data.get('ref', null) == null && request.resource.data.ref is string && request.resource.data.ref != uid))
         && request.resource.data.get('n', '').size() <= 30 && request.resource.data.get('bio', '').size() <= 150
         && request.resource.data.get('blk', []).size() <= 5000 && request.resource.data.get('rst', []).size() <= 500 && request.resource.data.get('rp', []).size() <= 5000;
       match /priv/{d} { allow read, write: if signed() && uid == me(); }
@@ -50,9 +51,10 @@ service cloud.firestore {
         allow read, delete: if signed() && uid == me();
         allow create: if active() && uid != me() && request.resource.data.from == me() && !blockedBy(uid)
           && request.resource.data.keys().hasOnly(['k', 'p', 'x', 'th', 'from', 't'])
-          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans']
+          && request.resource.data.k in ['like', 'comment', 'reply', 'mention', 'clike', 'collab', 'coacc', 'tag', 'follow', 'req', 'acc', 'repost', 'slike', 'smention', 'ans', 'join']
           && (!(request.resource.data.k in ['follow', 'req']) || uid in userDoc(me()).get('fol', []))
           && (request.resource.data.k != 'acc' || uid in userDoc(me()).get('ok', []))
+          && (request.resource.data.k != 'join' || userDoc(me()).get('ref', '') == uid)
           && (request.resource.data.k != 'like' || me() in postDoc(request.resource.data.p).get('likes', []))
           && (!('x' in request.resource.data) || shortText(request.resource.data.x, 200))
           && (!('th' in request.resource.data) || (request.resource.data.th is string && request.resource.data.th.size() <= 600))

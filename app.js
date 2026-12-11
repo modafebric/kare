@@ -285,6 +285,7 @@ async function firebaseApi(slot=0){
    const a=on(doc(db,'users',id),d=>{if(!d.exists()&&d.metadata?.fromCache){er&&er(Object.assign(new Error('offline'),{code:'unavailable'}));return}u0=d.exists()?{id:d.id,...d.data()}:null;if(u0)u0.__pubPv=['mut','fav','hw','dis','rej','rejT'].filter(k=>k in u0);r|=1;emit()},er);if(id!==uid()){r|=2;return a}
    const b=on(doc(db,'users',id,'priv','lists'),d=>{pl=d.exists()?d.data():{};r|=2;emit()},()=>{r|=2;emit()});return()=>{a();b()}},
   getUsers:async ids=>{const out=[];for(let i=0;i<ids.length;i+=30){const s=await getDocs(q(col(db,'users'),w(documentId(),'in',ids.slice(i,i+30))));out.push(...list(s))}return out},
+  invitedBy:async id=>list(await getDocs(q(col(db,'users'),w('ref','==',id),lim(500)))),
   followersOf:async id=>list(await getDocs(q(col(db,'users'),w('fol','array-contains',id),lim(1000)))),
   searchUsers:async p=>p?list(await getDocs(q(col(db,'users'),ob('h'),startAt(p),endAt(p+'\uf8ff'),lim(25)))):[],
   recentUsers:async n=>list(await getDocs(q(col(db,'users'),ob('t','desc'),lim(n||30)))),
@@ -448,13 +449,13 @@ function draw(soft,force){
 const validE=e=>/^[a-z0-9._%+-]{1,64}@gmail\.com$/.test(e);
 function vSetup(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Uygulama yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p><button class="btn pri big w" onclick="location.reload()">Yenile</button></div>`}
 const gIcon='<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-function vWelcome(){return acctBackBtn()+`<div class="gate"><div class="logo"><i></i>Kare</div><p>Arkadaşlarının fotoğraf ve videolarını gör.</p>
+function vWelcome(){return acctBackBtn()+`<div class="gate"><div class="logo"><i></i>Kare</div>${inviteBanner()}<p>Arkadaşlarının fotoğraf ve videolarını gör.</p>
  <button class="gbtn" data-act="google">${gIcon} Google ile devam et</button><div class="or">veya</div>
  <form id="fIn"><label class="fld"><span>Gmail adresi</span><input id="ie" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="ornek@gmail.com" required></label>
  <label class="fld pw"><span>Şifre</span><input id="ip" type="password" autocomplete="current-password" required><button type="button" class="ib" data-act="showpw" aria-label="Şifreyi göster">${I.eye}</button></label><button class="btn pri big w">Giriş yap</button></form>
  <div class="alt"><button data-go-auth="reset">Şifreni mi unuttun?</button></div>
  <div class="alt">Hesabın yok mu? <button data-go-auth="signup">Kaydol</button></div></div>`}
-function vSignup(){return `<div class="gate"><div class="logo"><i></i>Kare</div><p>Gmail adresinle kaydol. Adresine bir doğrulama bağlantısı göndereceğiz.</p>
+function vSignup(){return `<div class="gate"><div class="logo"><i></i>Kare</div>${inviteBanner()}<p>Gmail adresinle kaydol. Adresine bir doğrulama bağlantısı göndereceğiz.</p>
  <button class="gbtn" data-act="google">${gIcon} Google ile kaydol</button><div class="or">veya</div>
  <form id="fUp"><label class="fld"><span>Gmail adresi</span><input id="ue" type="email" inputmode="email" autocapitalize="none" autocomplete="email" placeholder="ornek@gmail.com" required></label>
  <label class="fld pw"><span>Şifre (en az 6 karakter)</span><input id="up" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="ib" data-act="showpw" aria-label="Şifreyi göster">${I.eye}</button></label><label class="tos"><input type="checkbox" id="utos"><span><a href="https://modafebric.github.io/kare/kosullar.html" target="_blank" rel="noopener">Kullanım Koşulları</a>'nı ve <a href="https://modafebric.github.io/kare/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a>'nı okudum, kabul ediyorum. Kare'de taciz, nefret söylemi, cinsel ve şiddet içeren içeriğe sıfır tolerans vardır.</span></label><div class="err" id="uerr"></div><button class="btn pri big w">Kaydol</button></form>
@@ -583,14 +584,14 @@ function vReels(){
   <div class="rbot"><div class="u"><button data-go="user" data-a="${esc(p.u)}" style="display:flex;align-items:center;gap:8px;color:#fff">${av(p.u,32,'no')}<b>${esc(handle(p.u))}</b></button>${p.u!==ME()&&!isFol(p.u)&&!pending(p.u)?`<button class="btn" data-follow="${esc(p.u)}">Takip et</button>`:''}</div>${p.cap?`<p class="rcap" data-act="rcap">${rich(p.cap)}</p>`:''}<small class="mtag" data-audio="${esc(p.id)}">${I.note.replace('class="i"','class="i" style="width:13px;height:13px"')} <span class="marq" data-audio="${esc(p.id)}"><span>${p.mu?esc(p.mu.n)+(p.mu.ar?' · '+esc(p.mu.ar):''):esc(handle(p.u))+' · Orijinal ses'}</span></span></small></div><div class="rseek"><span class="rtime"></span></div></section>`}).join('')}</div>`}
 
 /* ---------- notifications ---------- */
-const NT={like:'gönderini beğendi.',comment:'yorum yaptı:',reply:'yorumuna yanıt verdi:',clike:'yorumunu beğendi.',follow:'seni takip etmeye başladı.',req:'seni takip etmek istiyor.',acc:'takip isteğini kabul etti.',mention:'senden bahsetti:',tag:'seni bir gönderide etiketledi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',smention:'hikâyesinde senden bahsetti.',ans:'hikâyendeki sorunu yanıtladı:'};
+const NT={join:'davetinle Kare\'ye katıldı 🎉',like:'gönderini beğendi.',comment:'yorum yaptı:',reply:'yorumuna yanıt verdi:',clike:'yorumunu beğendi.',follow:'seni takip etmeye başladı.',req:'seni takip etmek istiyor.',acc:'takip isteğini kabul etti.',mention:'senden bahsetti:',tag:'seni bir gönderide etiketledi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',smention:'hikâyesinde senden bahsetti.',ans:'hikâyendeki sorunu yanıtladı:'};
 const NTP={like:'gönderini beğendi.',clike:'yorumunu beğendi.',slike:'hikâyeni beğendi.',repost:'gönderini yeniden paylaştı.',collab:'seni bir gönderide ortak çalışan olmaya davet etti.',coacc:'ortak gönderi davetini kabul etti.',follow:'seni takip etmeye başladı.'};
 function groupNotifs(list){const out=[],map={};for(const n of list){const g=['like','clike','slike','follow'].includes(n.k)?n.k+'|'+(n.p||'')+'|'+(Date.now()-n.t<DAY?'d':Date.now()-n.t<7*DAY?'w':'m'):null;if(g&&map[g]){if(!map[g].us.includes(n.from))map[g].us.push(n.from);continue}const e={...n,us:[n.from]};if(g)map[g]=e;out.push(e)}return out}
 function vNotif(){const seen0=S.nprev??(+ls.get('kare-nseen')||0);ls.set('kare-nseen',Date.now());const raw=S.notifs.filter(x=>S.users[x.from]&&!hidden(x.from)&&x.k!=='req'),rq=requests(),n=groupNotifs(raw);
  const head=rq.length?`<button class="reqrow" data-go="reqs"><span class="stack2">${rq.slice(0,2).map(u=>av(u,36,'no')).join('')}</span><div class="tx" style="flex:1"><b>Takip istekleri</b><small style="color:var(--mute);display:block">${esc(handle(rq[0]))}${rq.length>1?' + '+(rq.length-1)+' kişi':''}</small></div><i class="dot"></i>${I.fwd}</button>`:'';
  if(!n.length)return head+`<div class="empty">${I.heart}<b>Henüz bildirim yok</b>Biri gönderini beğendiğinde, yorum yaptığında ya da seni takip ettiğinde burada görünür.</div>`;
  const row=x=>{const us=x.us.filter(u=>S.users[u]),who=`<b>${esc(handle(us[0]))}</b>${us.length===2?` ve <b>${esc(handle(us[1]))}</b>`:us.length>2?`, <b>${esc(handle(us[1]))}</b> ve diğer ${us.length-2} kişi`:''}`;
-  const right=x.k==='follow'||x.k==='acc'?(us.length===1?followBtn(us[0]):''):x.p&&okUrl(x.th)?`<button data-go="post" data-a="${esc(x.p)}" aria-label="Gönderi"><img class="th" src="${esc(x.th)}" alt=""></button>`:x.p?`<button class="btn" data-go="post" data-a="${esc(x.p)}">Gör</button>`:'';
+  const right=x.k==='follow'||x.k==='acc'||x.k==='join'?(us.length===1?followBtn(us[0]):''):x.p&&okUrl(x.th)?`<button data-go="post" data-a="${esc(x.p)}" aria-label="Gönderi"><img class="th" src="${esc(x.th)}" alt=""></button>`:x.p?`<button class="btn" data-go="post" data-a="${esc(x.p)}">Gör</button>`:'';
   return `<div class="nrow${x.t>seen0?' new':''}"><button data-go="user" data-a="${esc(us[0])}">${us.length>1?`<span class="stack2">${av(us[0],34,'no')}${av(us[1],34,'no')}</span>`:av(us[0],44)}</button><div class="tx" ${x.p?`data-go="post" data-a="${esc(x.p)}"`:`data-go="user" data-a="${esc(us[0])}"`}>${who} ${NT[x.k]||''} ${x.x?`<span>${esc(String(x.x).slice(0,80))}</span>`:''} <span class="mute">${ago(x.t)}</span></div>${right}</div>`};
  const secs=[['Bugün',0,DAY],['Bu hafta',DAY,7*DAY],['Bu ay',7*DAY,30*DAY],['Daha önce',30*DAY,1e15]];
  return head+secs.map(([t,a,b])=>{const l=n.filter(x=>Date.now()-x.t>=a&&Date.now()-x.t<b);return l.length?`<p class="sec">${t}</p><div class="ul">${l.map(row).join('')}</div>`:''}).join('')+(rq.length?'':'')+suggHTML()}
@@ -641,7 +642,7 @@ function vSettings(){const th=ls.get('kare-theme')||'';const mine=S.privPosts[ME
  <div class="sgroup"><p class="sgt">Kare'yi nasıl kullanıyorsun</p>${srow(I.save,'Kaydedilenler','data-act="gosaved"')}${srow(I.arch,'Arşiv','data-go="archive" data-a="posts"')}${srow(I.heart,'Beğendiklerin','data-go="liked"')}${srow(I.clock,'Zaman yönetimi','data-act="timemgmt"',`<span class="sval">${fmtMin(usage()[todayKey()]||0)}</span>`)}</div>
  <div class="sgroup"><p class="sgt">İçeriğini kimler görebilir</p>${srow(I.lock,'Hesap gizliliği','data-go="privacy"',`<span class="sval">${S.me?.priv?'Gizli':'Herkese açık'}</span>`)}${srow(I.star,'Yakın Arkadaşlar','data-go="cf"',`<span class="sval">${S.cf.length}</span>`)}${srow(I.reply,'Hızlı yanıtlar','data-act="qrset"',`<span class="sval">${qrList().length}</span>`)}${srow(I.ban,'Engellenenler','data-go="blocked"',`<span class="sval">${arr(S.me,'blk').length}</span>`)}</div>
  <div class="sgroup"><p class="sgt">Başkaları seninle nasıl etkileşim kurabilir</p>${srow(I.bellOff,'Sessize alınan hesaplar','data-go="mutedv"',`<span class="sval">${arr(S.me,'mut').length}</span>`)}${srow(I.eyeoff,'Gizli kelimeler','data-go="hw"',`<span class="sval">${arr(S.me,'hw').length}</span>`)}<div class="srow"><span class="sic">${I.clock}</span><span class="st1">Etkinlik durumu<small>Kapalıysa ne zaman aktif olduğunu kimse görmez, sen de başkalarınınkini göremezsin.</small></span>${tgl(S.me?.as!==false,'data-act="tgas"')}</div></div>
- <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${pushRow()}${isAdminMe()?srow(I.lock||I.info,'Moderasyon paneli','data-go="admin"',`<span class="sval">${ADM.open||''}</span>`):''}${srow(I.info,'Hakkında','data-go="about"')}${srow(I.doc||I.info,'Kullanım Koşulları','data-ext="https://modafebric.github.io/kare/kosullar.html"')}${srow(I.lock||I.info,'Gizlilik Politikası','data-ext="https://modafebric.github.io/kare/gizlilik.html"')}</div>
+ <div class="sgroup"><p class="sgt">Uygulama</p>${srow(I.moon,'Görünüm','data-act="theme"',`<span class="sval">${th==='light'?'Açık':th==='dark'?'Koyu':'Sistem'}</span>`)}${srow(I.qr,'QR kod','data-act="qr"')}${inviteRow()}${srow(I.link,'Uygulama bağlantısını kopyala','data-act="sharelink"')}${pushRow()}${isAdminMe()?srow(I.lock||I.info,'Moderasyon paneli','data-go="admin"',`<span class="sval">${ADM.open||''}</span>`):''}${srow(I.info,'Hakkında','data-go="about"')}${srow(I.doc||I.info,'Kullanım Koşulları','data-ext="https://modafebric.github.io/kare/kosullar.html"')}${srow(I.lock||I.info,'Gizlilik Politikası','data-ext="https://modafebric.github.io/kare/gizlilik.html"')}</div>
  <div class="sgroup"><button class="srow red" data-act="logout"><span class="sic">${I.out}</span><span class="st1">Çıkış yap</span></button><button class="srow red" data-act="delacct"><span class="sic">${I.trash}</span><span class="st1">Hesabı sil</span></button></div>`}
 function vPrivacy(){return `<div class="sgroup"><div class="srow"><span class="sic">${I.lock}</span><span class="st1">Gizli hesap<small>Hesabın gizliyken sadece onayladığın kişiler fotoğraf ve videolarını görebilir. Profil fotoğrafın, adın ve biyografin herkese açık kalır.</small></span>${tgl(S.me?.priv,'data-act="tgpriv"')}</div></div>${S.me?.priv&&requests().length?srow(I.users,'Takip istekleri','data-go="reqs"',`<span class="sval">${requests().length}</span>`):''}`}
 function vCF(){const q=(cur.q2||'').toLocaleLowerCase('tr');const others=[...new Set([...S.cf,...following(ME()),...followers(ME()),...(q?userSearch(q):[])])].filter(u=>u!==ME()&&!hidden(u)&&S.users[u]).sort((a,b)=>S.cf.includes(b)-S.cf.includes(a)||(isFol(b)-isFol(a)));const l=others.filter(u=>!q||(U(u).h+' '+(U(u).n||'')).toLocaleLowerCase('tr').includes(q));
@@ -654,7 +655,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 13.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2904,6 +2905,42 @@ const fvWorth=f=>f&&String(f.type||'').startsWith('video/')&&!f.preprocessed&&fa
 function prepVideo(f){if(!fvWorth(f))return null;let st=FV.get(f);if(st)return st.pr;st={p:0,subs:new Set()};
  st.pr=FVQ=FVQ.catch(()=>{}).then(()=>fastVideoRun(f,p=>{st.p=p;st.subs.forEach(fn=>{try{fn(p)}catch(_){}})}));FV.set(f,st);mbLoad().catch(()=>{});return st.pr}
 async function fastVideo(f,onp){if(!fvWorth(f))return f;prepVideo(f);const st=FV.get(f);if(!st)return f;if(onp){onp(st.p);st.subs.add(onp)}try{return await st.pr}finally{if(onp)st.subs.delete(onp)}}
+
+/* ---------- Arkadaş daveti ----------
+   Herkesin kendi davet bağlantısı var: .../kare/?ref=kullaniciadi
+   Bağlantıyla gelen kişi kayıt olunca: davet edeni otomatik takip eder, hesabına "ref" yazılır (bir kez, sonradan değişmez),
+   davet edene "davetinle Kare'ye katıldı" bildirimi gider. Ayarlar'da kaç kişiyi getirdiğin görünür. */
+const REF_K='kare-ref';
+(()=>{try{const u=new URL(location.href),r=(u.searchParams.get('ref')||'').toLowerCase().replace(/^@/,'');
+ if(/^[a-z0-9._]{3,24}$/.test(r)){localStorage.setItem(REF_K,JSON.stringify({h:r,t:Date.now()}));u.searchParams.delete('ref');history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash)}}catch(e){}})();
+function refStored(){try{const o=JSON.parse(localStorage.getItem(REF_K)||'null');if(!o||Date.now()-o.t>30*864e5)return null;return o}catch(e){return null}}
+const inviteLink=()=>webBase().split('?')[0]+'?ref='+encodeURIComponent(S.me?.h||'');
+function inviteBanner(){const r=refStored();if(!r||ME())return'';return `<div class="invb">🎉 <b>@${esc(r.h)}</b> seni Kare'ye davet etti</div>`}
+function inviteRow(){return S.me?.h?srow(I.users||I.send,'Arkadaşlarını davet et','data-act="invite"',S.invN!=null?`<span class="sval">${S.invN} kişi</span>`:''):''}
+async function inviteCount(){if(!S.api?.invitedBy||!ME())return;try{S.invN=(await S.api.invitedBy(ME())).length;if(cur.v==='settings')draw(true)}catch(e){}}
+function inviteSheet(){const link=inviteLink(),msg=`Kare'de beni takip et 📸 Buradan katıl: ${link}`;
+ const s=sheet('Arkadaşlarını davet et',`<div style="padding:4px 18px 18px;line-height:1.5">
+  <p class="hint" style="margin:0 0 12px">Bu bağlantıyla katılan herkes seni otomatik takip eder, sana da haber gelir.</p>
+  <div class="invl"><span>${esc(link.replace(/^https:\/\//,''))}</span><button class="btn" data-inv="copy">Kopyala</button></div>
+  <div class="invbtns">${navigator.share?'<button class="btn pri" data-inv="share">Paylaş…</button>':''}<button class="btn" data-inv="wa">WhatsApp</button></div>
+  <p class="hint" style="margin:14px 0 0" id="invn">${S.invN!=null?`Şimdiye kadar <b>${S.invN}</b> kişi senin davetinle katıldı.`:'Sayılıyor…'}</p></div>`);
+ s.addEventListener('click',async e=>{const k=e.target.closest('[data-inv]')?.dataset.inv;if(!k)return;
+  if(k==='copy'){try{await navigator.clipboard.writeText(link);toast('Bağlantı kopyalandı');haptic()}catch(_){toast(link)}}
+  if(k==='share'){try{await navigator.share({title:'Kare',text:msg,url:link})}catch(_){}}
+  if(k==='wa')openExt('https://wa.me/?text='+encodeURIComponent(msg))});
+ inviteCount().then(()=>{const n=s.querySelector('#invn');if(n&&S.invN==null)n.remove();if(n&&S.invN!=null)n.innerHTML=`Şimdiye kadar <b>${S.invN}</b> kişi senin davetinle katıldı.`})}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="invite"]'))return;e.preventDefault();e.stopPropagation();inviteSheet()},true);
+/* yeni hesap açıldıktan sonra daveti bir kez işle */
+let REF_DONE=false;
+setInterval(async()=>{if(REF_DONE||!ME()||!S.me?.h||!S.api?.uidByHandle)return;const r=refStored();if(!r){REF_DONE=true;return}
+ REF_DONE=true;
+ try{const newAcct=Date.now()-(+S.me.t||0)<3*864e5;if(!newAcct||S.me.ref||r.h===S.me.h){localStorage.removeItem(REF_K);return}
+  const uid=await S.api.uidByHandle(r.h);if(!uid||uid===ME()){localStorage.removeItem(REF_K);return}
+  await S.api.updateMe({ref:uid});S.me.ref=uid;
+  await userFresh(uid,3000).catch(()=>{});if(!arr(S.me,'fol').includes(uid)&&typeof toggleFollow==='function')await toggleFollow(uid).catch(()=>{});
+  S.api.notify(uid,{k:'join'}).catch(()=>{});
+  localStorage.removeItem(REF_K);toast(`@${r.h} ile bağlandınız 🎉`)}
+ catch(e){console.warn('KARE davet:',e);REF_DONE=false}},3000);
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;
