@@ -187,6 +187,8 @@ async function fileImage(file){const u=URL.createObjectURL(file);try{return awai
 async function compress(file,max=1440){const im=await fileImage(file),k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return canvasBlob(c)}
 const canvasBlob=(c,type='image/jpeg',q=.9)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas')),type,q));
 async function upload(file,onp){
+ /* video: önce telefonda hızlıca küçült (p30); ilerleme çubuğunun ilk %40'ı küçültme, kalanı yükleme */
+ if(String(file?.type||'').startsWith('video/')&&!file.preprocessed&&typeof fastVideo==='function'){const vf=await fastVideo(file,p=>onp&&onp(p*.4));if(vf!==file){const o=onp;file=vf;onp=o&&(p=>o(.4+p*.6))}}
  if(S.api.upload)return S.api.upload(file,onp);
  const isImg=file.type?.startsWith('image/')&&file.type!=='image/png',body=new FormData();const uid0=`k${Date.now().toString(36)}${Math.random().toString(36).slice(2,10)}`,f0=isImg&&!(file instanceof Blob&&file.preprocessed)?await compress(file):file,ext=(f0.type||'').split('/')[1]?.split(';')[0]||'bin';body.append('file',f0,`${uid0}.${ext}`);body.append('upload_preset',CONFIG.cloudinary.preset);body.append('public_id',uid0);
  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',`https://api.cloudinary.com/v1_1/${encodeURIComponent(CONFIG.cloudinary.cloud)}/auto/upload`);
@@ -650,7 +652,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.6<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 12.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>`}
 
 /* ---------- messages ---------- */
 const cidOf=o=>[ME(),o].sort().join('_');
@@ -2850,6 +2852,37 @@ try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare===
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
+
+/* ---------- Telefonda hızlı video küçültme ----------
+   mediabunny (lib/, açık kaynak, MPL-2.0) + WebCodecs: video telefonun kendi video çipinde 720p H.264'e çevrilir.
+   Gerçek zamandan çok daha hızlıdır; yükleme de küçülen dosya sayesinde kısalır.
+   Desteklemeyen telefonda ya da herhangi bir hatada video olduğu gibi yüklenir (Cloudinary işler). */
+let MB_P=null;
+const mbLoad=()=>MB_P||(MB_P=import(new URL('lib/mediabunny.mjs',document.baseURI).href).catch(e=>{MB_P=null;throw e}));
+const fastVideoOk=()=>typeof VideoEncoder!=='undefined'&&typeof VideoDecoder!=='undefined'&&typeof VideoFrame!=='undefined';
+async function fastVideo(file,onp){
+ if(!file||!String(file.type||'').startsWith('video/')||file.preprocessed||!fastVideoOk())return file;
+ if(file.size<5e6&&/mp4/i.test(file.type))return file; // zaten küçük ve uyumlu
+ const t0=performance.now();let conv=null,timer=null;
+ try{const M=await mbLoad();
+  if(!(await M.canEncodeVideo('avc')))return file;
+  const input=new M.Input({source:new M.BlobSource(file),formats:M.ALL_FORMATS});
+  const vt=await input.getPrimaryVideoTrack();if(!vt)return file;
+  const w0=vt.displayWidth,h0=vt.displayHeight;if(!w0||!h0)return file;
+  const k=Math.min(1,1280/Math.max(w0,h0)),ev=x=>Math.max(2,Math.round(x/2)*2);
+  const output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+  conv=await M.Conversion.init({input,output,video:{width:ev(w0*k),height:ev(h0*k),fit:'fill',codec:'avc',bitrate:2_500_000,forceTranscode:true}});
+  if(!conv.isValid)return file;
+  conv.onProgress=p=>{try{onp&&onp(Math.max(0,Math.min(1,p)))}catch(_){}};
+  timer=setTimeout(()=>{try{conv.cancel()}catch(_){}},180000);
+  await conv.execute();
+  const buf=output.target.buffer;
+  if(!buf||buf.byteLength<2000||buf.byteLength>=file.size*.95)return file;
+  const out=new File([buf],(String(file.name||'video').replace(/\.[^.]+$/,''))+'.mp4',{type:'video/mp4'});out.preprocessed=true;
+  console.info('KARE video:',Math.round(file.size/1e6*10)/10+'MB →',Math.round(out.size/1e6*10)/10+'MB,',Math.round(performance.now()-t0)+'ms');
+  return out}
+ catch(e){console.warn('KARE video küçültme atlandı:',e);try{window.Sentry?.captureException(e,{tags:{alan:'video-kucultme'}})}catch(_){}return file}
+ finally{clearTimeout(timer)}}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let lastTap=0,lastTapEl=null,lpT=null,lpFired=false,lpXY=null;

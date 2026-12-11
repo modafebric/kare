@@ -187,6 +187,8 @@ async function fileImage(file){const u=URL.createObjectURL(file);try{return awai
 async function compress(file,max=1440){const im=await fileImage(file),k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return canvasBlob(c)}
 const canvasBlob=(c,type='image/jpeg',q=.9)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas')),type,q));
 async function upload(file,onp){
+ /* video: önce telefonda hızlıca küçült (p30); ilerleme çubuğunun ilk %40'ı küçültme, kalanı yükleme */
+ if(String(file?.type||'').startsWith('video/')&&!file.preprocessed&&typeof fastVideo==='function'){const vf=await fastVideo(file,p=>onp&&onp(p*.4));if(vf!==file){const o=onp;file=vf;onp=o&&(p=>o(.4+p*.6))}}
  if(S.api.upload)return S.api.upload(file,onp);
  const isImg=file.type?.startsWith('image/')&&file.type!=='image/png',body=new FormData();const uid0=`k${Date.now().toString(36)}${Math.random().toString(36).slice(2,10)}`,f0=isImg&&!(file instanceof Blob&&file.preprocessed)?await compress(file):file,ext=(f0.type||'').split('/')[1]?.split(';')[0]||'bin';body.append('file',f0,`${uid0}.${ext}`);body.append('upload_preset',CONFIG.cloudinary.preset);body.append('public_id',uid0);
  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',`https://api.cloudinary.com/v1_1/${encodeURIComponent(CONFIG.cloudinary.cloud)}/auto/upload`);
