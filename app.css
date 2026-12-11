@@ -741,6 +741,8 @@ button.blink{background:none;padding:0;text-align:left}.blink .i{flex:none}.lkro
 
 /* Live broadcast surface */
 
+.mc-speed{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:10px}.mc-speed select{min-width:76px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);padding:5px;font:inherit;font-size:12px}.mc-text-preview{position:absolute;z-index:2;left:7%;width:86%;color:#fff;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(14px,5vw,24px);font-weight:800;line-height:1.15;text-shadow:0 2px 5px #000,1px 0 2px #000;pointer-events:none}.mc-text-preview.top{top:12%}.mc-text-preview.center{top:50%;transform:translateY(-50%)}.mc-text-preview.bottom{bottom:13%}.mc-text-preview[hidden]{display:none!important}
+
 /* ================= KARE UI — sade, nötr, kendine has =================
    Zemin: saf beyaz / saf siyah (telefon ayarına göre). Instagram düzeni,
    Kare imzası: mor vurgu, yüzen cam menü, mor-pembe hikâye halkası. */
