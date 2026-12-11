@@ -1,0 +1,34 @@
+name: Kütüphane getir (mediabunny)
+# Telefonda video küçültme için mediabunny'yi npm'den indirip depoya koyar (lib/).
+# Kod dışarıdan (CDN) değil kendi sitemizden yüklensin diye. Burak onayladı (11 Aralık 2026).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: İndir
+        run: |
+          mkdir -p /tmp/mb && cd /tmp/mb && npm init -y >/dev/null && npm i mediabunny@1 --no-audit --no-fund
+          V=$(node -p "require('/tmp/mb/node_modules/mediabunny/package.json').version")
+          ls node_modules/mediabunny/dist/bundles || true
+          F=$(ls node_modules/mediabunny/dist/bundles/*.min.mjs 2>/dev/null | head -1)
+          [ -n "$F" ] || F=$(ls node_modules/mediabunny/dist/bundles/*.mjs | head -1)
+          mkdir -p "$GITHUB_WORKSPACE/lib"
+          cp "$F" "$GITHUB_WORKSPACE/lib/mediabunny.mjs"
+          cp node_modules/mediabunny/LICENSE* "$GITHUB_WORKSPACE/lib/" 2>/dev/null || true
+          echo "mediabunny $V ($(basename $F))" > "$GITHUB_WORKSPACE/lib/SURUM.txt"
+          cat "$GITHUB_WORKSPACE/lib/SURUM.txt"
+      - name: Kaydet
+        run: |
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          git add lib
+          git diff --cached --quiet || git commit -m "lib: mediabunny (telefonda video küçültme)"
+          git push
