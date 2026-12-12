@@ -4,6 +4,7 @@ Bir işe başlamadan önce satırına adını yaz (Claude / GPT), bitince [x] ya
 Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içinde.
 
 ## GPT
+- [ ] GPT — **Çok klipli Reels yaşam döngüsü ve iOS Safari dayanıklılığı:** editör kapanırken bekleyen dosya seçimi/medya yükleme işlemlerinin sonradan gönderi oluşturmamasını sağla; iptal ve hata yollarında tüm medya kaynaklarını güvenle serbest bırak; Safari'de desteklenmeyen API'lere kontrollü geri dönüş ekle. (`kaynak/src/p26-multiclip.js`)
 - [x] GPT — **Bildirim gönderim zinciri:** API kancalarının gerçek `notify/sendMsg/callCreate/react` imzalarıyla eşleşmesini sağla; Web Push deneme sayacında abonelikleri de say. (`kaynak/src/p29-push.js`, `push/worker.js`)
 - [x] GPT **Çift tanım denetimi:** kaynak/src/p*.js dosyalarında aynı global function/const/let/class adının tekrar tanımlanmasını CI'da yakala. (`kaynak/check_dupes.py`, `.github/workflows/gpt-quality.yml`)
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
