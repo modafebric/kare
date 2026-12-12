@@ -1236,3 +1236,4 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 @keyframes kf{from{opacity:.55;transform:translate3d(14px,0,0)}}
 @keyframes kb{from{opacity:.55;transform:translate3d(-14px,0,0)}}
 @media (prefers-reduced-motion:reduce){#main.slide-fwd,#main.slide-back{animation:none}}
+.rtabs{gap:14px!important;flex-wrap:nowrap}.rtabs button{white-space:nowrap;font-size:15px!important}

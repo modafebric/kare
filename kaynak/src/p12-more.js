@@ -61,10 +61,11 @@ const RS_KEY=()=>'kare-rseen-'+ME();
 function reelSeen(id){if(!id||!ME())return;try{const a=JSON.parse(localStorage.getItem(RS_KEY())||'[]').filter(x=>x!==id);a.push(id);localStorage.setItem(RS_KEY(),JSON.stringify(a.slice(-500)))}catch(e){}}
 let RSO={k:null,ids:[]};
 function reelsRanked(rs){const k=(S.reelMode||'')+'|'+(S.rVisit||0)+'|'+ME();
- const rank=list=>{const aff=affinity();let seen;try{seen=new Set(JSON.parse(localStorage.getItem(RS_KEY())||'[]'))}catch(e){seen=new Set()}return list.map(p=>[p,score(p,aff)*(seen.has(p.id)?.25:1)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+ const rank=list=>{const aff=affinity();let seen;try{seen=new Set(JSON.parse(localStorage.getItem(RS_KEY())||'[]'))}catch(e){seen=new Set()}const now=Date.now(),fresh=p=>!seen.has(p.id)&&now-(p.t||0)<36e5*24;return list.map(p=>[p,score(p,aff)*(seen.has(p.id)?.25:1)+(fresh(p)?1e6+(p.t||0)/1e7:0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
  if(RSO.k!==k){RSO={k,ids:rank(rs).map(p=>p.id)}}
  const by=new Map(rs.map(p=>[p.id,p])),out=RSO.ids.filter(id=>by.has(id)).map(id=>by.get(id)),known=new Set(RSO.ids),extra=rank(rs.filter(p=>!known.has(p.id)));
- if(extra.length){RSO.ids.push(...extra.map(p=>p.id));out.push(...extra)}return out}
+ /* yeni gelen (son 24 saat, izlenmemiş) klip: kullanıcı henüz kaydırmadıysa en başa, kaydırdıysa sona; aksi hâlde yeni paylaşılan klip listenin sonunda kayboluyordu */
+ if(extra.length){const box=document.getElementById('reels'),top=!box||box.scrollTop<10,now=Date.now(),fr=extra.filter(p=>now-(p.t||0)<36e5*24),rest=extra.filter(p=>!fr.includes(p));if(top&&fr.length){RSO.ids.unshift(...fr.map(p=>p.id));out.unshift(...fr)}else{rest.unshift(...fr)}RSO.ids.push(...rest.map(p=>p.id));out.push(...rest)}return out}
 /* dosyayı telefona kaydet: iPhone'da paylaşım menüsü ("Görüntüyü Kaydet"), diğerlerinde indirme */
 async function saveToDevice(blob,name){if(!blob)throw new Error('yok');const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
  const ios=/iPhone|iPad/.test(navigator.userAgent);
