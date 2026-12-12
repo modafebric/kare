@@ -44,7 +44,7 @@ async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isC
   if(recError){if(rec.state!=='inactive')try{rec.stop()}catch(_){};await stopped;throw recError}
   if(isCancelled()){if(rec.state!=='inactive')try{rec.stop()}catch(_){};await stopped;return null}
   if(document.hidden)throw new Error('Video hazırlanırken uygulama arka plana geçti. KARE’yi açık tutup yeniden dene.');draw(clips.at(-1).asset,1);await new Promise(r=>setTimeout(r,180));if(rec.state!=='inactive')rec.stop();await Promise.race([stopped,new Promise((_,reject)=>{stopTimer=setTimeout(()=>reject(new Error('Video kaydı zamanında tamamlanamadı. Yeniden dene.')),10000)})]);if(recError)throw recError;
-  const type=rec.mimeType||mime||'video/webm',blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
+  const type=(rec.mimeType||mime||'').split(';')[0].trim().toLowerCase();if(!type.startsWith('video/'))throw new Error('Tarayıcı oluşturulan videonun biçimini doğrulayamadı.');if(!/mp4|webm/.test(type))throw new Error('Bu tarayıcının video biçimi desteklenmiyor: '+type);const blob=new Blob(chunks,{type});if(blob.size<5000)throw new Error('Oluşturulan video boş. Klipleri yeniden seçip dene.');return{blob,type}
  }finally{clearTimeout(stopTimer);cancelAnimationFrame(raf);clips.forEach(c=>{if(c.isV&&c.asset){c.asset.pause();c.asset.playbackRate=1;c.asset.muted=true}});stream.getTracks().forEach(t=>t.stop());AU?.close()}
 }
 function mcEditorMarkup(clips){return `<div class="mc-editor">
