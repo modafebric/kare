@@ -122,7 +122,7 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 .valist b{display:block;font-size:14px}.valist span{display:block;color:var(--mute);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vahelp{text-align:left;margin:4px 0 6px;padding-left:18px;display:grid;gap:5px;font-size:14px}
 /* gelen mesaj kartı (sesli okuma) */
-.vain{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);box-shadow:0 14px 34px -14px #17141a77;transform:translateY(-140%);transition:transform .25s ease-out;max-width:520px;margin:0 auto}
+.vain{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);box-shadow:0 14px 34px -14px #17141a77;transform:translateY(160%);transition:transform .25s ease-out;max-width:520px;margin:0 auto}
 .vain.on{transform:none}
 .vain-t{flex:1;min-width:0}.vain-t b{display:flex;gap:6px;align-items:center;font-size:14.5px}.vain-t b i{font-style:normal;font-size:11px;padding:1px 7px;border-radius:9px;background:#ff6a2b;color:#fff}
 .vain-t span{display:block;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vain-s{display:block;color:var(--mute);font-size:12px}
@@ -139,3 +139,5 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 .vakim-p input{width:20px;height:20px;accent-color:#ff6a2b;flex:0 0 auto}
 .vakim-p span{display:flex;flex-direction:column;min-width:0}.vakim-p b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vakim-p small{color:var(--mute);font-size:12.5px}
 .vakim-n,.vakim-e{display:block;color:var(--mute);font-size:12.5px;margin-top:6px}
+.vain.lis{box-shadow:0 0 0 2px #ff6a2b,0 14px 34px -14px #17141a77}
+.vain.lis .vain-s{color:#ff6a2b;font-weight:600}

@@ -8,7 +8,14 @@ const SRC=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
 const VA_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const VA_STANDALONE=()=>matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
 /* Web Speech yalnızca Safari/Chrome sekmesinde güvenilir; iPhone ana ekran uygulamasında ve WebView'de sunucuya düşülür */
-const vaWebSpeech=()=>!!SRC()&&!(VA_IOS&&(VA_STANDALONE()||NATIVE));
+const vaWebSpeech=()=>!!SRC()&&!VA_IOS;
+/* Tek mikrofon akışı: izin bir kez istenir, açık kaldığı sürece her dinleme aynı akışı kullanır.
+   Uygulama arka plana geçince, kamera/arama açılınca ya da çıkışta kapatılır. */
+async function vaMic(){const m=VA.mic;if(m&&m.getAudioTracks().some(t=>t.readyState==='live'))return m;
+ if(VA.micP)return VA.micP;VA.micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{VA.mic=st;VA.micP=null;try{ls.set('kare-mic-ok','1')}catch(e){}return st},e=>{VA.micP=null;throw e});return VA.micP}
+function vaMicDrop(){try{VA.mic?.getTracks().forEach(t=>t.stop())}catch(e){}VA.mic=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')vaMicDrop()});
+setInterval(()=>{if(VA.mic&&(!ME()||CALL||document.querySelector('.camwrap,.cam')))vaMicDrop()},1000);
 /* JS'de \\b Türkçe harflerde (ö, ı, ş…) çalışmaz; kelime kontrolü boşluklarla yapılır */
 const vaHasWord=(t,ws)=>ws.some(w=>(' '+t+' ').includes(' '+w+' '));
 /* sesli yanıt bitince bir düğmeye kendiliğinden bas (dokunmadan devam) */
@@ -20,7 +27,7 @@ function vaListenWeb(onPart){return new Promise((res,rej)=>{const r=new(SRC())()
  r.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else tmp+=t}onPart?.(fin||tmp)};
  r.onerror=e=>rej(new Error(e.error||'hata'));r.onend=()=>{VA.rec=null;res(fin.trim())};try{r.start()}catch(e){rej(e)}})}
 async function vaListenServer(onPart){
- const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+ const stream=await vaMic();
  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported?.(m))||'';
  const mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{});const parts=[];VA.rec={stop:()=>mr.state!=='inactive'&&mr.stop()};
  /* sessizlik algılama: 1,4 sn sessizlik ya da 12 sn sonra kayıt biter */
@@ -30,7 +37,7 @@ async function vaListenServer(onPart){
   if(loud){spoke=true;quietAt=0}else if(spoke){quietAt=quietAt||Date.now();if(Date.now()-quietAt>1400)VA.rec.stop()}
   if(Date.now()-t0>12000||(!spoke&&Date.now()-t0>6000))VA.rec.stop()},120);
  const done=new Promise(r=>{mr.ondataavailable=e=>e.data.size&&parts.push(e.data);mr.onstop=r});mr.start(250);await done;
- clearInterval(tick);stream.getTracks().forEach(t=>t.stop());ac.close?.();VA.rec=null;
+ clearInterval(tick);ac.close?.();VA.rec=null;
  if(!spoke)return '';
  onPart?.('Anlamaya çalışıyorum…');
  const base=await pushUrl(),tok=await S.api.idToken?.();if(!base||!tok)throw new Error('sunucu');
@@ -91,7 +98,7 @@ function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="
  <p class="vatext" id="vaText" aria-live="polite">Dinliyorum…</p><div id="vaAct"></div>
  <p class="vahint">“Neler yapabilirsin?” diye sorabilirsin. Örnek: “Ayşe'ye mesaj gönder akşam geliyorum” · “Mert'e sesli mesaj gönder” · “mesajlarımı oku”</p>
  <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''}><span>“Hey Kare” deyince dinle<small>Uygulama açıkken kendiliğinden dinler; dokunmana gerek yok. ${vaWebSpeech()?'Ses tanıma cihazında yapılır.':'Bu cihazda konuşma algılanan kısa parçalar Kare sunucusunda yazıya çevrilir, ses saklanmaz.'}</small>${VA.denied?'<small style="color:#e8365b">Mikrofon izni verilmemiş; telefonun ayarlarından izin ver.</small>':''}</span></label>
- <div class="vawake vaseg"><span>Gelen mesajları sesli oku<small>Uygulama açıkken yeni mesaj gelince okur; ardından “cevap ver …”, “oynat”, “aç” diyebilirsin.</small></span>
+ <div class="vawake vaseg"><span>Gelen mesajları sesli oku<small>Uygulama açıkken yeni mesaj gelince okur, sonra seni dinler: söylediğin cümle cevap olarak gider. “oynat”, “aç”, “sonra” da diyebilirsin.</small></span>
  <div class="vaseg-b" role="radiogroup">${[['full','Kim + mesaj'],['name','Sadece kim'],['off','Kapalı']].map(([v,t])=>`<button role="radio" aria-checked="${vaReadMode()===v}" class="${vaReadMode()===v?'on':''}" data-vread="${v}">${t}</button>`).join('')}</div>
  <div class="vakim" ${vaReadMode()==='off'?'hidden':''}><span class="vakim-l">Kimlerin mesajı okunsun?</span>
  <div class="vaseg-b" role="radiogroup">${[['all','Herkes'],['sel','Seçtiğim kişiler']].map(([v,t])=>`<button role="radio" aria-checked="${vaKimMode()===v}" class="${vaKimMode()===v?'on':''}" data-vkim="${v}">${t}</button>`).join('')}</div>
@@ -175,7 +182,7 @@ function vaSendMsg(cid,name,text,uid){if(uid&&(blocked(uid)||blockedMe(uid))){va
   if(ok!==false){VA.ctx=cid;vaSay('Gönderildi ✓','ok');vaSpeak('Gönderildi');setTimeout(()=>VA.sheet&&close(VA.sheet),1300)}else{vaSay('Gönderilemedi.','err');vaRetry()}})}
 /* "Ayşe'ye sesli mesaj gönder": konuşma bitince (1,5 sn sessizlik ya da 60 sn) kaydı gönderir */
 async function vaVoiceNote(cid,name,uid){vaSpeak(name+' için sesli mesajı dinliyorum. Bitirince sus.');
- let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){vaSay('Mikrofon izni yok.','err');return vaRetry()}
+ let stream;try{stream=await vaMic()}catch(e){vaSay('Mikrofon izni yok.','err');return vaRetry()}
  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported?.(m))||'';const mr=new MediaRecorder(stream,mime?{mimeType:mime}:{});const parts=[];
  const ac=new(window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(stream).connect(an);const buf=new Uint8Array(an.fftSize);
  let spoke=false,quiet=0,cancel=false;const t0=Date.now();VA.sheet?.classList.add('listening');
@@ -185,7 +192,7 @@ async function vaVoiceNote(cid,name,uid){vaSpeak(name+' için sesli mesajı dinl
   const sec=Math.round((Date.now()-t0)/1000),el=VA.sheet?.querySelector('#vaRecT');if(el)el.textContent='Kayıt: '+sec+' sn'+(spoke?'':' — konuş');
   if((spoke&&quiet&&Date.now()-quiet>1600)||Date.now()-t0>60000||(!spoke&&Date.now()-t0>8000))VA.recStop(!spoke)},120);
  mr.ondataavailable=e=>e.data.size&&parts.push(e.data);
- mr.onstop=()=>{clearInterval(iv);stream.getTracks().forEach(t=>t.stop());ac.close?.();VA.sheet?.classList.remove('listening');VA.recStop=null;
+ mr.onstop=()=>{clearInterval(iv);ac.close?.();VA.sheet?.classList.remove('listening');VA.recStop=null;
   const dur=Math.round((Date.now()-t0)/1000-(quiet?(Date.now()-quiet)/1000:0));
   if(cancel||dur<1){vaSay(cancel?'Sesli mesaj iptal edildi.':'Çok kısa.');return vaAct('')}
   const f=new File(parts,'ses.'+((mime||'').includes('mp4')?'m4a':'webm'),{type:(mime||'audio/webm').split(';')[0]});
@@ -245,12 +252,12 @@ function vaWakeStart(){if(!VA.wakeOn||VA.wake||vaBlocked())return;
   try{r.start();vaDot(true)}catch(e){VA.wake=null}return}
  vaWakeServer()}
 async function vaWakeServer(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return;
- let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){VA.denied=true;VA.wakeOn=false;return}
- if(!VA.wakeOn||vaBlocked()){stream.getTracks().forEach(t=>t.stop());return}
+ let stream;try{stream=await vaMic()}catch(e){VA.denied=true;VA.wakeOn=false;return}
+ if(!VA.wakeOn||vaBlocked()){return}
  const ac=new(window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(stream).connect(an);const buf=new Uint8Array(an.fftSize);
  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported?.(m))||'';
  let mr=null,parts=[],t0=0,quiet=0,stopped=false,noise=6;
- const W={stop(){stopped=true;clearInterval(iv);try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}stream.getTracks().forEach(t=>t.stop());ac.close?.();vaDot(false)}};VA.wake=W;vaDot(true);
+ const W={stop(){stopped=true;clearInterval(iv);try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}ac.close?.();vaDot(false)}};VA.wake=W;vaDot(true);
  const send=async blob=>{if(blob.size<3000)return;try{const base=await pushUrl(),tok=await S.api.idToken?.();if(!base||!tok)return;
    const r=await fetch(base+'/stt?w=1',{method:'POST',headers:{authorization:'Bearer '+tok,'content-type':mime||'audio/webm'},body:blob});if(!r.ok){if(r.status===429)VA.cool=Date.now()+60e3;return}
    const h=vaWakeHit((await r.json()).metin||'');if(h&&!stopped&&!VA.busy){W.stop();VA.wake=null;haptic?.();vaStart(h.rest.length>3?h.rest:'')}}catch(e){}};
@@ -319,22 +326,29 @@ async function vaInNext(){vaInCollect();if(!VA.inQ.length||!vaInSpeakable())retu
  if(it.req){VA.inBusy=true;vaInCard(c,from,name,'mesaj isteği',l,it.n);await vaSpeakP(name+' sana mesaj isteği gönderdi');VA.inBusy=false;setTimeout(()=>{if(!VA.inBusy)vaInClose()},6000);return}
  VA.ctx=c.id;VA.inBusy=true;vaInCard(c,from,name,where,l,it.n);
  await vaSpeakP(say);
- /* kısa dinleme: "Hey Kare" demeden komut */
- if(VA.wakeOn&&!VA.denied&&document.visibilityState==='visible'&&!VA.sheet){vaInState('Dinliyorum: “cevap ver …”, “oynat”, “aç”…');vaWakeStop();
-  VA.inCancel=false;let t='';const lp=vaListen(()=>{});VA.inRec=VA.rec;
-  try{t=await Promise.race([lp,new Promise(r=>setTimeout(()=>{try{VA.inRec?.stop?.()}catch(e){}r('')},7000))])}catch(e){}
-  VA.inRec=null;if(VA.inCancel||VA.sheet){VA.inCancel=false;return}
-  t=vaTr(t||'');VA.inBusy=false;
-  if(t){if(vaHasWord(t,['sonra','geç','boşver','kapat','tamam'])&&t.split(' ').length<=2){vaInClose();return}
-   if(vaHasWord(t,['oynat','dinle','çal'])&&t.split(' ').length<=3){vaInClose();return vaPlayLast(c.id)}
-   if(vaHasWord(t,['aç','göster'])&&t.split(' ').length<=2){vaInClose();return go('chat',c.id)}
-   const pc=vaParse(t);if(pc.k!=='?'){vaInClose();return vaStart(t)}}
-  vaInState('');setTimeout(()=>{if(!VA.inBusy)vaInClose()},4000);return}
+ /* okuduktan sonra doğrudan dinle: söylediğin cümle o kişiye cevap olarak gider ("cevap ver" demeye gerek yok).
+    Kısa komutlar ayrıca çalışır: "oynat", "aç", "sonra/geç/kapat". Gönderim yine 3 sn sayaçla ve "iptal" ile durdurulabilir. */
+ if(!VA.denied&&document.visibilityState==='visible'&&!VA.sheet&&!it.req){const first=name.split(' ')[0];
+  vaInState('🎙 Konuş, cevabın '+first+"'e gider… (“oynat”, “aç”, “sonra” da diyebilirsin)");vaWakeStop();vaInCardOn(true);
+  VA.inCancel=false;let t='',heard=false;const lp=vaListen(p=>{if(p){heard=true;if(p!=='●')vaInState('“'+p+'”')}});VA.inRec=VA.rec;
+  const stopper=new Promise(r=>{const t0=Date.now();const iv=setInterval(()=>{const lim=heard?20000:8000;if(Date.now()-t0>lim||VA.inCancel){clearInterval(iv);try{VA.inRec?.stop?.()}catch(e){}setTimeout(()=>r(''),600)}},250);lp.finally(()=>clearInterval(iv))});
+  try{t=await Promise.race([lp,stopper])}catch(e){t=''}
+  VA.inRec=null;vaInCardOn(false);if(VA.inCancel||VA.sheet){VA.inCancel=false;return}
+  const raw=String(t||'').trim();t=vaTr(raw);VA.inBusy=false;
+  if(t){const w=t.split(' ').length;
+   if(w<=2&&vaHasWord(t,['sonra','geç','boşver','kapat','vazgeç','iptal'])){vaInClose();return}
+   if(w<=3&&vaHasWord(t,['oynat','dinle','dinlet','çal'])){vaInClose();return vaPlayLast(c.id)}
+   if(w<=2&&vaHasWord(t,['aç','göster'])){vaInClose();return go('chat',c.id)}
+   /* "cevap ver …/yanıtla …" denirse ön ek atılır; geri kalan her şey cevap metnidir */
+   const reply=raw.replace(/^\s*(cevap\s+ver|yanıtla|cevapla|yaz|de\s*ki)[\s,:]*/i,'').trim();
+   if(reply.replace(/[^\p{L}\p{N}]/gu,'').length>=2){vaInClose();VA.ctx=c.id;return vaStart('cevap ver '+reply)}}
+  vaInState(t?'Anlayamadım. “Cevap ver”e dokunabilirsin.':'Bir şey duymadım.');setTimeout(()=>{if(!VA.inBusy)vaInClose()},5000);return}
  VA.inBusy=false;setTimeout(()=>{if(!VA.inBusy)vaInClose()},6000)}
 function vaInCard(c,from,name,where,l,n){vaInClose();document.querySelector('.mbanner')?.remove();const d=document.createElement('div');d.className='vain';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
  d.innerHTML=`${av(from,40,'no')}<div class="vain-t"><b>${esc(name)}${where?' · '+esc(where):''}${n>1?` <i>${n}</i>`:''}</b><span>${esc(vaPrev(c))}</span><small class="vain-s"></small></div>
  <div class="vain-b">${l.k==='voice'?'<button data-vin="play">Oynat</button>':''}<button data-vin="reply">Cevap ver</button><button data-vin="open">Aç</button><button data-vin="x" aria-label="Kapat">✕</button></div>`;
  d.dataset.cid=c.id;document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'))}
+const vaInCardOn=on=>document.querySelector('.vain')?.classList.toggle('lis',on);
 const vaInState=t=>{const e=document.querySelector('.vain .vain-s');if(e)e.textContent=t};
 function vaInClose(){document.querySelectorAll('.vain').forEach(d=>{d.classList.remove('on');setTimeout(()=>d.remove(),250)})}
 function vaPlayLast(cid){go('chat',cid);let n=0;const t=setInterval(()=>{const bs=[...document.querySelectorAll('.bub.vb[data-play]:not(.me)')];if(bs.length){clearInterval(t);bs[bs.length-1].click()}else if(++n>25)clearInterval(t)},200)}
