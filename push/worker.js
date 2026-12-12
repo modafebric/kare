@@ -111,7 +111,7 @@ async function allowed(env, to, from) {
 }
 
 let LAST_ERR = '', LAST_N = 0, LAST_SKIP = '';
-async function send(env, to, title, body, data, link, chat, from) {
+const foregroundActive = (push, now = Date.now()) => typeof push?.fg?.t === 'number' && push.fg.active === true && Math.abs(now - push.fg.t) < 70e3;\nasync function send(env, to, title, body, data, link, chat, from) {
   /* alıcı hesabı: aynı telefonda birden çok hesap varken bildirime dokununca doğru hesaba geçilsin */
   data = { ...(data || {}), rcp: to };
   const push = await getDoc(env, `users/${to}/priv/push`);
