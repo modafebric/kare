@@ -94,7 +94,7 @@ async function newReelMulti(files,mu0){
   if(e.target.closest('[data-mc-cancel]')){if(rendering){cancelled=true;status.textContent='İşlem iptal ediliyor…';share.disabled=true}else if(uploading){status.textContent='Yükleme sürüyor; tamamlanınca kapatabilirsin.'}else close(s);return}
   if(e.target.closest('[data-mc-share]')){if(rendering||uploading)return;if(!clips.length)return toast('En az bir klip ekle');const duration=mcTotal(clips);if(duration>MC_MAX_TOTAL)return toast('Toplam video süresi 90 saniyeyi geçemez');if(duration<1)return toast('Video en az 1 saniye olmalı');
    rendering=true;cancelled=false;share.disabled=true;status.textContent='Video hazırlanıyor…';const cv=document.createElement('canvas');
-   try{const out=await mcRender(clips,cv,textInput.value,textPosition.value,s.querySelector('#mc-transition').value,p=>{if(!closed)progress.style.width=Math.round(p*75)+'%'},()=>cancelled||closed);
+   try{const out=await mcRender(clips,cv,textInput.value,textPosition.value,s.querySelector('#mc-transition').value,p=>{if(!closed)progress.style.width=Math.round(p*75)+'%'},()=>cancelled||closed);cv.width=0;cv.height=0;
     if(closed)return;
     if(!out){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
     if(cancelled){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
@@ -105,7 +105,7 @@ async function newReelMulti(files,mu0){
     if(uploaded.type!=='video')throw new Error('Video sunucuya yüklenemedi.');
     const m=mu?await uploadMusic(mu):null;if(closed||cancelled)return;const cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
     notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Klip paylaşıldı');
-   }catch(er){console.warn('KARE multi-clip:',er);if(!closed){err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}}
+   }catch(er){cv.width=0;cv.height=0;console.warn('KARE multi-clip:',er);if(!closed){err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}}
   }
  });
  s.addEventListener('change',e=>{const speed=e.target.closest('[data-mc-speed]');if(speed){const i=+speed.dataset.mcSpeed,c=clips[i];if(!c?.isV)return;c.speed=[.5,1,2].includes(Number(speed.value))?Number(speed.value):1;active=i;paint();return}const a=e.target.closest('[data-mc-start],[data-mc-end]');if(!a)return;const i=+(a.dataset.mcStart??a.dataset.mcEnd),c=clips[i];if(!c)return;let v=Math.max(0,Math.min(c.d,Number(a.value)||0));if(a.hasAttribute('data-mc-start'))c.s=Math.min(v,c.e-1);else c.e=Math.max(v,c.s+1);if(c.e>c.d)c.e=c.d;if(c.e-c.s<1)c.s=Math.max(0,c.e-1);paint()});
