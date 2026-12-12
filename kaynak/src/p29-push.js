@@ -8,7 +8,9 @@ const PLOG_K='kare-pushlog';
 function plogAdd(o){try{const l=JSON.parse(localStorage.getItem(PLOG_K)||'[]');l.unshift({...o,at:Date.now()});localStorage.setItem(PLOG_K,JSON.stringify(l.slice(0,15)))}catch(e){}}
 async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plogAdd({b:body,r:{neden:'adres-yok'}});if(!S.api.idToken)return;const t=await S.api.idToken();if(!t)return plogAdd({b:body,r:{neden:'oturum-yok'}});
  const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
- const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
+ const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j});
+ /* tanılama: mesaj bildiriminin sonucu (içerik yok, yalnızca neden) */
+ try{if(body.t==='msg'&&window.Sentry&&!window.KARE_MOCK&&(window.__pdiag=(window.__pdiag||0)+1)<=4)Sentry.captureMessage('bildirim-sonucu: '+(j.neden||j.gonderilen||'?'),{level:'info',extra:{s:r.status,...j}})}catch(e){}}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
 const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',acik:'Uygulama açık olduğu için telefon bildirimi gösterilmedi',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
 function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
  const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme',react:'Mesaj tepkisi'};

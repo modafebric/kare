@@ -722,7 +722,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.1<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3006,7 +3006,9 @@ const PLOG_K='kare-pushlog';
 function plogAdd(o){try{const l=JSON.parse(localStorage.getItem(PLOG_K)||'[]');l.unshift({...o,at:Date.now()});localStorage.setItem(PLOG_K,JSON.stringify(l.slice(0,15)))}catch(e){}}
 async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plogAdd({b:body,r:{neden:'adres-yok'}});if(!S.api.idToken)return;const t=await S.api.idToken();if(!t)return plogAdd({b:body,r:{neden:'oturum-yok'}});
  const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
- const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
+ const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j});
+ /* tanılama: mesaj bildiriminin sonucu (içerik yok, yalnızca neden) */
+ try{if(body.t==='msg'&&window.Sentry&&!window.KARE_MOCK&&(window.__pdiag=(window.__pdiag||0)+1)<=4)Sentry.captureMessage('bildirim-sonucu: '+(j.neden||j.gonderilen||'?'),{level:'info',extra:{s:r.status,...j}})}catch(e){}}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
 const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',acik:'Uygulama açık olduğu için telefon bildirimi gösterilmedi',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
 function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
  const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme',react:'Mesaj tepkisi'};
@@ -3712,7 +3714,7 @@ const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
 /* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
    iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
 VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
-function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'18.0'}})}catch(e){}}
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'18.1'}})}catch(e){}}
 function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
  /* iPhone ana ekran uygulamasında, uygulama açıldıktan sonra hiç dokunulmadıysa ses çıkmaz: okumayı ilk dokunuşa bırak */
  if(VA_IOS&&!VA.ttsOk){if(VA.pend){const o=VA.pend;VA.pend=null;o.done?.(false)}VA.pend={t,done};clearTimeout(VA.pendT);vaInState('🔊 Ekrana dokun, okuyayım');
@@ -3962,7 +3964,7 @@ async function vaInNext(){vaInCollect();if(!VA.inQ.length||!vaInSpeakable())retu
    if(reply.replace(/[^\p{L}\p{N}]/gu,'').length>=2){vaInClose();VA.ctx=c.id;return vaStart('cevap ver '+reply)}}
   vaInState(t?'Anlayamadım. “Cevap ver”e dokunabilirsin.':'Bir şey duymadım.');setTimeout(()=>{if(!VA.inBusy)vaInClose()},5000);return}
  VA.inBusy=false;setTimeout(()=>{if(!VA.inBusy)vaInClose()},6000)}
-function vaInCard(c,from,name,where,l,n){vaInClose();document.querySelector('.mbanner')?.remove();const d=document.createElement('div');d.className='vain';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
+function vaInCard(c,from,name,where,l,n){vaInClose();document.querySelector('.mbanner')?.remove();vaClearSysNotif(c.id);const d=document.createElement('div');d.className='vain';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
  d.innerHTML=`${av(from,40,'no')}<div class="vain-t"><b>${esc(name)}${where?' · '+esc(where):''}${n>1?` <i>${n}</i>`:''}</b><span>${esc(vaPrev(c))}</span><small class="vain-s"></small></div>
  <div class="vain-b">${l.k==='voice'?'<button data-vin="play">Oynat</button>':''}<button data-vin="reply">Cevap ver</button><button data-vin="open">Aç</button><button data-vin="x" aria-label="Kapat">✕</button></div>`;
  d.dataset.cid=c.id;document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'))}
@@ -3977,7 +3979,7 @@ setInterval(()=>{vaInCollect();vaInNext()},1200);
 /* iPhone/Safari: sesli okuma ilk kez bir dokunuşla başlatılmazsa sonradan gelen okumalar sessiz kalır; ilk dokunuşta sessizce kilidi aç */
 (()=>{const un=e=>{try{if(!('speechSynthesis' in window))return;
   if(VA.pend){if(e?.target?.closest?.('[data-vin]'))return;const p=VA.pend;VA.pend=null;clearTimeout(VA.pendT);VA.tap=true;try{vaTTSNow(p.t,p.done)}finally{VA.tap=false}return}
-  if(!VA.ttsOk&&!VA.unlocking){VA.unlocking=true;const u=new SpeechSynthesisUtterance('Kare');u.volume=0;u.rate=2;u.lang='tr-TR';u.onstart=()=>{VA.ttsOk=true};u.onend=u.onerror=()=>{VA.unlocking=false};setTimeout(()=>{VA.unlocking=false},3000);speechSynthesis.speak(u)}}catch(e){}};
+  if(!VA.unlockTried){VA.unlockTried=true;VA.ttsOk=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u)}}catch(e){}};
  ['touchend','click','keydown','pointerup'].forEach(ev=>window.addEventListener(ev,un,{capture:true,passive:true}))})();
 
 /* Okuma açıkken uygulamanın üst bildirimi çıkmasın; tek bildirim alttaki okuma kartı olsun */
@@ -3989,6 +3991,9 @@ setInterval(()=>{try{if(!ME()||!S.api?.setFg)return;const vis=document.visibilit
  const sel=vaKimSel();const key=on?JSON.stringify(sel||'all'):'';const n=Date.now();
  if(key!==VA.fgKey||(on&&n-VA.fgAt>40000)){VA.fgKey=key;VA.fgAt=n;S.api.setFg(on?{t:n,all:!sel,sel:(sel||[]).slice(0,60)}:null).catch(()=>{})}}catch(e){}},2500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&VA.fgKey&&S.api?.setFg){VA.fgKey='';S.api.setFg(null).catch(()=>{})}});
+
+/* aynı mesajın telefon bildirimi zaten geldiyse kaldır: tek bildirim kalsın */
+function vaClearSysNotif(cid){try{navigator.serviceWorker?.ready?.then(r=>r.getNotifications?.()).then(ns=>(ns||[]).forEach(n=>{if(n.tag===cid||n.data?.c===cid)n.close()})).catch(()=>{})}catch(e){}}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;
