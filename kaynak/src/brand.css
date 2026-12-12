@@ -115,3 +115,5 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 .vawake{display:flex;gap:8px;align-items:flex-start;text-align:left;font-size:13.5px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .vawake small,.vanote{display:block;color:var(--mute);font-size:12px;margin-top:2px}.vanote{margin-top:10px}
 .vawake input{accent-color:#e8541f;margin-top:2px}
+[data-act="voice"].vaon{position:relative}
+[data-act="voice"].vaon::after{content:'';position:absolute;top:9px;right:8px;width:7px;height:7px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 2px var(--bg)}

@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 16.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.0<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3648,10 +3648,10 @@ const VA_IC='<svg class="i" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M
 function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="vawave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
  <p class="vatext" id="vaText">Dinliyorum…</p><div id="vaAct"></div>
  <p class="vahint">Örnek: “Ayşe'ye mesaj gönder akşam geliyorum” · “Mert'i ara” · “Zeynep'i görüntülü ara” · “bildirimleri aç”</p>
- <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''} ${vaWebSpeech()?'':'disabled'}> Uygulama açıkken “Hey Kare” deyince dinle${vaWebSpeech()?'':'<small>Bu cihazda tarayıcı sürekli dinlemeye izin vermiyor.</small>'}</label>
+ <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''}> “Hey Kare” deyince dinle<small>Uygulama açıkken kendiliğinden dinler; dokunmana gerek yok. ${vaWebSpeech()?'Ses tanıma cihazında yapılır.':'Bu cihazda konuşma algılanan kısa parçalar Kare sunucusunda yazıya çevrilir, ses saklanmaz.'}</small>${VA.denied?'<small style="color:#e8365b">Mikrofon izni verilmemiş; telefonun ayarlarından izin ver.</small>':''}</label>
  <small class="vanote">Uygulama kapalıyken dinleme şu an mümkün değil; bu, iPhone ve Android uygulamalarında ayrıca eklenmeli.</small></div>`);
- s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey'),VA.wakeOn?'1':'');VA.wakeOn?vaWakeStart():vaWakeStop()});
- VA.sheet=s;const ob=new MutationObserver(()=>{if(!s.isConnected||s.classList.contains('out')){ob.disconnect();VA.rec?.stop?.();VA.sheet=null;VA.busy=false;if(VA.wakeOn)setTimeout(vaWakeStart,600)}});ob.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey'),VA.wakeOn?'1':'0');VA.wakeOn?vaWakeStart():vaWakeStop()});
+ VA.sheet=s;const ob=new MutationObserver(()=>{if(!s.isConnected||s.classList.contains('out')){ob.disconnect();VA.rec?.stop?.();VA.sheet=null;VA.busy=false;clearInterval(vaTimer);if(VA.wakeOn)setTimeout(vaWakeStart,600)}});ob.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  return s}
 const vaSay=(t,cls='')=>{const e=VA.sheet?.querySelector('#vaText');if(e){e.textContent=t;e.className='vatext '+cls}};
 const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
@@ -3707,15 +3707,45 @@ document.addEventListener('click',e=>{
   vaListen(p=>p&&p!=='●'?vaSay(p):0).then(t=>{VA.sheet?.classList.remove('listening');VA.busy=false;if(t)vaDo({k:'msg',text:t},uid);else{vaSay('Bir şey duyamadım.','err');vaRetry()}}).catch(()=>{VA.busy=false;vaSay('Ses anlaşılamadı.','err');vaRetry()})}
 },true);
 
-/* ---- "Hey Kare": yalnızca uygulama açık ve ön plandayken, tarayıcının sürekli tanıması varsa ---- */
-function vaWakeStart(){if(!VA.wakeOn||!vaWebSpeech()||VA.wake||VA.busy||document.visibilityState!=='visible'||!ME())return;
- const r=new(SRC())();VA.wake=r;r.lang='tr-TR';r.continuous=true;r.interimResults=true;
- r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=vaTr(e.results[i][0].transcript),m=t.match(/(?:hey|hi|hay)\s*kare\b(.*)$/);if(m&&e.results[i].isFinal){vaWakeStop();const rest=m[1].trim();haptic?.();vaStart(rest.length>3?rest:'');return}}};
- r.onend=()=>{VA.wake=null;if(VA.wakeOn&&!VA.busy)setTimeout(vaWakeStart,800)};r.onerror=e=>{if(e.error==='not-allowed'){VA.wakeOn=false;ls.set(accountSettingKey('kare-hey'),'')}};
- try{r.start()}catch(e){VA.wake=null}}
-function vaWakeStop(){try{VA.wake?.abort?.()}catch(e){}VA.wake=null}
-document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?setTimeout(vaWakeStart,500):vaWakeStop());
-setTimeout(()=>{VA.wakeOn=!!ls.get(accountSettingKey('kare-hey'));if(VA.wakeOn)vaWakeStart()},3000);
+/* ---- "Hey Kare": uygulama açık ve ön plandayken kendiliğinden dinler (dokunmaya gerek yok) ----
+   Varsayılan açık; asistan ekranından kapatılabilir. Kamera, arama ve sesli mesaj kaydı sırasında durur.
+   Tarayıcıda ses tanıma varsa (Android Chrome, iPhone Safari sekmesi) cihazın kendi tanıması kullanılır.
+   Yoksa (iPhone ana ekran uygulaması, uygulama içi WebView) yalnızca konuşma algılanan kısa parçalar sunucuya
+   gönderilir, "Hey Kare" ile başlamıyorsa atılır; ses saklanmaz. */
+const vaBlocked=()=>!!(CALL||document.querySelector('.camwrap,.cam')||(typeof rec!=='undefined'&&rec)||VA.busy||document.visibilityState!=='visible'||!ME());
+const VA_WAKE_RE=/(?:^|\s)(?:hey|hi|hay|ey|hei)\s*(?:kare|kar[ae]|care)\b(.*)$/;
+function vaWakeHit(t){const m=vaTr(t).match(VA_WAKE_RE);return m?{rest:m[1].trim()}:null}
+function vaDot(on){document.querySelectorAll('[data-act="voice"]').forEach(b=>b.classList.toggle('vaon',!!on))}
+function vaWakeStart(){if(!VA.wakeOn||VA.wake||vaBlocked())return;
+ if(vaWebSpeech()){const r=new(SRC())();VA.wake=r;r.lang='tr-TR';r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const h=vaWakeHit(e.results[i][0].transcript);if(h&&(e.results[i].isFinal||h.rest.length>12)){vaWakeStop();haptic?.();vaStart(h.rest.length>3?h.rest:'');return}}};
+  r.onend=()=>{VA.wake=null;vaDot(false);if(VA.wakeOn)setTimeout(vaWakeStart,700)};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){VA.denied=true;VA.wakeOn=false}};
+  try{r.start();vaDot(true)}catch(e){VA.wake=null}return}
+ vaWakeServer()}
+async function vaWakeServer(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return;
+ let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){VA.denied=true;VA.wakeOn=false;return}
+ if(!VA.wakeOn||vaBlocked()){stream.getTracks().forEach(t=>t.stop());return}
+ const ac=new(window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(stream).connect(an);const buf=new Uint8Array(an.fftSize);
+ const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported?.(m))||'';
+ let mr=null,parts=[],t0=0,quiet=0,stopped=false,noise=6;
+ const W={stop(){stopped=true;clearInterval(iv);try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}stream.getTracks().forEach(t=>t.stop());ac.close?.();vaDot(false)}};VA.wake=W;vaDot(true);
+ const send=async blob=>{if(blob.size<3000)return;try{const base=await pushUrl(),tok=await S.api.idToken?.();if(!base||!tok)return;
+   const r=await fetch(base+'/stt?w=1',{method:'POST',headers:{authorization:'Bearer '+tok,'content-type':mime||'audio/webm'},body:blob});if(!r.ok){if(r.status===429)VA.cool=Date.now()+60e3;return}
+   const h=vaWakeHit((await r.json()).metin||'');if(h&&!stopped&&!VA.busy){W.stop();VA.wake=null;haptic?.();vaStart(h.rest.length>3?h.rest:'')}}catch(e){}};
+ const iv=setInterval(()=>{if(stopped)return;if(vaBlocked()||!VA.wakeOn){W.stop();VA.wake=null;return}
+  an.getByteTimeDomainData(buf);let pk=0;for(const v of buf)pk=Math.max(pk,Math.abs(v-128));
+  if(!mr){noise=noise*0.98+Math.min(pk,30)*0.02;
+   if(pk>Math.max(12,noise*2.2)&&!(VA.cool>Date.now())){parts=[];mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{});mr.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    const m0=mr;m0.onstop=()=>send(new Blob(parts,{type:mime||'audio/webm'}));m0.start(200);t0=Date.now();quiet=0}}
+  else{const loud=pk>Math.max(10,noise*1.8);if(loud)quiet=0;else quiet=quiet||Date.now();
+   /* "Hey Kare ..." kısa bir cümle: 0,9 sn sessizlik ya da 5 sn sonunda parça kapanır */
+   if((quiet&&Date.now()-quiet>900)||Date.now()-t0>5000){const m0=mr;mr=null;try{m0.stop()}catch(e){}}}},100)}
+function vaWakeStop(){try{VA.wake?.abort?VA.wake.abort():VA.wake?.stop?.()}catch(e){}VA.wake=null;vaDot(false)}
+document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?setTimeout(vaWakeStart,600):vaWakeStop());
+/* kamera/arama/kayıt bitince yeniden başlat */
+setInterval(()=>{if(VA.wakeOn&&!VA.wake&&!vaBlocked())vaWakeStart()},4000);
+setTimeout(()=>{const v=ls.get(accountSettingKey('kare-hey'));VA.wakeOn=v!=='0';vaWakeStart()},2500);
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;

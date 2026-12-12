@@ -407,17 +407,19 @@ async function welcomeNew(env) {
 
 /* ---------- Kare sesli asistan: konuşmayı yazıya çevirir (Cloudflare Workers AI, Whisper) ----------
    iPhone'da ana ekrana eklenmiş uygulamada tarayıcının ses tanıması yok; uygulama sesi kaydedip buraya yollar.
-   Yalnızca giriş yapmış kullanıcılar, kişi başı saatte 60 istek, en fazla ~30 sn ses. Ses saklanmaz. */
+   Yalnızca giriş yapmış kullanıcılar; komut için saatte 60, "Hey Kare" dinlemesi için saatte 400 kısa parça. Ses saklanmaz. */
 const STT_RL = new Map();
 async function stt(req, env, origin) {
   let uid;
   try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
   if (!env.AI) return json({ hata: 'kapali' }, 503, origin);
-  const now = Date.now(), w = (STT_RL.get(uid) || []).filter((t) => now - t < 36e5);
-  if (w.length >= 60) return json({ hata: 'sinir' }, 429, origin);
-  w.push(now); STT_RL.set(uid, w);
+  /* w=1: "Hey Kare" dinlemesi — kısa parçalar, ayrı ve daha geniş kota */
+  const wake = new URL(req.url).searchParams.get('w') === '1', key = (wake ? 'w:' : 'c:') + uid, lim = wake ? 400 : 60;
+  const now = Date.now(), w = (STT_RL.get(key) || []).filter((t) => now - t < 36e5);
+  if (w.length >= lim) return json({ hata: 'sinir' }, 429, origin);
+  w.push(now); STT_RL.set(key, w);
   const buf = new Uint8Array(await req.arrayBuffer());
-  if (!buf.length || buf.length > 1_500_000) return json({ hata: 'boyut' }, 413, origin);
+  if (!buf.length || buf.length > (wake ? 300_000 : 1_500_000)) return json({ hata: 'boyut' }, 413, origin);
   let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
   b64 = btoa(b64);
   try {
