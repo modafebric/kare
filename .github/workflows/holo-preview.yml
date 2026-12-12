@@ -18,4 +18,6 @@ jobs:
       - name: Kanalı sil
         env:
           P: ${{ steps.auth.outputs.project_id }}
-        run: firebase hosting:channel:delete holo --site kare-sosyal --project "$P" --force
+        run: |
+          echo '{"hosting":{"site":"kare-sosyal","public":"."}}' > firebase.json
+          firebase hosting:channel:delete holo --site kare-sosyal --project "$P" --force
