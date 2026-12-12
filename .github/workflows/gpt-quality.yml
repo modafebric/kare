@@ -6,15 +6,12 @@ on:
     branches: ['gpt/**', 'gpt-*']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build-and-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -29,16 +26,6 @@ jobs:
         run: python3 kaynak/check_dupes.py
       - name: Verify compiled files are not committed by CI
         run: git status --short
-      - name: Commit generated site files to this PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'gpt/multiclip-lifecycle-safari' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add app.js app.css index.html sw.js
-          if ! git diff --cached --quiet; then
-            git commit -m 'Build generated KARE site files'
-            git push origin HEAD:${{ github.event.pull_request.head.ref }}
-          fi
       - name: Upload generated site files for release review
         uses: actions/upload-artifact@v4
         with:
