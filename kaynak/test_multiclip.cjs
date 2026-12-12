@@ -86,7 +86,7 @@ vm.runInContext(snippets.join('\n')+'\nthis.api={mcFmt,mcIsVideo,mcLoadClip,mcRe
  assert.equal(a.mcMime(),'','desteklenmeyen MIME zorla seçilmemeli');
 
  assert.equal(a.mcTotal([{s:0,e:4,isV:true,speed:2},{s:0,e:3,isV:false}]),5,'hız ayarı toplam oynatma süresine yansıtılmalı');
- assert.equal(a.mcTotal([{s:0,e:4,isV:true,speed:.1},{s:1,e:4,isV:true,speed:4}]),14,'oynatma hızı 0.5x–2x aralığında sınırlandırılmalı');
+ assert.equal(a.mcTotal([{s:0,e:4,isV:true,speed:.1},{s:1,e:4,isV:true,speed:4}]),9.5,'oynatma hızı 0.5x–2x aralığında sınırlandırılmalı');
 
  const drawCalls=[],fakeCtx={drawImage:(...args)=>drawCalls.push(args)};
  const source={videoWidth:100,videoHeight:200};
