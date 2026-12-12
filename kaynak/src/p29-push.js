@@ -9,11 +9,12 @@ function plogAdd(o){try{const l=JSON.parse(localStorage.getItem(PLOG_K)||'[]');l
 async function pushPing(body){let u=null;try{u=await pushUrl();if(!u)return plogAdd({b:body,r:{neden:'adres-yok'}});if(!S.api.idToken)return;const t=await S.api.idToken();if(!t)return plogAdd({b:body,r:{neden:'oturum-yok'}});
  const r=await fetch(u+'/n',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
  const j=await r.json().catch(()=>({}));plogAdd({b:body,s:r.status,r:j})}catch(e){plogAdd({b:body,r:{neden:'ag',hata:String(e?.message||e).slice(0,80)}})}}
-const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
+const PLOG_TXT={ok:'Gönderildi',sohbette:'Alıcı sohbetteydi, bildirim gerekmedi','cihaz-yok':'Alıcının kayıtlı cihazı yok (bildirimleri açmamış)',engel:'Engel ya da sessize alma',sessiz:'Alıcı sohbeti sessize almış',saat:'Telefon saati yanlış',fcm:'Google reddetti','belge-yok':'Kayıt bulunamadı',tekrar:'Zaten gönderilmişti',acik:'Uygulama açık olduğu için telefon bildirimi gösterilmedi',tur:'Geçersiz istek',istek:'Geçersiz istek','adres-yok':'Sunucu adresi yok','oturum-yok':'Oturum yok',ag:'Sunucuya ulaşılamadı'};
 function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||'[]')}catch(e){}
  const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme',react:'Mesaj tepkisi'};
  sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wplog"]'))return;e.preventDefault();e.stopPropagation();pushLogSheet()},true);
+const pushForegroundState=(voice,visible,now=Date.now())=>visible?{...(voice&&typeof voice==='object'?voice:{}),t:now,active:true}:null;
 function pushApi(api){if(!api.idToken)return api;
  /* API imzaları p2-api.js ile aynı tutulmalı. Önceki sürüm notify/sendMsg/callCreate/react
     argümanlarını yanlış sırada okuyordu; Firestore yazılıyor ama push sunucusuna hiç haber gitmiyordu. */
@@ -26,6 +27,15 @@ function pushApi(api){if(!api.idToken)return api;
  wrap('callCreate',id=>typeof id==='string'?{t:'call',id}:null);
  /* react(cid,mid,emoji) */
  wrap('react',(r,cid,mid,em)=>em&&typeof cid==='string'&&typeof mid==='string'?{t:'react',c:cid,m:mid}:null);
+ /* Ön planda aynı olayı hem işletim sistemi push'ı hem uygulama içi bildirim olarak gösterme.
+    setFg mevcut sesli-okuma tercihlerini korur; active yalnızca uygulamanın görünür olduğunu belirtir. */
+ if(typeof api.setFg==='function'){
+  const writeFg=api.setFg.bind(api);let voiceState=null,activeAt=0;
+  api.setFg=v=>{voiceState=v&&typeof v==='object'?{...v}:null;const visible=document.visibilityState==='visible';if(!visible){activeAt=0;return writeFg(null)}activeAt=Date.now();return writeFg(pushForegroundState(voiceState,true,activeAt))};
+  const syncForeground=()=>{if(!ME())return;const visible=document.visibilityState==='visible';if(!visible){if(activeAt){activeAt=0;writeFg(null).catch(()=>{})}return}const now=Date.now();if(now-activeAt<20000)return;activeAt=now;writeFg(pushForegroundState(voiceState,true,now)).catch(()=>{})};
+  syncForeground();setInterval(syncForeground,10000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){activeAt=0;writeFg(null).catch(()=>{})}else{activeAt=0;syncForeground()}});
+ }
  return api}
 
 /* ---------- web anlık bildirimleri (iPhone'da Ana Ekran'a eklenmiş Kare, Android/masaüstü tarayıcı) ---------- */

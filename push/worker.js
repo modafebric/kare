@@ -111,10 +111,13 @@ async function allowed(env, to, from) {
 }
 
 let LAST_ERR = '', LAST_N = 0, LAST_SKIP = '';
+const foregroundActive = (push, now = Date.now()) => typeof push?.fg?.t === 'number' && push.fg.active === true && Math.abs(now - push.fg.t) < 70e3;
 async function send(env, to, title, body, data, link, chat, from) {
   /* alıcı hesabı: aynı telefonda birden çok hesap varken bildirime dokununca doğru hesaba geçilsin */
   data = { ...(data || {}), rcp: to };
   const push = await getDoc(env, `users/${to}/priv/push`);
+  /* Uygulama görünür ve aktifse uygulama içi bildirim yeterli; işletim sistemi push'ı gönderme. */
+  if (foregroundActive(push)) { LAST_SKIP = 'acik'; return 0; }
   /* alıcı şu an bu sohbetin içindeyse bildirim gönderme */
   if (chat && push?.in?.c === chat && Date.now() - (push.in.t || 0) < 90e3) { LAST_SKIP = 'sohbette'; return 0; }
   /* alıcı uygulamayı açık tutuyor ve gelen mesajları sesli okuma açık: uygulama içi kart yeterli, telefon bildirimi gönderme */

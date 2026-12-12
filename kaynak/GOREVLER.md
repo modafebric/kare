@@ -6,6 +6,7 @@ Aynı dosyada aynı anda iki kişi çalışmasın; dosya adları parantez içind
 ## GPT
 - [ ] GPT — **Çok klipli Reels yaşam döngüsü ve iOS Safari dayanıklılığı:** iptal/kapanma yarışlarını, MediaRecorder/seek zaman aşımını, arka plan render davranışını ve çıktı MIME doğrulamasını güvenli hale getir; regresyon testleri ekle. (`kaynak/src/p26-multiclip.js`, `kaynak/test_multiclip.cjs`)
 - [x] GPT — **Bildirim gönderim zinciri:** API kancalarının gerçek `notify/sendMsg/callCreate/react` imzalarıyla eşleşmesini sağla; Web Push deneme sayacında abonelikleri de say. (`kaynak/src/p29-push.js`, `push/worker.js`)
+- [x] GPT — **Ön planda çift bildirim:** uygulama açıkken aynı olayın hem işletim sistemi push'ı hem uygulama içi bildirim olarak iki kez görünmesini önle; ön plan varlığını zaman aşımıyla sunucuya bildir, uygulama arka plana geçince push'ı yeniden etkinleştir. (`kaynak/src/p29-push.js`, `push/worker.js`, `kaynak/test_push_foreground.cjs`)
 - [x] GPT **Çift tanım denetimi:** kaynak/src/p*.js dosyalarında aynı global function/const/let/class adının tekrar tanımlanmasını CI'da yakala. (`kaynak/check_dupes.py`, `.github/workflows/gpt-quality.yml`)
 - [x] **Cihazdaki ayarlar hesaba özel olsun:** son aramalar, akış türü (`kare-feed`) ve ekran süresi
       (zaman yönetimi) aynı telefondaki tüm hesaplar arasında paylaşılıyor. localStorage anahtarlarına
