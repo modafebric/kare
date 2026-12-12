@@ -4,14 +4,16 @@ on:
     branches: [main]
   push:
     branches: ['gpt/**', 'gpt-*']
-  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-and-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -24,5 +26,35 @@ jobs:
         run: node --check app.js
       - name: Check duplicate top-level declarations
         run: python3 kaynak/check_dupes.py
-      - name: Verify compiled files are not committed by CI
+      - name: Test multi-clip media lifecycle helpers
+        run: node kaynak/test_multiclip.cjs
+      - name: Commit generated site files to the task branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$TARGET_BRANCH" in
+            gpt/*|gpt-*) ;;
+            *) echo "Refusing to write outside a GPT task branch: $TARGET_BRANCH"; exit 1 ;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.js app.css index.html sw.js
+          if ! git diff --cached --quiet; then
+            git commit -m "build: regenerate compiled KARE site"
+            git push origin "HEAD:$TARGET_BRANCH"
+          else
+            echo "Generated site files are already current."
+          fi
+      - name: Verify generated files are clean
         run: git status --short
+      - name: Upload generated site files for release review
+        uses: actions/upload-artifact@v4
+        with:
+          name: kare-generated-site
+          path: |
+            app.js
+            app.css
+            index.html
+            sw.js
+          if-no-files-found: error
