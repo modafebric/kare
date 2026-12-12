@@ -22,8 +22,8 @@ function mcAudio(clips,stream){try{const AC=window.AudioContext||window.webkitAu
  clips.forEach(c=>{if(!c.isV||!c.asset)return;try{if(!c.asset._mcSrc){c.asset._mcSrc=ctx.createMediaElementSource(c.asset)}c.asset._mcSrc.connect(dest);c.asset.muted=false;c.asset.volume=1}catch(e){console.warn('KARE multi-clip audio:',e)}});
  ctx.resume?.().catch(()=>{});dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));return{close(){clips.forEach(c=>{try{c.asset?._mcSrc?.disconnect()}catch(_){}});dest.stream.getTracks().forEach(t=>t.stop())}}}catch(e){console.warn('KARE multi-clip audio:',e);return null}}
 async function mcRender(clips,canvas,text,textPosition,transition,onProgress,isCancelled){
- const W=720,H=1280,ctx=canvas.getContext('2d',{alpha:false});canvas.width=W;canvas.height=H;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
- if(!window.MediaRecorder||typeof canvas.captureStream!=='function')throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');const stream=canvas.captureStream(MC_FPS);if(!stream)throw new Error('Bu tarayıcı video akışı oluşturamadı.');const mime=mcMime(),AU=mcAudio(clips,stream);
+ const W=720,H=1280,ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Bu cihazda video tuvali açılamadı.');canvas.width=W;canvas.height=H;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ if(!window.MediaRecorder||typeof canvas.captureStream!=='function')throw new Error('Bu tarayıcı video oluşturmayı desteklemiyor.');const stream=canvas.captureStream(MC_FPS);if(!stream||!stream.getVideoTracks?.().length){stream?.getTracks?.().forEach(t=>t.stop());throw new Error('Bu tarayıcı video akışı oluşturamadı.');}const mime=mcMime(),AU=mcAudio(clips,stream);
  let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000})}catch(e){AU?.close();stream.getTracks().forEach(t=>t.stop());throw new Error('Bu cihazda video kaydı başlatılamadı.')}
  const chunks=[];rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
  let recError=null;const stopped=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=()=>{recError=new Error('Video kaydı sırasında hata oluştu')}});
@@ -66,15 +66,15 @@ async function newReelMulti(files,mu0){
  if(files.some(f=>tooBig(f)))return toast('Bir dosya çok büyük (en fazla 95 MB).');
  const clips=[];for(const f of files){try{clips.push(await mcLoadClip(f))}catch(e){toast(e.message)}}
  if(!clips.length)return;
- let mu=mu0||null,cancelled=false,rendering=false,uploading=false;
+ let mu=mu0||null,cancelled=false,rendering=false,uploading=false,closed=false;
  const opts={hl:false,nc:false};
  const s=sheet('Çok klipli Klipler',mcEditorMarkup(clips));
  const pv=s.querySelector('#mc-preview'),im=s.querySelector('#mc-image'),list=s.querySelector('#mc-list'),totalEl=s.querySelector('#mc-total'),count=s.querySelector('#mc-count'),status=s.querySelector('#mc-status'),share=s.querySelector('[data-mc-share]'),progress=s.querySelector('#mc-progress');
- const cleanup=()=>{cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load()}if(im){im.removeAttribute('src')}clips.forEach(mcReleaseClip);clips._ac?.close?.().catch(()=>{})};
+ const cleanup=()=>{if(closed)return;closed=true;cancelled=true;if(pv){pv.pause();pv.removeAttribute('src');pv.load();pv.onloadedmetadata=null}if(im)im.removeAttribute('src');clips.forEach(mcReleaseClip);const ac=clips._ac;if(ac&&ac.state!=='closed')ac.close?.().catch(()=>{})};
  s.onclose=cleanup;
  const preview=()=>{const c=clips[active];if(!c)return;pv.pause();if(c.isV){im.hidden=true;pv.hidden=false;try{pv.playbackRate=c.speed||1}catch(_){}if(pv.src!==c.url){pv.src=c.url;pv.onloadedmetadata=()=>{try{pv.currentTime=c.s}catch(_){}try{pv.playbackRate=c.speed||1}catch(_){}pv.play().catch(()=>{})};pv.load()}else{try{pv.currentTime=c.s}catch(_){}pv.play().catch(()=>{})}}else{pv.hidden=true;im.hidden=false;im.src=c.url}};
  let active=0;pv.addEventListener('timeupdate',()=>{const c=clips[active];if(c?.isV&&pv.currentTime>=c.e-.06){try{pv.currentTime=c.s;pv.play().catch(()=>{})}catch(_){}}});
- const paint=()=>{list.innerHTML=clips.map((c,i)=>`<div class="mc-row ${i===active?'on':''}" data-mc-row="${i}" draggable="true">
+ const paint=()=>{if(closed)return;list.innerHTML=clips.map((c,i)=>`<div class="mc-row ${i===active?'on':''}" data-mc-row="${i}" draggable="true">
   <button type="button" class="mc-drag" data-mc-drag="${i}" aria-label="Sürükleyerek sırala">⋮⋮</button><button type="button" class="mc-thumb" data-mc-select="${i}">${c.isV?'<span>▶</span>':`<img src="${c.url}" alt="">`}<small>${i+1}</small></button>
   <div class="mc-detail"><b>${esc(c.f.name||('Klip '+(i+1)))}</b><small>${c.isV?'Video':'Fotoğraf'} · ${(c.e-c.s).toFixed(1)} sn${c.isV?' · '+(c.speed||1)+'x':''}</small>
    ${c.isV?`<div class="mc-range"><label>Başlangıç <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.s.toFixed(1)}" data-mc-start="${i}"></label><label>Bitiş <input type="number" min="0" max="${c.d.toFixed(1)}" step=".1" value="${c.e.toFixed(1)}" data-mc-end="${i}"></label></div><label class="mc-speed">Hız <select data-mc-speed="${i}" aria-label="${i+1}. klip hızı"><option value="0.5" ${c.speed===.5?'selected':''}>0.5x</option><option value="1" ${c.speed===1?'selected':''}>1x</option><option value="2" ${c.speed===2?'selected':''}>2x</option></select></label>`:'<small>Fotoğraf süresi: 3 sn</small>'}
@@ -89,21 +89,23 @@ async function newReelMulti(files,mu0){
   const up=e.target.closest('[data-mc-up]'),dn=e.target.closest('[data-mc-down]'),rm=e.target.closest('[data-mc-remove]');
   if((up||dn||rm||e.target.closest('[data-mc-add]'))&&(rendering||uploading))return;if(up||dn){const i=+(up||dn).dataset[up?'mcUp':'mcDown'],j=i+(up?-1:1);if(j<0||j>=clips.length)return;[clips[i],clips[j]]=[clips[j],clips[i]];active=j;paint();return}
   if(rm){const i=+rm.dataset.mcRemove;const [x]=clips.splice(i,1);mcReleaseClip(x);if(!clips.length){close(s);return}active=Math.min(active,clips.length-1);paint();return}
-  if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');for(const f of more){if(clips.length>=MC_MAX_CLIPS)break;if(tooBig(f)){toast('95 MB üzerindeki dosya atlandı');continue}try{clips.push(await mcLoadClip(f))}catch(er){toast(er.message)}}active=clips.length-1;paint();return}
-  if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(m)mu=m;return}
+  if(e.target.closest('[data-mc-add]')){const more=await pick(true,'image/*,video/*');if(closed||cancelled)return;for(const f of more){if(closed||cancelled)break;if(clips.length>=MC_MAX_CLIPS)break;if(tooBig(f)){toast('95 MB üzerindeki dosya atlandı');continue}try{const loaded=await mcLoadClip(f);if(closed||cancelled)mcReleaseClip(loaded);else clips.push(loaded)}catch(er){if(!closed)toast(er.message)}}if(closed||cancelled)return;active=clips.length-1;paint();return}
+  if(e.target.closest('[data-mc-music]')){const m=await musicSheet();if(closed||cancelled)return;if(m)mu=m;return}
   if(e.target.closest('[data-mc-cancel]')){if(rendering){cancelled=true;status.textContent='İşlem iptal ediliyor…';share.disabled=true}else if(uploading){status.textContent='Yükleme sürüyor; tamamlanınca kapatabilirsin.'}else close(s);return}
   if(e.target.closest('[data-mc-share]')){if(rendering||uploading)return;if(!clips.length)return toast('En az bir klip ekle');const duration=mcTotal(clips);if(duration>MC_MAX_TOTAL)return toast('Toplam video süresi 90 saniyeyi geçemez');if(duration<1)return toast('Video en az 1 saniye olmalı');
    rendering=true;cancelled=false;share.disabled=true;status.textContent='Video hazırlanıyor…';const cv=document.createElement('canvas');
-   try{const out=await mcRender(clips,cv,textInput.value,textPosition.value,s.querySelector('#mc-transition').value,p=>{progress.style.width=Math.round(p*75)+'%'},()=>cancelled);
+   try{const out=await mcRender(clips,cv,textInput.value,textPosition.value,s.querySelector('#mc-transition').value,p=>{if(!closed)progress.style.width=Math.round(p*75)+'%'},()=>cancelled||closed);
+    if(closed)return;
     if(!out){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
     if(cancelled){status.textContent='İşlem iptal edildi.';share.disabled=false;rendering=false;return}
     const ext=out.type.includes('mp4')?'mp4':'webm',file=new File([out.blob],'kare-multiclip-'+Date.now()+'.'+ext,{type:out.type});
     if(tooBig(file))throw new Error('Oluşturulan video 95 MB sınırını aştı.');
-    uploading=true;rendering=false;status.textContent='Video yükleniyor…';const uploaded=await upload(file,p=>{progress.style.width=(75+Math.round(p*25))+'%';status.textContent='Yükleniyor %'+Math.round(p*100)});
+    uploading=true;rendering=false;status.textContent='Video yükleniyor…';const uploaded=await upload(file,p=>{if(closed)return;progress.style.width=(75+Math.round(p*25))+'%';status.textContent='Yükleniyor %'+Math.round(p*100)});
+    if(closed||cancelled)return;
     if(uploaded.type!=='video')throw new Error('Video sunucuya yüklenemedi.');
-    const m=mu?await uploadMusic(mu):null,cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
+    const m=mu?await uploadMusic(mu):null;if(closed||cancelled)return;const cap=s.querySelector('#ncap')?.value.trim().slice(0,2200)||'',t=Date.now(),id=await S.api.createPost({kind:'reel',media:[{url:uploaded.url,type:'video'}],f:'',cap,loc:'',t,...visFor(t,'reel'),tags:hashtags(cap),ar:'9:16',pp:[],pu:[],alt:'',hl:opts.hl,nc:opts.nc,...(m?{mu:m}:{})});
     notifyNew(cap,id,{url:uploaded.url,type:'video'});close(s);tab(S.me.priv?'me':'reels');toast('Çok klipli Klip paylaşıldı');
-   }catch(er){console.warn('KARE multi-clip:',er);err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}
+   }catch(er){console.warn('KARE multi-clip:',er);if(!closed){err(er);share.disabled=false;rendering=false;uploading=false;status.textContent='Bir hata oluştu. Yeniden deneyebilirsin.'}}
   }
  });
  s.addEventListener('change',e=>{const speed=e.target.closest('[data-mc-speed]');if(speed){const i=+speed.dataset.mcSpeed,c=clips[i];if(!c?.isV)return;c.speed=[.5,1,2].includes(Number(speed.value))?Number(speed.value):1;active=i;paint();return}const a=e.target.closest('[data-mc-start],[data-mc-end]');if(!a)return;const i=+(a.dataset.mcStart??a.dataset.mcEnd),c=clips[i];if(!c)return;let v=Math.max(0,Math.min(c.d,Number(a.value)||0));if(a.hasAttribute('data-mc-start'))c.s=Math.min(v,c.e-1);else c.e=Math.max(v,c.s+1);if(c.e>c.d)c.e=c.d;if(c.e-c.s<1)c.s=Math.max(0,c.e-1);paint()});
