@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const worker=fs.readFileSync(require('node:path').join(__dirname,'..','push','worker.js'),'utf8');
 const pushFile=fs.readFileSync(require('node:path').join(__dirname,'src','p29-push.js'),'utf8');
 const w=worker.match(/const foregroundActive = \(push, now = Date\.now\(\)\) => [^;]+;/);
-const p=pushFile.match(/const pushForegroundState = \(voice,visible,now=Date\.now\(\)\) => [^;]+;/);
+const p=pushFile.match(/const pushForegroundState=\(voice,visible,now=Date\.now\(\)\)=>[^;]+;/);
 assert.ok(w,'Worker foreground gate helper must exist');
 assert.ok(p,'Client foreground state helper must exist');
 const c={};vm.createContext(c);vm.runInContext(w[0]+'\nthis.check=foregroundActive;',c);
