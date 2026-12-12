@@ -28,7 +28,7 @@ const context={
  setTimeout,clearTimeout,Math
 };
 vm.createContext(context);
-vm.runInContext(snippets.join('\\n')+'\\nthis.api={mcSeek,mcMime,mcTotal,mcReleaseClip}',context);
+vm.runInContext(snippets.join('\n')+'\nthis.api={mcSeek,mcMime,mcTotal,mcReleaseClip}',context);
 (async()=>{
  const video=new FakeVideo();
  const seek= context.api.mcSeek(video,3,100);
