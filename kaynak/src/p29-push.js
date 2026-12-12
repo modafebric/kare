@@ -112,7 +112,7 @@ const pushOpen=d=>{if(!d)return;if(d.rcp&&ME()&&d.rcp!==ME()){const a=accts().fi
  if(d.kc&&typeof kcDetail==='function')return kcDetail(d.kc);if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
 try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare!=='open')return;if(ME())pushOpen(ev.data);else ls.set(PEND_K,JSON.stringify({...ev.data,at:Date.now()}))})}catch(e){}
 setInterval(()=>{const p=ls.json(PEND_K,null);if(!p||!ME()||!S.me||typeof go!=='function')return;if(Date.now()-(p.at||0)>180e3){ls.set(PEND_K,'');return}
- if(p.rcp&&p.rcp!==ME()){if(!accts().some(a=>a.uid===p.rcp))ls.set(PEND_K,'');return}ls.set(PEND_K,'');pushOpen({...p,rcp:''})},300);
+ if(p.rcp&&p.rcp!==ME()){if(p.sw)return;const a=accts().find(x=>x.uid===p.rcp);if(!a){ls.set(PEND_K,'');return}ls.set(PEND_K,JSON.stringify({...p,sw:1}));switchAcct(a.slot);return}ls.set(PEND_K,'');pushOpen({...p,rcp:''})},300);
 (()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})(?:~([A-Za-z0-9]{1,64}))?$/);if(!m)return;history.replaceState(null,'',location.pathname);ls.set(PEND_K,JSON.stringify({c:m[1],rcp:m[2]||'',at:Date.now()}))})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':MQ('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
