@@ -27,6 +27,15 @@ function pushApi(api){if(!api.idToken)return api;
  wrap('callCreate',id=>typeof id==='string'?{t:'call',id}:null);
  /* react(cid,mid,emoji) */
  wrap('react',(r,cid,mid,em)=>em&&typeof cid==='string'&&typeof mid==='string'?{t:'react',c:cid,m:mid}:null);
+ /* Ön planda aynı olayı hem işletim sistemi push'ı hem uygulama içi bildirim olarak gösterme.
+    setFg mevcut sesli-okuma tercihlerini korur; active yalnızca uygulamanın görünür olduğunu belirtir. */
+ if(typeof api.setFg==='function'){
+  const writeFg=api.setFg.bind(api);let voiceState=null,activeAt=0;
+  api.setFg=v=>{voiceState=v&&typeof v==='object'?{...v}:null;const visible=document.visibilityState==='visible';if(!visible){activeAt=0;return writeFg(null)}activeAt=Date.now();return writeFg(pushForegroundState(voiceState,true,activeAt))};
+  const syncForeground=()=>{if(!ME())return;const visible=document.visibilityState==='visible';if(!visible){if(activeAt){activeAt=0;writeFg(null).catch(()=>{})}return}const now=Date.now();if(now-activeAt<20000)return;activeAt=now;writeFg(pushForegroundState(voiceState,true,now)).catch(()=>{})};
+  syncForeground();setInterval(syncForeground,10000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){activeAt=0;writeFg(null).catch(()=>{})}else{activeAt=0;syncForeground()}});
+ }
  return api}
 
 /* ---------- web anlık bildirimleri (iPhone'da Ana Ekran'a eklenmiş Kare, Android/masaüstü tarayıcı) ---------- */
