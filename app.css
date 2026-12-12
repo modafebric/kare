@@ -1230,3 +1230,9 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 /* uzun akışta ekran dışındaki gönderiler çizilmez */
 #main .post{content-visibility:auto;contain-intrinsic-size:auto 640px}
 #main .grid>button,#main .grid>a{content-visibility:auto;contain-intrinsic-size:auto 130px}
+/* sayfa geçişi: büyük kaydırma + yarım saniyelik animasyon telefonda takılma hissi veriyordu; kısa ve hafif */
+#main.slide-fwd{animation:kf .18s ease-out}
+#main.slide-back{animation:kb .18s ease-out}
+@keyframes kf{from{opacity:.55;transform:translate3d(14px,0,0)}}
+@keyframes kb{from{opacity:.55;transform:translate3d(-14px,0,0)}}
+@media (prefers-reduced-motion:reduce){#main.slide-fwd,#main.slide-back{animation:none}}
