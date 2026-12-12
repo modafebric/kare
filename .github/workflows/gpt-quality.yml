@@ -28,6 +28,10 @@ jobs:
         run: python3 kaynak/check_dupes.py
       - name: Test multi-clip media lifecycle helpers
         run: node kaynak/test_multiclip.cjs
+      - name: Test foreground notification deduplication
+        run: node kaynak/test_push_foreground.cjs
+      - name: Validate Cloudflare push worker syntax
+        run: node --input-type=module --check < push/worker.js
       - name: Commit generated site files to the task branch
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
