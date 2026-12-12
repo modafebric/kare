@@ -3705,8 +3705,8 @@ function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="
  <div class="vakim-box" ${vaKimMode()==='sel'?'':'hidden'}><input class="vakim-q" type="search" placeholder="Kişi ya da grup ara" aria-label="Kişi ara"><div class="vakim-list"></div><small class="vakim-n"></small></div></div></div>
  <small class="vanote">Uygulama kapalıyken dinleme şu an mümkün değil; bu, iPhone ve Android uygulamalarında ayrıca eklenmeli.</small></div>`);
  vaKimBind(s);
- s.querySelectorAll('[data-vread]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vread;s.querySelector('.vakim').hidden=v==='off';ls.set(accountSettingKey('kare-hey-oku'),v==='off'?'0':v==='name'?'name':'1');s.querySelectorAll('[data-vread]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
- s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey'),VA.wakeOn?'1':'0');VA.wakeOn?vaWakeStart():vaWakeStop()});
+ s.querySelectorAll('[data-vread]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vread;s.querySelector('.vakim').hidden=v==='off';ls.set(accountSettingKey('kare-hey-oku-v2'),v==='off'?'0':v==='name'?'name':'1');s.querySelectorAll('[data-vread]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
+ s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey-v2'),VA.wakeOn?'1':'0');VA.wakeOn?vaWakeStart():vaWakeStop()});
  VA.sheet=s;const ob=new MutationObserver(()=>{if(!s.isConnected||s.classList.contains('out')){ob.disconnect();VA.rec?.stop?.();VA.sheet=null;VA.busy=false;clearInterval(vaTimer);if(VA.wakeOn)setTimeout(vaWakeStart,600)}});ob.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  return s}
 const vaSay=(t,cls='')=>{const e=VA.sheet?.querySelector('#vaText');if(e){e.textContent=t;e.className='vatext '+cls}};
@@ -3893,7 +3893,7 @@ function vaWakeStop(){try{VA.wake?.abort?VA.wake.abort():VA.wake?.stop?.()}catch
 document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?setTimeout(vaWakeStart,600):vaWakeStop());
 /* kamera/arama/kayıt bitince yeniden başlat */
 setInterval(()=>{if(VA.wakeOn&&!VA.wake&&!vaBlocked())vaWakeStart()},4000);
-setTimeout(()=>{const v=ls.get(accountSettingKey('kare-hey'));VA.wakeOn=v!=='0';vaWakeStart()},2500);
+setTimeout(()=>{const v=ls.get(accountSettingKey('kare-hey-v2'));VA.wakeOn=v==='1';vaWakeStart()},2500);
 
 /* ---- Gelen mesajları sesli okuma ----
    Uygulama açıkken yeni mesaj gelince: kim yazdı + mesaj (ya da tür: fotoğraf, sesli mesaj…) okunur, ekranda küçük bir
@@ -3921,7 +3921,7 @@ function vaKimBind(s){const box=s.querySelector('.vakim-box'),list=s.querySelect
  q.addEventListener('input',draw);
  s.querySelectorAll('[data-vkim]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vkim;save(v==='sel'?(vaKimSel()||[]):null);box.hidden=v!=='sel';s.querySelectorAll('[data-vkim]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});if(v==='sel')draw()}));
  if(!box.hidden)draw()}
-const vaReadMode=()=>{const v=ls.get(accountSettingKey('kare-hey-oku'));return v==='0'?'off':v==='name'?'name':'full'};
+const vaReadMode=()=>{const v=ls.get(accountSettingKey('kare-hey-oku-v2'));return v==='1'?'full':v==='name'?'name':'off'};
 /* hesap başına ayrı takip: bir hesaptan yazıp diğerine geçince o mesaj yeni hesapta okunur
    (sohbet kimliği iki hesapta aynı olduğu için tek ortak liste mesajı 'görüldü' sanıyordu) */
 VA.inSeenBy={};
