@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.5<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3677,9 +3677,13 @@ function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="
  <p class="vahint">“Neler yapabilirsin?” diye sorabilirsin. Örnek: “Ayşe'ye mesaj gönder akşam geliyorum” · “Mert'e sesli mesaj gönder” · “mesajlarımı oku”</p>
  <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''}><span>“Hey Kare” deyince dinle<small>Uygulama açıkken kendiliğinden dinler; dokunmana gerek yok. ${vaWebSpeech()?'Ses tanıma cihazında yapılır.':'Bu cihazda konuşma algılanan kısa parçalar Kare sunucusunda yazıya çevrilir, ses saklanmaz.'}</small>${VA.denied?'<small style="color:#e8365b">Mikrofon izni verilmemiş; telefonun ayarlarından izin ver.</small>':''}</span></label>
  <div class="vawake vaseg"><span>Gelen mesajları sesli oku<small>Uygulama açıkken yeni mesaj gelince okur; ardından “cevap ver …”, “oynat”, “aç” diyebilirsin.</small></span>
- <div class="vaseg-b" role="radiogroup">${[['full','Tamamı'],['name','Sadece kim'],['off','Kapalı']].map(([v,t])=>`<button role="radio" aria-checked="${vaReadMode()===v}" class="${vaReadMode()===v?'on':''}" data-vread="${v}">${t}</button>`).join('')}</div></div>
+ <div class="vaseg-b" role="radiogroup">${[['full','Kim + mesaj'],['name','Sadece kim'],['off','Kapalı']].map(([v,t])=>`<button role="radio" aria-checked="${vaReadMode()===v}" class="${vaReadMode()===v?'on':''}" data-vread="${v}">${t}</button>`).join('')}</div>
+ <div class="vakim" ${vaReadMode()==='off'?'hidden':''}><span class="vakim-l">Kimlerin mesajı okunsun?</span>
+ <div class="vaseg-b" role="radiogroup">${[['all','Herkes'],['sel','Seçtiğim kişiler']].map(([v,t])=>`<button role="radio" aria-checked="${vaKimMode()===v}" class="${vaKimMode()===v?'on':''}" data-vkim="${v}">${t}</button>`).join('')}</div>
+ <div class="vakim-box" ${vaKimMode()==='sel'?'':'hidden'}><input class="vakim-q" type="search" placeholder="Kişi ya da grup ara" aria-label="Kişi ara"><div class="vakim-list"></div><small class="vakim-n"></small></div></div></div>
  <small class="vanote">Uygulama kapalıyken dinleme şu an mümkün değil; bu, iPhone ve Android uygulamalarında ayrıca eklenmeli.</small></div>`);
- s.querySelectorAll('[data-vread]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vread;ls.set(accountSettingKey('kare-hey-oku'),v==='off'?'0':v==='name'?'name':'1');s.querySelectorAll('[data-vread]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
+ vaKimBind(s);
+ s.querySelectorAll('[data-vread]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vread;s.querySelector('.vakim').hidden=v==='off';ls.set(accountSettingKey('kare-hey-oku'),v==='off'?'0':v==='name'?'name':'1');s.querySelectorAll('[data-vread]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
  s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey'),VA.wakeOn?'1':'0');VA.wakeOn?vaWakeStart():vaWakeStop()});
  VA.sheet=s;const ob=new MutationObserver(()=>{if(!s.isConnected||s.classList.contains('out')){ob.disconnect();VA.rec?.stop?.();VA.sheet=null;VA.busy=false;clearInterval(vaTimer);if(VA.wakeOn)setTimeout(vaWakeStart,600)}});ob.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  return s}
@@ -3855,11 +3859,31 @@ setTimeout(()=>{const v=ls.get(accountSettingKey('kare-hey'));VA.wakeOn=v!=='0';
    Okuma modu: tam (kim + mesaj) · yalnızca kim · kapalı. Varsayılan: tam. Sessize alınmış sohbetler, o an açık sohbet,
    arama/kamera sırasında okunmaz; art arda gelenler sıraya alınır, aynı kişiden çok mesaj tek seferde özetlenir. */
 VA.inSeen={};VA.inQ=[];VA.inInit=false;
+/* kimlerin mesajı okunsun: 'all' ya da seçilen kişi/grup kimlikleri (grup: 'g:'+sohbet) */
+const vaKimSel=()=>{const v=ls.json(accountSettingKey('kare-hey-kim'));return Array.isArray(v)?v:null};
+const vaKimMode=()=>vaKimSel()?'sel':'all';
+const vaKimOk=c=>{const sel=vaKimSel();if(!sel)return true;return c.g?sel.includes('g:'+c.id):sel.includes(c.last?.from)};
+function vaKimCands(){const out=[],seen=new Set();
+ const chats=[...(S.chats||[])].sort((a,b)=>(b.last?.t||0)-(a.last?.t||0));
+ for(const c of chats){if(c.g){const id='g:'+c.id;if(!seen.has(id)){seen.add(id);out.push({id,n:c.n||'Grup',g:1,c})}}else{const u=c.m?.find(x=>x!==ME());if(u&&!seen.has(u)&&!blocked(u)){seen.add(u);out.push({id:u,n:U(u).n||handle(u),h:handle(u)})}}}
+ for(const u of S.me?.fol||[]){if(u&&u!==ME()&&!seen.has(u)&&!blocked(u)){seen.add(u);out.push({id:u,n:U(u).n||handle(u),h:handle(u)})}}
+ return out}
+function vaKimBind(s){const box=s.querySelector('.vakim-box'),list=s.querySelector('.vakim-list'),q=s.querySelector('.vakim-q'),cnt=s.querySelector('.vakim-n');if(!box)return;
+ const save=a=>ls.set(accountSettingKey('kare-hey-kim'),a===null?'':JSON.stringify(a));
+ const draw=()=>{const sel=vaKimSel()||[],f=vaFold(q.value.trim().toLowerCase());let c=vaKimCands();
+  if(f)c=c.filter(x=>vaFold((x.n||'').toLowerCase()).includes(f)||vaFold((x.h||'').toLowerCase()).includes(f));
+  c.sort((a,b)=>(sel.includes(b.id)?1:0)-(sel.includes(a.id)?1:0));
+  list.innerHTML=c.slice(0,40).map(x=>`<label class="vakim-p"><input type="checkbox" data-kid="${esc(x.id)}" ${sel.includes(x.id)?'checked':''}>${x.g?groupAv(chatInfo(x.c.id),32):av(x.id,32,'no')}<span><b>${esc(x.n)}</b>${x.g?'<small>Grup</small>':x.h?`<small>@${esc(x.h)}</small>`:''}</span></label>`).join('')||'<small class="vakim-e">Henüz mesajlaştığın ya da takip ettiğin kimse yok.</small>';
+  cnt.textContent=sel.length?sel.length+' kişi/grup seçili. Sadece onların mesajları okunur.':'Kimse seçili değil: hiçbir mesaj okunmaz. Listeden seç.'};
+ list.addEventListener('change',e=>{const i=e.target.closest('[data-kid]');if(!i)return;const sel=new Set(vaKimSel()||[]);i.checked?sel.add(i.dataset.kid):sel.delete(i.dataset.kid);save([...sel]);cnt.textContent=sel.size?sel.size+' kişi/grup seçili. Sadece onların mesajları okunur.':'Kimse seçili değil: hiçbir mesaj okunmaz. Listeden seç.'});
+ q.addEventListener('input',draw);
+ s.querySelectorAll('[data-vkim]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.vkim;save(v==='sel'?(vaKimSel()||[]):null);box.hidden=v!=='sel';s.querySelectorAll('[data-vkim]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});if(v==='sel')draw()}));
+ if(!box.hidden)draw()}
 const vaReadMode=()=>{const v=ls.get(accountSettingKey('kare-hey-oku'));return v==='0'?'off':v==='name'?'name':'full'};
 function vaInCollect(){if(!ME()||!S.chats)return;const first=!VA.inInit;VA.inInit=true;
  for(const c of S.chats){const l=c.last,lt=l?.t||0,prev=VA.inSeen[c.id]||0;VA.inSeen[c.id]=Math.max(prev,lt);
   if(first||lt<=prev||!l||l.from===ME()||l.k==='sys')continue;
-  if(Date.now()-lt>90000||hidden(l.from)||hiddenWord(l.x)||c.mu?.[ME()]||chatReq(c)||(cur.v==='chat'&&cur.a===c.id&&document.visibilityState==='visible'))continue;
+  if(!vaKimOk(c)||Date.now()-lt>90000||hidden(l.from)||hiddenWord(l.x)||c.mu?.[ME()]||chatReq(c)||(cur.v==='chat'&&cur.a===c.id&&document.visibilityState==='visible'))continue;
   const q=VA.inQ.find(x=>x.cid===c.id);if(q){q.n++;q.c=c}else VA.inQ.push({cid:c.id,c,n:1})}}
 function vaInSpeakable(){return vaReadMode()!=='off'&&document.visibilityState==='visible'&&!CALL&&!VA.sheet&&!VA.busy&&!VA.inBusy&&!document.querySelector('.camwrap,.cam')&&!(typeof rec!=='undefined'&&rec)&&!('speechSynthesis' in window&&speechSynthesis.speaking)}
 function vaSpeakP(t){return new Promise(res=>{VA.last=t;if(!('speechSynthesis' in window))return setTimeout(res,1200);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.04;let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=u.onerror=fin;setTimeout(fin,Math.min(15000,1500+t.length*90));speechSynthesis.speak(u)}catch(e){res()}})}
