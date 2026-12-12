@@ -24,6 +24,8 @@ jobs:
         run: node --check app.js
       - name: Check duplicate top-level declarations
         run: python3 kaynak/check_dupes.py
+      - name: Test multi-clip media lifecycle helpers
+        run: node kaynak/test_multiclip.cjs
       - name: Verify compiled files are not committed by CI
         run: git status --short
       - name: Upload generated site files for release review
