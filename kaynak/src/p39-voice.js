@@ -114,10 +114,13 @@ const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
 /* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
    iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
 VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
-function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,v:'17.8'}})}catch(e){}}
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'17.9'}})}catch(e){}}
 function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
- if(VA_IOS&&VA.mic)vaMicDrop();VA.diag.said++;
- let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
+ /* iPhone sessiz modu (zil kapalı) web sesini kısıyor: konuşurken ses oturumunu 'oynatma'ya al, böylece sessiz modda da duyulur.
+    Mikrofon açıksa oturum zaten kayıt+oynatma; mikrofonu bırakmıyoruz (bırakınca iPhone her seferinde izin soruyor). */
+ try{if(navigator.audioSession&&!VA.mic)navigator.audioSession.type='playback'}catch(e){}
+ VA.diag.said++;
+ let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;try{if(navigator.audioSession&&navigator.audioSession.type==='playback')navigator.audioSession.type='auto'}catch(e){}clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
  const go=()=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;u.volume=1;
   let started=false;u.onstart=()=>{started=true};u.onend=()=>end(started||true);u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')vaDiag('konuşma hatası',{e:e.error});end(false)};
   VA.speaking=true;speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}
@@ -374,3 +377,10 @@ setInterval(()=>{vaInCollect();vaInNext()},1200);
 
 /* Okuma açıkken uygulamanın üst bildirimi çıkmasın; tek bildirim alttaki okuma kartı olsun */
 function vaInOwns(c){try{return vaReadMode()!=='off'&&vaKimOk(c)&&!CALL&&document.visibilityState==='visible'}catch(e){return false}}
+/* Uygulama açıkken ve sesli okuma açıkken telefon bildirimi (üstten gelen) gönderilmesin: sunucuya "ön plandayım" bilgisi.
+   Seçili kişi modunda yalnızca o kişilerin bildirimleri bastırılır. Uygulama kapanınca/arka plana geçince silinir. */
+VA.fgAt=0;VA.fgKey='';
+setInterval(()=>{try{if(!ME()||!S.api?.setFg)return;const vis=document.visibilityState==='visible';const on=vis&&vaReadMode()!=='off';
+ const sel=vaKimSel();const key=on?JSON.stringify(sel||'all'):'';const n=Date.now();
+ if(key!==VA.fgKey||(on&&n-VA.fgAt>40000)){VA.fgKey=key;VA.fgAt=n;S.api.setFg(on?{t:n,all:!sel,sel:(sel||[]).slice(0,60)}:null).catch(()=>{})}}catch(e){}},2500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&VA.fgKey&&S.api?.setFg){VA.fgKey='';S.api.setFg(null).catch(()=>{})}});

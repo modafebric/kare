@@ -111,12 +111,15 @@ async function allowed(env, to, from) {
 }
 
 let LAST_ERR = '', LAST_N = 0, LAST_SKIP = '';
-async function send(env, to, title, body, data, link, chat) {
+async function send(env, to, title, body, data, link, chat, from) {
   /* alıcı hesabı: aynı telefonda birden çok hesap varken bildirime dokununca doğru hesaba geçilsin */
   data = { ...(data || {}), rcp: to };
   const push = await getDoc(env, `users/${to}/priv/push`);
   /* alıcı şu an bu sohbetin içindeyse bildirim gönderme */
   if (chat && push?.in?.c === chat && Date.now() - (push.in.t || 0) < 90e3) { LAST_SKIP = 'sohbette'; return 0; }
+  /* alıcı uygulamayı açık tutuyor ve gelen mesajları sesli okuma açık: uygulama içi kart yeterli, telefon bildirimi gönderme */
+  const fg = push?.fg;
+  if (chat && from && fg && Date.now() - (fg.t || 0) < 70e3 && (fg.all || arr(fg, 'sel').includes(from) || arr(fg, 'sel').includes('g:' + chat))) { LAST_SKIP = 'acik'; return 0; }
   const tokens = arr(push, 'tokens').slice(-10);
   const subs = arr(push, 'subs').slice(-10);
   LAST_N = tokens.length + subs.length;
@@ -297,7 +300,7 @@ async function handle(env, uid, b, ctx) {
       if (!(await allowed(env, to, uid))) { why = 'engel'; continue; }
       const req = !group && c.acc && c.acc[to] !== true;
       const title = req ? 'Mesaj isteği' : group ? c.gn || 'Grup' : h;
-      n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '', b.c);
+      n += await send(env, to, title, group || req ? `${h}: ${body}` : body, { c: b.c }, '', b.c, uid);
       if (LAST_SKIP) why = LAST_SKIP;
       tot += LAST_N;
     }

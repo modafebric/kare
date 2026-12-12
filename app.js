@@ -374,6 +374,7 @@ async function firebaseApi(slot=0){
   getStory:async id=>{const s=await getDoc(doc(db,'stories',id));return s.exists()?{id,...s.data()}:null},
   getComment:async(pid,cid)=>{const s=await getDoc(doc(db,'posts',pid,'comments',cid));return s.exists()?{id:cid,...s.data()}:null},
   savePushToken:(tok,plat)=>setDoc(doc(db,'users',uid(),'priv','push'),{tokens:arrayUnion(String(tok).slice(0,400)),plat:String(plat||'').slice(0,10),t:Date.now()},{merge:true}),
+  setFg:v=>setDoc(doc(db,'users',uid(),'priv','push'),{fg:v||deleteField()},{merge:true}),
   setChatPresence:c=>setDoc(doc(db,'users',uid(),'priv','push'),{in:c?{c:String(c).slice(0,128),t:Date.now()}:deleteField()},{merge:true}),
   savePushSub:(sub,rkh)=>setDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayUnion(String(sub).slice(0,1000)),...(rkh?{rks:arrayUnion(String(rkh).slice(0,64))}:{}),plat:'webpush',t:Date.now()},{merge:true}),
   dropPushSub:sub=>updateDoc(doc(db,'users',uid(),'priv','push'),{subs:arrayRemove(String(sub))}),
@@ -721,7 +722,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.9<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -3699,10 +3700,13 @@ const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
 /* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
    iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
 VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
-function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,v:'17.8'}})}catch(e){}}
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'17.9'}})}catch(e){}}
 function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
- if(VA_IOS&&VA.mic)vaMicDrop();VA.diag.said++;
- let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
+ /* iPhone sessiz modu (zil kapalı) web sesini kısıyor: konuşurken ses oturumunu 'oynatma'ya al, böylece sessiz modda da duyulur.
+    Mikrofon açıksa oturum zaten kayıt+oynatma; mikrofonu bırakmıyoruz (bırakınca iPhone her seferinde izin soruyor). */
+ try{if(navigator.audioSession&&!VA.mic)navigator.audioSession.type='playback'}catch(e){}
+ VA.diag.said++;
+ let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;try{if(navigator.audioSession&&navigator.audioSession.type==='playback')navigator.audioSession.type='auto'}catch(e){}clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
  const go=()=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;u.volume=1;
   let started=false;u.onstart=()=>{started=true};u.onend=()=>end(started||true);u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')vaDiag('konuşma hatası',{e:e.error});end(false)};
   VA.speaking=true;speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}
@@ -3959,6 +3963,13 @@ setInterval(()=>{vaInCollect();vaInNext()},1200);
 
 /* Okuma açıkken uygulamanın üst bildirimi çıkmasın; tek bildirim alttaki okuma kartı olsun */
 function vaInOwns(c){try{return vaReadMode()!=='off'&&vaKimOk(c)&&!CALL&&document.visibilityState==='visible'}catch(e){return false}}
+/* Uygulama açıkken ve sesli okuma açıkken telefon bildirimi (üstten gelen) gönderilmesin: sunucuya "ön plandayım" bilgisi.
+   Seçili kişi modunda yalnızca o kişilerin bildirimleri bastırılır. Uygulama kapanınca/arka plana geçince silinir. */
+VA.fgAt=0;VA.fgKey='';
+setInterval(()=>{try{if(!ME()||!S.api?.setFg)return;const vis=document.visibilityState==='visible';const on=vis&&vaReadMode()!=='off';
+ const sel=vaKimSel();const key=on?JSON.stringify(sel||'all'):'';const n=Date.now();
+ if(key!==VA.fgKey||(on&&n-VA.fgAt>40000)){VA.fgKey=key;VA.fgAt=n;S.api.setFg(on?{t:n,all:!sel,sel:(sel||[]).slice(0,60)}:null).catch(()=>{})}}catch(e){}},2500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&VA.fgKey&&S.api?.setFg){VA.fgKey='';S.api.setFg(null).catch(()=>{})}});
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;
