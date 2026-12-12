@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.7<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 17.8<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -1864,7 +1864,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');i
 function msgBanner(l){const first=!S.chatInit;S.chatInit=1;const prev=S.chatLast||{},nx={};
  for(const c of l){const t=c.last?.t||0;nx[c.id]=t;if(first||!c.last||c.last.from===ME()||c.last.k==='sys')continue;
   if(t>(prev[c.id]||0)&&Date.now()-t<90000&&!(cur.v==='chat'&&cur.a===c.id)&&!c.mu?.[ME()]&&!hidden(c.last.from)&&!hiddenWord(c.last.x))showBanner(c)}S.chatLast=nx}
-function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=chatInfo(c.id),req=chatReq(c),b=document.createElement('button');b.className='mbanner';
+function showBanner(c){if(typeof vaInOwns==='function'&&vaInOwns(c))return;document.querySelector('.mbanner')?.remove();const ci=chatInfo(c.id),req=chatReq(c),b=document.createElement('button');b.className='mbanner';
  b.innerHTML=`${ci.g?groupAv(ci,40):av(c.last.from,40,'no')}<div class="tx"><b>${esc(ci.g?ci.name||'Grup':U(c.last.from).n||handle(c.last.from))}${req?' <span class="rtag">İstek</span>':''}</b><small>${msgPreview(c.last,ci.g)}</small></div><span class="mbt">şimdi</span>`;
  document.body.appendChild(b);haptic();let y0=null,gone=false;const hide=()=>{if(gone)return;gone=true;b.classList.add('out');setTimeout(()=>b.remove(),300)};const T=setTimeout(hide,4500);
  b.addEventListener('click',()=>{clearTimeout(T);hide();if(S.me)go('chat',c.id)});
@@ -3597,7 +3597,7 @@ const vaWebSpeech=()=>!!SRC()&&!VA_IOS;
 /* Tek mikrofon akışı: izin bir kez istenir, açık kaldığı sürece her dinleme aynı akışı kullanır.
    Uygulama arka plana geçince, kamera/arama açılınca ya da çıkışta kapatılır. */
 async function vaMic(){const m=VA.mic;if(m&&m.getAudioTracks().some(t=>t.readyState==='live'))return m;
- if(VA.micP)return VA.micP;VA.micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{VA.mic=st;VA.micP=null;try{ls.set('kare-mic-ok','1')}catch(e){}return st},e=>{VA.micP=null;throw e});return VA.micP}
+ if(VA.micP)return VA.micP;VA.diag.mic++;if(VA.diag.mic===3)vaDiag('mikrofon tekrar istendi');VA.micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{VA.mic=st;VA.micP=null;try{ls.set('kare-mic-ok','1')}catch(e){}return st},e=>{VA.micP=null;throw e});return VA.micP}
 function vaMicDrop(){try{VA.mic?.getTracks().forEach(t=>t.stop())}catch(e){}VA.mic=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')vaMicDrop()});
 setInterval(()=>{if(VA.mic&&(!ME()||CALL||document.querySelector('.camwrap,.cam')))vaMicDrop()},1000);
@@ -3696,7 +3696,19 @@ function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="
  return s}
 const vaSay=(t,cls='')=>{const e=VA.sheet?.querySelector('#vaText');if(e){e.textContent=t;e.className='vatext '+cls}};
 const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
-function vaSpeak(t){VA.last=t;try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+/* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
+   iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
+VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,v:'17.8'}})}catch(e){}}
+function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
+ if(VA_IOS&&VA.mic)vaMicDrop();VA.diag.said++;
+ let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
+ const go=()=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;u.volume=1;
+  let started=false;u.onstart=()=>{started=true};u.onend=()=>end(started||true);u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')vaDiag('konuşma hatası',{e:e.error});end(false)};
+  VA.speaking=true;speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}
+  VA.ttsT=setTimeout(()=>{if(!started){vaDiag('konuşma başlamadı',{len:t.length})}end(started)},Math.min(16000,2500+t.length*95))}catch(e){end(false)}};
+ if(speechSynthesis.speaking||speechSynthesis.pending){try{speechSynthesis.cancel()}catch(e){}setTimeout(go,120)}else go()}
+function vaSpeak(t){VA.last=t;vaTTS(t)}
 
 async function vaStart(prefill,follow){if(VA.busy){/* takip dinlemesi sürerken yeni komut gelirse onu bırak, yenisini çalıştır */if(VA.following&&(prefill||!follow)){VA.followAbort=true;try{VA.rec?.stop?.()}catch(e){}setTimeout(()=>vaStart(prefill,follow),200)}return}VA.busy=true;VA.following=!!follow&&!prefill;VA.followAbort=false;vaWakeStop();if(VA.inBusy){VA.inCancel=true;VA.inBusy=false;try{VA.inRec?.stop?.()}catch(e){}vaInClose()}
  if(!VA.sheet)vaSheet();VA.sheet.classList.add('listening');if(!follow){vaAct('');vaSay(prefill?'':'Dinliyorum…')}
@@ -3900,8 +3912,8 @@ function vaInCollect(){const me=ME();if(!me||!S.chats)return;const first=!VA.inI
   else if(lt<=prev||Date.now()-lt>90000)continue;
   if(!vaKimOk(c)||hidden(l.from)||hiddenWord(l.x)||c.mu?.[me]||(cur.v==='chat'&&cur.a===c.id&&document.visibilityState==='visible'))continue;
   const req=chatReq(c),q=VA.inQ.find(x=>x.cid===c.id);if(q){q.n++;q.c=c;q.req=req}else VA.inQ.push({cid:c.id,c,n:1,me,req})}}
-function vaInSpeakable(){return vaReadMode()!=='off'&&document.visibilityState==='visible'&&!CALL&&!VA.sheet&&!VA.busy&&!VA.inBusy&&!document.querySelector('.camwrap,.cam')&&!(typeof rec!=='undefined'&&rec)&&!('speechSynthesis' in window&&speechSynthesis.speaking)}
-function vaSpeakP(t){return new Promise(res=>{VA.last=t;if(!('speechSynthesis' in window))return setTimeout(res,1200);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.04;let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=u.onerror=fin;setTimeout(fin,Math.min(15000,1500+t.length*90));speechSynthesis.speak(u)}catch(e){res()}})}
+function vaInSpeakable(){return vaReadMode()!=='off'&&document.visibilityState==='visible'&&!CALL&&!VA.sheet&&!VA.busy&&!VA.inBusy&&!document.querySelector('.camwrap,.cam')&&!(typeof rec!=='undefined'&&rec)&&!VA.speaking}
+function vaSpeakP(t){return new Promise(res=>{VA.last=t;if(!('speechSynthesis' in window))return setTimeout(res,1200);vaTTS(t,ok=>{if(VA.diag.said<=2||!ok)vaDiag(ok?'mesaj okundu':'mesaj okunamadı');setTimeout(res,150)})})}
 async function vaInNext(){vaInCollect();if(!VA.inQ.length||!vaInSpeakable())return;
  const it=VA.inQ.shift(),c=(S.chats||[]).find(x=>x.id===it.cid)||it.c,l=c.last,from=l.from;if(!l)return;
  const name=U(from).n||handle(from),where=c.g?(c.n||'grup'):'',mode=vaReadMode();
@@ -3942,8 +3954,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-vin]');if(
 setInterval(()=>{vaInCollect();vaInNext()},1200);
 
 /* iPhone/Safari: sesli okuma ilk kez bir dokunuşla başlatılmazsa sonradan gelen okumalar sessiz kalır; ilk dokunuşta sessizce kilidi aç */
-(()=>{const un=()=>{try{if('speechSynthesis' in window&&!VA.ttsOk){const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u);VA.ttsOk=true}}catch(e){}};
+(()=>{const un=()=>{try{if('speechSynthesis' in window&&!VA.ttsOk){const u=new SpeechSynthesisUtterance('Kare');u.volume=0;u.rate=2;u.lang='tr-TR';speechSynthesis.speak(u);VA.ttsOk=true}}catch(e){}};
  ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,un,{capture:true,passive:true}))})();
+
+/* Okuma açıkken uygulamanın üst bildirimi çıkmasın; tek bildirim alttaki okuma kartı olsun */
+function vaInOwns(c){try{return vaReadMode()!=='off'&&vaKimOk(c)&&!CALL&&document.visibilityState==='visible'}catch(e){return false}}
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;

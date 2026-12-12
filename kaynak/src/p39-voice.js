@@ -12,7 +12,7 @@ const vaWebSpeech=()=>!!SRC()&&!VA_IOS;
 /* Tek mikrofon akışı: izin bir kez istenir, açık kaldığı sürece her dinleme aynı akışı kullanır.
    Uygulama arka plana geçince, kamera/arama açılınca ya da çıkışta kapatılır. */
 async function vaMic(){const m=VA.mic;if(m&&m.getAudioTracks().some(t=>t.readyState==='live'))return m;
- if(VA.micP)return VA.micP;VA.micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{VA.mic=st;VA.micP=null;try{ls.set('kare-mic-ok','1')}catch(e){}return st},e=>{VA.micP=null;throw e});return VA.micP}
+ if(VA.micP)return VA.micP;VA.diag.mic++;if(VA.diag.mic===3)vaDiag('mikrofon tekrar istendi');VA.micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{VA.mic=st;VA.micP=null;try{ls.set('kare-mic-ok','1')}catch(e){}return st},e=>{VA.micP=null;throw e});return VA.micP}
 function vaMicDrop(){try{VA.mic?.getTracks().forEach(t=>t.stop())}catch(e){}VA.mic=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')vaMicDrop()});
 setInterval(()=>{if(VA.mic&&(!ME()||CALL||document.querySelector('.camwrap,.cam')))vaMicDrop()},1000);
@@ -111,7 +111,19 @@ function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="
  return s}
 const vaSay=(t,cls='')=>{const e=VA.sheet?.querySelector('#vaText');if(e){e.textContent=t;e.className='vatext '+cls}};
 const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
-function vaSpeak(t){VA.last=t;try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+/* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
+   iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
+VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,v:'17.8'}})}catch(e){}}
+function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
+ if(VA_IOS&&VA.mic)vaMicDrop();VA.diag.said++;
+ let fin=false;const end=ok=>{if(fin)return;fin=true;VA.speaking=false;clearTimeout(VA.ttsT);ok?VA.diag.ok++:VA.diag.err++;done?.(ok)};
+ const go=()=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;u.volume=1;
+  let started=false;u.onstart=()=>{started=true};u.onend=()=>end(started||true);u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')vaDiag('konuşma hatası',{e:e.error});end(false)};
+  VA.speaking=true;speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}
+  VA.ttsT=setTimeout(()=>{if(!started){vaDiag('konuşma başlamadı',{len:t.length})}end(started)},Math.min(16000,2500+t.length*95))}catch(e){end(false)}};
+ if(speechSynthesis.speaking||speechSynthesis.pending){try{speechSynthesis.cancel()}catch(e){}setTimeout(go,120)}else go()}
+function vaSpeak(t){VA.last=t;vaTTS(t)}
 
 async function vaStart(prefill,follow){if(VA.busy){/* takip dinlemesi sürerken yeni komut gelirse onu bırak, yenisini çalıştır */if(VA.following&&(prefill||!follow)){VA.followAbort=true;try{VA.rec?.stop?.()}catch(e){}setTimeout(()=>vaStart(prefill,follow),200)}return}VA.busy=true;VA.following=!!follow&&!prefill;VA.followAbort=false;vaWakeStop();if(VA.inBusy){VA.inCancel=true;VA.inBusy=false;try{VA.inRec?.stop?.()}catch(e){}vaInClose()}
  if(!VA.sheet)vaSheet();VA.sheet.classList.add('listening');if(!follow){vaAct('');vaSay(prefill?'':'Dinliyorum…')}
@@ -315,8 +327,8 @@ function vaInCollect(){const me=ME();if(!me||!S.chats)return;const first=!VA.inI
   else if(lt<=prev||Date.now()-lt>90000)continue;
   if(!vaKimOk(c)||hidden(l.from)||hiddenWord(l.x)||c.mu?.[me]||(cur.v==='chat'&&cur.a===c.id&&document.visibilityState==='visible'))continue;
   const req=chatReq(c),q=VA.inQ.find(x=>x.cid===c.id);if(q){q.n++;q.c=c;q.req=req}else VA.inQ.push({cid:c.id,c,n:1,me,req})}}
-function vaInSpeakable(){return vaReadMode()!=='off'&&document.visibilityState==='visible'&&!CALL&&!VA.sheet&&!VA.busy&&!VA.inBusy&&!document.querySelector('.camwrap,.cam')&&!(typeof rec!=='undefined'&&rec)&&!('speechSynthesis' in window&&speechSynthesis.speaking)}
-function vaSpeakP(t){return new Promise(res=>{VA.last=t;if(!('speechSynthesis' in window))return setTimeout(res,1200);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';const v=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));if(v)u.voice=v;u.rate=1.04;let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=u.onerror=fin;setTimeout(fin,Math.min(15000,1500+t.length*90));speechSynthesis.speak(u)}catch(e){res()}})}
+function vaInSpeakable(){return vaReadMode()!=='off'&&document.visibilityState==='visible'&&!CALL&&!VA.sheet&&!VA.busy&&!VA.inBusy&&!document.querySelector('.camwrap,.cam')&&!(typeof rec!=='undefined'&&rec)&&!VA.speaking}
+function vaSpeakP(t){return new Promise(res=>{VA.last=t;if(!('speechSynthesis' in window))return setTimeout(res,1200);vaTTS(t,ok=>{if(VA.diag.said<=2||!ok)vaDiag(ok?'mesaj okundu':'mesaj okunamadı');setTimeout(res,150)})})}
 async function vaInNext(){vaInCollect();if(!VA.inQ.length||!vaInSpeakable())return;
  const it=VA.inQ.shift(),c=(S.chats||[]).find(x=>x.id===it.cid)||it.c,l=c.last,from=l.from;if(!l)return;
  const name=U(from).n||handle(from),where=c.g?(c.n||'grup'):'',mode=vaReadMode();
@@ -357,5 +369,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-vin]');if(
 setInterval(()=>{vaInCollect();vaInNext()},1200);
 
 /* iPhone/Safari: sesli okuma ilk kez bir dokunuşla başlatılmazsa sonradan gelen okumalar sessiz kalır; ilk dokunuşta sessizce kilidi aç */
-(()=>{const un=()=>{try{if('speechSynthesis' in window&&!VA.ttsOk){const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u);VA.ttsOk=true}}catch(e){}};
+(()=>{const un=()=>{try{if('speechSynthesis' in window&&!VA.ttsOk){const u=new SpeechSynthesisUtterance('Kare');u.volume=0;u.rate=2;u.lang='tr-TR';speechSynthesis.speak(u);VA.ttsOk=true}}catch(e){}};
  ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,un,{capture:true,passive:true}))})();
+
+/* Okuma açıkken uygulamanın üst bildirimi çıkmasın; tek bildirim alttaki okuma kartı olsun */
+function vaInOwns(c){try{return vaReadMode()!=='off'&&vaKimOk(c)&&!CALL&&document.visibilityState==='visible'}catch(e){return false}}

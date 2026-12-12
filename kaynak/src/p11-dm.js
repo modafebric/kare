@@ -13,7 +13,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-retry]');i
 function msgBanner(l){const first=!S.chatInit;S.chatInit=1;const prev=S.chatLast||{},nx={};
  for(const c of l){const t=c.last?.t||0;nx[c.id]=t;if(first||!c.last||c.last.from===ME()||c.last.k==='sys')continue;
   if(t>(prev[c.id]||0)&&Date.now()-t<90000&&!(cur.v==='chat'&&cur.a===c.id)&&!c.mu?.[ME()]&&!hidden(c.last.from)&&!hiddenWord(c.last.x))showBanner(c)}S.chatLast=nx}
-function showBanner(c){document.querySelector('.mbanner')?.remove();const ci=chatInfo(c.id),req=chatReq(c),b=document.createElement('button');b.className='mbanner';
+function showBanner(c){if(typeof vaInOwns==='function'&&vaInOwns(c))return;document.querySelector('.mbanner')?.remove();const ci=chatInfo(c.id),req=chatReq(c),b=document.createElement('button');b.className='mbanner';
  b.innerHTML=`${ci.g?groupAv(ci,40):av(c.last.from,40,'no')}<div class="tx"><b>${esc(ci.g?ci.name||'Grup':U(c.last.from).n||handle(c.last.from))}${req?' <span class="rtag">İstek</span>':''}</b><small>${msgPreview(c.last,ci.g)}</small></div><span class="mbt">şimdi</span>`;
  document.body.appendChild(b);haptic();let y0=null,gone=false;const hide=()=>{if(gone)return;gone=true;b.classList.add('out');setTimeout(()=>b.remove(),300)};const T=setTimeout(hide,4500);
  b.addEventListener('click',()=>{clearTimeout(T);hide();if(S.me)go('chat',c.id)});
