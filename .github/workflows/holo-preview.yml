@@ -1,16 +1,13 @@
-name: Hologram AI ön izleme (ayrı dal)
-# hologram-ai dalındaki prototipi canlı Kare sitesine DOKUNMADAN, Firebase'in ayrı bir ön izleme kanalına yayınlar.
+name: Hologram AI ön izlemesini kaldır
+# Kullanıcı hologram projesini sildirdi: Firebase ön izleme kanalı (kare-sosyal--holo-…) kapatılır.
 on:
   push:
     branches: [hologram-ai]
-    paths: ['holo/**', 'docs/HOLOGRAM.md', .github/workflows/holo-preview.yml]
   workflow_dispatch:
-concurrency: { group: holo-preview, cancel-in-progress: true }
 jobs:
-  preview:
+  remove:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - id: auth
         uses: google-github-actions/auth@v2
         with:
@@ -18,17 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i -g --silent firebase-tools@14 >/dev/null
-      - name: Ön izleme kanalına yayınla
+      - name: Kanalı sil
         env:
           P: ${{ steps.auth.outputs.project_id }}
-        run: |
-          mkdir -p _h/public/vendor
-          cp -r holo _h/public/holo
-          cp -r vendor/three vendor/fonts _h/public/vendor/
-          printf '<!doctype html><meta http-equiv="refresh" content="0;url=holo/">' > _h/public/index.html
-          cd _h
-          jq -n '{hosting:{site:"kare-sosyal",public:"public",headers:[{source:"**",headers:[{key:"Cache-Control",value:"no-cache"}]}]}}' > firebase.json
-          firebase hosting:channel:deploy holo --expires 30d --project "$P" --non-interactive --json > out.json
-          URL=$(jq -r '.result[]?.url // empty' out.json | head -1)
-          echo "ÖN İZLEME: $URL"
-          echo "### Hologram AI ön izleme: $URL/holo/" >> "$GITHUB_STEP_SUMMARY"
+        run: firebase hosting:channel:delete holo --site kare-sosyal --project "$P" --force
