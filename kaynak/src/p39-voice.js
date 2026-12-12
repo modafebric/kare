@@ -44,6 +44,11 @@ function vaFind(raw){const q=vaTr(raw).replace(/^@/,'').trim();if(!q)return [];c
 /* ---- komut çözümleme ---- */
 function vaParse(text){let t=vaTr(text).replace(/^(hey |hi )?kare\b[ ,]*/,'');
  let m;
+ if(/^(saat kaç|saat)$/.test(t))return{k:'time'};
+ if(/(okunmamış|yeni) mesaj|mesajlar[ıi]m[ıi]? oku|kim yazdı|mesaj var m[ıi]/.test(t))return{k:'unread'};
+ if(m=t.match(/^(?:cevap|yanıt)la\s*[:,]?\s*(.+)$/)||t.match(/^(?:cevap|yanıt)\s+(?:ver|yaz|gönder)?\s*[:,]?\s*(.+)$/))return{k:'reply',text:m[1]};
+ if(m=t.match(/^(.+?)\s+(?:ne yazmış|ne demiş|ne dedi)$/)||t.match(/^(.+?)\s+(?:son\s+)?mesaj[ıi]n[ıi]?\s+oku$/))return{k:'read',who:m[1].replace(/(?:'|’)?n[ıi]n$|(?:'|’)?[ıi]n$/,'')};
+ if(m=t.match(/^(.+?)\s+takip\s+et$/))return{k:'follow',who:m[1]};
  if(m=t.match(/^(.+?)\s+(görüntülü)\s+ara(?:\s|$)/)||t.match(/^(.+?)\s+ara(?:\s|$)/))return{k:'call',who:m[1].replace(/^(beni|bana)\s+/,''),video:/görüntülü/.test(t)};
  m=t.match(/^(.+?)\s+(?:bir\s+)?(?:mesaj\s+)?(?:gönder|yolla|yaz|at)\s*(.*)$/);
  if(m&&!/^(mesaj|yeni)$/.test(m[1]))return{k:'msg',who:m[1].replace(/\s+mesaj$/,''),text:m[2]};
@@ -62,8 +67,8 @@ function vaParse(text){let t=vaTr(text).replace(/^(hey |hi )?kare\b[ ,]*/,'');
 const VA_IC='<svg class="i" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>';
 function vaSheet(){const s=sheet('Kare Asistan',`<div class="vabox"><div class="vawave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
  <p class="vatext" id="vaText">Dinliyorum…</p><div id="vaAct"></div>
- <p class="vahint">Örnek: “Ayşe'ye mesaj gönder akşam geliyorum” · “Mert'i ara” · “Zeynep'i görüntülü ara” · “bildirimleri aç”</p>
- <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''}> “Hey Kare” deyince dinle<small>Uygulama açıkken kendiliğinden dinler; dokunmana gerek yok. ${vaWebSpeech()?'Ses tanıma cihazında yapılır.':'Bu cihazda konuşma algılanan kısa parçalar Kare sunucusunda yazıya çevrilir, ses saklanmaz.'}</small>${VA.denied?'<small style="color:#e8365b">Mikrofon izni verilmemiş; telefonun ayarlarından izin ver.</small>':''}</label>
+ <p class="vahint">Örnek: “Ayşe'ye mesaj gönder akşam geliyorum” · “Mert'i ara” · “mesajlarımı oku” · “cevap ver geliyorum” · “Zeynep ne yazmış” · “Can'ı takip et” · “saat kaç”</p>
+ <label class="vawake"><input type="checkbox" id="vaWake" ${VA.wakeOn?'checked':''}><span>“Hey Kare” deyince dinle<small>Uygulama açıkken kendiliğinden dinler; dokunmana gerek yok. ${vaWebSpeech()?'Ses tanıma cihazında yapılır.':'Bu cihazda konuşma algılanan kısa parçalar Kare sunucusunda yazıya çevrilir, ses saklanmaz.'}</small>${VA.denied?'<small style="color:#e8365b">Mikrofon izni verilmemiş; telefonun ayarlarından izin ver.</small>':''}</span></label>
  <small class="vanote">Uygulama kapalıyken dinleme şu an mümkün değil; bu, iPhone ve Android uygulamalarında ayrıca eklenmeli.</small></div>`);
  s.querySelector('#vaWake').addEventListener('change',e=>{VA.wakeOn=e.target.checked;ls.set(accountSettingKey('kare-hey'),VA.wakeOn?'1':'0');VA.wakeOn?vaWakeStart():vaWakeStop()});
  VA.sheet=s;const ob=new MutationObserver(()=>{if(!s.isConnected||s.classList.contains('out')){ob.disconnect();VA.rec?.stop?.();VA.sheet=null;VA.busy=false;clearInterval(vaTimer);if(VA.wakeOn)setTimeout(vaWakeStart,600)}});ob.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
@@ -82,7 +87,19 @@ async function vaStart(prefill){if(VA.busy)return;VA.busy=true;vaWakeStop();
  vaSay('“'+text+'”');await vaRun(vaParse(text),text);VA.busy=false}
 function vaRetry(){vaAct(`<div class="vabtns"><button class="btn pri" data-va="again">Tekrar dinle</button><button class="btn" data-va="type">Yazarak söyle</button></div>`)}
 
+const vaPrev=c=>!c?.last?'':c.last.k==='t'||!c.last.k?(c.last.x||''):c.last.k==='a'||c.last.k==='voice'?'sesli mesaj':c.last.k==='i'||c.last.k==='img'?'fotoğraf':c.last.k==='v'?'video':(c.last.x||'bir mesaj');
+const vaOther=c=>c?.m?.find(x=>x!==ME());
+function vaUnreadList(){return (S.chats||[]).filter(c=>c.last&&c.last.from!==ME()&&(c.seen?.[ME()]||0)<c.last.t&&!c.mu?.[ME()]).sort((a,b)=>b.last.t-a.last.t)}
 async function vaRun(c,raw){
+ if(c.k==='time'){const t='Saat '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});vaSay(t,'ok');vaSpeak(t);return}
+ if(c.k==='unread'){const l=vaUnreadList();if(!l.length){vaSay('Okunmamış mesajın yok.','ok');vaSpeak('Okunmamış mesajın yok');return}
+  const top=l.slice(0,3),who=x=>x.g?(x.n||'Grup'):(U(vaOther(x)).n||handle(vaOther(x)));
+  const txt=(l.length>3?l.length+' sohbette yeni mesaj var. ':'')+top.map(x=>who(x)+': '+vaPrev(x)).join('. ');
+  VA.ctx=top[0].id;vaSay(l.length+' okunmamış sohbet','ok');
+  vaAct('<div class="valist">'+top.map(x=>`<button data-va-open="${esc(x.id)}"><b>${esc(who(x))}</b><span>${esc(vaPrev(x))}</span></button>`).join('')+'</div><p class="vahint">“Cevap ver …” dersen '+esc(who(top[0]))+' kişisine yanıt yazarım.</p>');
+  vaSpeak(txt+'. Cevap vermek için, cevap ver de.');return vaFollowUp()}
+ if(c.k==='reply'){const cid=VA.ctx||(cur.v==='chat'?cur.a:null);if(!cid){vaSay('Kime cevap vereceğimi bilmiyorum.','err');vaSpeak('Önce kimin mesajını okuyayım?');return vaRetry()}
+  const ci=(S.chats||[]).find(x=>x.id===cid);return vaSendMsg(cid,ci?.g?(ci.n||'Grup'):(U(vaOther(ci)||cid.split('_').find(x=>x!==ME())).n||'kişi'),c.text,ci&&!ci.g?vaOther(ci):null)}
  if(c.k==='tab'){vaSpeak(c.say);close(VA.sheet);return tab(c.tab)}
  if(c.k==='cam'){vaSpeak(c.say);close(VA.sheet);return openCamera()}
  if(c.k==='?'){vaSpeak('Bunu anlayamadım');vaAct('<p class="vaerr">Bunu anlayamadım. Kişi adıyla “mesaj gönder” ya da “ara” diyebilirsin.</p>');return vaRetry()}
@@ -95,24 +112,37 @@ async function vaRun(c,raw){
 let vaTimer=null;
 function vaDo(c,uid){const name=U(uid).n||handle(uid),cid=[ME(),uid].sort().join('_');
  if(c.k==='profile'){close(VA.sheet);return go('user',uid)}
+ if(c.k==='follow'){if(isFol(uid)||pending(uid)){vaSay(name+' zaten takipte.','ok');return vaSpeak(name+' zaten takip ediliyor')}toggleFollow(uid);vaSay(name+' takip edildi ✓','ok');return vaSpeak(name+' takip edildi')}
+ if(c.k==='read'){const ci=(S.chats||[]).find(x=>x.id===cid);if(!ci?.last){vaSay(name+' ile henüz mesajın yok.','err');return vaSpeak(name+' ile mesajın yok')}
+  const mine=ci.last.from===ME(),t=(mine?'Son mesajı sen yazdın: ':name+' yazmış: ')+vaPrev(ci);VA.ctx=cid;
+  vaAct(`<div class="vacard">${av(uid,44,'no')}<div><b>${esc(name)}</b><p class="vamsg">${esc(vaPrev(ci))}</p></div></div><div class="vabtns"><button class="btn" data-va-open="${esc(cid)}">Sohbeti aç</button></div>`);
+  vaSpeak(t);return vaFollowUp()}
  if(c.k==='call'){const what=c.video?'görüntülü':'sesli';vaSpeak(name+' '+what+' aranıyor');
   vaConfirm(`${av(uid,44,'no')}<div><b>${esc(name)}</b><small>${what} arama başlıyor…</small></div>`,'Ara',()=>{close(VA.sheet);go('chat',cid);setTimeout(()=>startCall(c.video?'video':'audio'),450)});return}
  if(c.k==='msg'){if(!c.text){vaSpeak('Ne yazayım?');vaSay('Ne yazayım?');VA.busy=false;
    vaAct(`<div class="vabtns"><button class="btn pri" data-va="dictate" data-uid="${esc(uid)}">Söyle</button></div>`);return}
-  const msg=c.text.charAt(0).toLocaleUpperCase('tr')+c.text.slice(1);
-  vaSpeak(name+' kişisine gönderiyorum: '+msg);
-  vaConfirm(`${av(uid,44,'no')}<div><b>${esc(name)}</b><p class="vamsg">${esc(msg)}</p></div>`,'Gönder',async()=>{vaAct('<p>Gönderiliyor…</p>');const ok=await sendTo(cid,{k:'t',x:msg});
-   if(ok!==false){vaSay('Gönderildi ✓','ok');vaSpeak('Gönderildi');setTimeout(()=>VA.sheet&&close(VA.sheet),1100)}else{vaSay('Gönderilemedi.','err');vaRetry()}})}}
+  return vaSendMsg(cid,name,c.text,uid)}}
+function vaSendMsg(cid,name,text,uid){const msg=text.charAt(0).toLocaleUpperCase('tr')+text.slice(1);
+ vaSpeak(name+' kişisine gönderiyorum: '+msg);
+ vaConfirm(`${uid?av(uid,44,'no'):''}<div><b>${esc(name)}</b><p class="vamsg">${esc(msg)}</p></div>`,'Gönder',async()=>{vaAct('<p>Gönderiliyor…</p>');const ok=await sendTo(cid,{k:'t',x:msg});
+  if(ok!==false){VA.ctx=cid;vaSay('Gönderildi ✓','ok');vaSpeak('Gönderildi');setTimeout(()=>VA.sheet&&close(VA.sheet),1300)}else{vaSay('Gönderilemedi.','err');vaRetry()}})}
+/* okuduktan sonra kısa süre "cevap ver ..." komutunu bekle (yalnızca cihazda ses tanıma varsa; yoksa düğme) */
+function vaFollowUp(){if(!VA.sheet)return;const box=VA.sheet.querySelector('#vaAct');box?.insertAdjacentHTML('beforeend','<div class="vabtns" style="margin-top:8px"><button class="btn pri" data-va="again">Cevap ver / yeni komut</button></div>')}
+/* onay sırasında sesle "evet/gönder" (hemen) ya da "hayır/iptal" — yalnızca cihazda ses tanıma varsa */
+function vaYesNo(){if(!vaWebSpeech())return;try{VA.yn?.abort?.()}catch(e){}const r=new(SRC())();VA.yn=r;r.lang='tr-TR';r.interimResults=true;r.continuous=false;
+ r.onresult=e=>{const t=vaTr(Array.from(e.results).map(x=>x[0].transcript).join(' '));if(/\b(hayır|iptal|dur|vazgeç|gönderme|arama)\b/.test(t)){clearInterval(vaTimer);VA.go=null;vaSay('İptal edildi.');vaAct('');try{r.abort()}catch(_){}}else if(/\b(evet|gönder|tamam|ara|olur|hemen)\b/.test(t)){try{r.abort()}catch(_){}VA.go?.()}};
+ r.onend=()=>{if(VA.yn===r)VA.yn=null};try{r.start()}catch(e){}}
 /* onay: 3 sn içinde iptal edilmezse yapılır; "Hemen" ile beklemeden */
-function vaConfirm(card,lbl,fn){clearInterval(vaTimer);let n=3;
+function vaConfirm(card,lbl,fn){clearInterval(vaTimer);let n=3;vaYesNo();
  vaAct(`<div class="vacard">${card}</div><div class="vabtns"><button class="btn pri" data-va="go">${lbl} (${n})</button><button class="btn" data-va="cancel">İptal</button></div>`);
  VA.go=()=>{clearInterval(vaTimer);VA.go=null;fn()};
  vaTimer=setInterval(()=>{n--;const b=VA.sheet?.querySelector('[data-va=go]');if(!b){clearInterval(vaTimer);return}if(n<=0)VA.go?.();else b.textContent=lbl+' ('+n+')'},1000)}
 
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-act="voice"]')){e.preventDefault();e.stopPropagation();return vaStart()}
- const b=e.target.closest('[data-va],[data-va-pick]');if(!b||!VA.sheet?.contains(b))return;e.preventDefault();e.stopPropagation();
+ const b=e.target.closest('[data-va],[data-va-pick],[data-va-open]');if(!b||!VA.sheet?.contains(b))return;e.preventDefault();e.stopPropagation();
  if(b.dataset.vaPick){const c=VA.pend;VA.pend=null;return c&&vaDo(c,b.dataset.vaPick)}
+ if(b.dataset.vaOpen){const id=b.dataset.vaOpen;close(VA.sheet);return go('chat',id)}
  const k=b.dataset.va;
  if(k==='go')return VA.go?.();
  if(k==='cancel'){clearInterval(vaTimer);VA.go=null;vaSay('İptal edildi.');return vaAct('')}
