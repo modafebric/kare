@@ -14,6 +14,7 @@ function pushLogSheet(){let l=[];try{l=JSON.parse(localStorage.getItem(PLOG_K)||
  const K={notif:'Bildirim',msg:'Mesaj',call:'Arama',test:'Deneme',react:'Mesaj tepkisi'};
  sheet('Bildirim kaydı',l.length?`<p class="hint">Bu cihazdan gönderilen son bildirimler ve sonuçları.</p>${l.map(x=>{const r=x.r||{};return `<div class="srow" style="align-items:flex-start;cursor:default"><div style="flex:1;min-width:0"><b>${K[x.b?.t]||'?'} · ${new Date(x.at).toLocaleTimeString('tr-TR')}</b><div class="mute small">${esc(PLOG_TXT[r.neden]||r.neden||('HTTP '+(x.s||'?')))}${r.cihaz?` · ${r.gonderilen||0}/${r.cihaz} cihaz`:''}${r.hata?` · ${esc(String(r.hata).slice(0,140))}`:''}</div></div></div>`}).join('')}`:'<p class="hint">Henüz kayıt yok. Birine mesaj atınca burada sonucu görünür.</p>')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="wplog"]'))return;e.preventDefault();e.stopPropagation();pushLogSheet()},true);
+const pushForegroundState=(voice,visible,now=Date.now())=>visible?{...(voice&&typeof voice==='object'?voice:{}),t:now,active:true}:null;
 function pushApi(api){if(!api.idToken)return api;
  /* API imzaları p2-api.js ile aynı tutulmalı. Önceki sürüm notify/sendMsg/callCreate/react
     argümanlarını yanlış sırada okuyordu; Firestore yazılıyor ama push sunucusuna hiç haber gitmiyordu. */
