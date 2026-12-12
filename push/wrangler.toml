@@ -10,3 +10,7 @@ head_sampling_rate = 1
 
 [triggers]
 crons = ["*/10 * * * *"]
+
+# Sesli asistan için konuşma tanıma (Workers AI, ücretsiz günlük kota)
+[ai]
+binding = "AI"

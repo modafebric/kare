@@ -405,6 +405,27 @@ async function welcomeNew(env) {
   return n;
 }
 
+/* ---------- Kare sesli asistan: konuşmayı yazıya çevirir (Cloudflare Workers AI, Whisper) ----------
+   iPhone'da ana ekrana eklenmiş uygulamada tarayıcının ses tanıması yok; uygulama sesi kaydedip buraya yollar.
+   Yalnızca giriş yapmış kullanıcılar, kişi başı saatte 60 istek, en fazla ~30 sn ses. Ses saklanmaz. */
+const STT_RL = new Map();
+async function stt(req, env, origin) {
+  let uid;
+  try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }
+  if (!env.AI) return json({ hata: 'kapali' }, 503, origin);
+  const now = Date.now(), w = (STT_RL.get(uid) || []).filter((t) => now - t < 36e5);
+  if (w.length >= 60) return json({ hata: 'sinir' }, 429, origin);
+  w.push(now); STT_RL.set(uid, w);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (!buf.length || buf.length > 1_500_000) return json({ hata: 'boyut' }, 413, origin);
+  let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  b64 = btoa(b64);
+  try {
+    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: 'tr', task: 'transcribe' });
+    return json({ metin: String(r?.text || '').trim().slice(0, 500) }, 200, origin);
+  } catch (e) { console.log(JSON.stringify({ tur: 'stt', hata: String(e.message || e).slice(0, 120) })); return json({ hata: 'cozulemedi' }, 502, origin); }
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(capsuleOpenings(env).catch((e) => console.log(JSON.stringify({ tur: 'kapsul', hata: String(e.message || e) }))));
@@ -435,6 +456,7 @@ export default {
       } catch (e) { return json({ hata: 'resub' }, 500, origin); }
     }
     if (req.method === 'GET' && url.pathname === '/vapid') { try { return json({ pub: (await vapid(env)).pub }, 200, origin); } catch (e) { return json({ hata: 'vapid' }, 500, origin); } }
+    if (req.method === 'POST' && url.pathname === '/stt') return stt(req, env, origin);
     if (req.method !== 'POST' || url.pathname !== '/n') return json({ hata: 'yok' }, 404, origin);
     let uid;
     try { uid = await verifyIdToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return json({ hata: 'yetki' }, 401, origin); }

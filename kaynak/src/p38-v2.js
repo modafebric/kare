@@ -28,4 +28,4 @@ function dmChips(list){const f=S.dmf||'all',un=list.filter(c=>c.last.from!==ME()
  return `<div class="dmchips">${b('all','Tümü')}${b('un','Okunmamış'+(un?' '+un:''))}${g?b('g','Gruplar'):''}<button data-act="newgroup2">Yeni grup</button></div>`}
 document.addEventListener('click',e=>{const d=e.target.closest('[data-dmf]');if(d){e.preventDefault();e.stopPropagation();S.dmf=d.dataset.dmf;draw();return}
  if(e.target.closest('[data-act="newgroup2"]')){e.preventDefault();e.stopPropagation();const n=document.querySelector('[data-act="newdm"]');if(n)n.click()}},true);
-if(window.KARE_MOCK)window.__kt={pushOpen,ME:()=>ME(),S:()=>S,cur:()=>cur,draw:(a,b)=>draw(a,b)};
+if(window.KARE_MOCK)window.__kt={pushOpen,ME:()=>ME(),S:()=>S,cur:()=>cur,draw:(a,b)=>draw(a,b),vaStart,vaParse,vaFind};
