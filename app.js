@@ -721,7 +721,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 16.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 16.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -2241,7 +2241,7 @@ function chatSearch(){const s=sheet('Sohbette ara','<div class="search" style="p
   out.innerHTML=r.length?r.map(m=>`<button data-jump="${esc(m.from+'_'+m.t)}">${av(m.from,36,'no')}<div class="tx"><b>${m.from===ME()?'Sen':esc(handle(m.from))}</b><small>${esc(String(m.x).slice(0,80))}</small></div><small class="mute">${new Date(m.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</small></button>`).join(''):'<div class="empty">Sonuç yok</div>'});
  out.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;close(s);const el=document.querySelector(`#chat [data-k="${CSS.escape(b.dataset.jump)}"]`);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}})}
 /* hide the bottom tab bar while scrolling down (like Instagram) */
-{let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,d=y-ly;ly=y;if(['chat'].includes(cur?.v)||document.querySelector('.sheet:not(.out)')||Date.now()-(S.navT||0)<600)return document.body.classList.remove('tabhide');if(y<80||d<-6)document.body.classList.remove('tabhide');else if(d>8)document.body.classList.add('tabhide')},{passive:true})}
+{let ly=scrollY;let sq=0;addEventListener('scroll',()=>{if(sq)return;sq=requestAnimationFrame(()=>{sq=0;const y=scrollY,d=y-ly;ly=y;const B=document.body.classList,h=B.contains('tabhide');if(cur?.v==='chat'||Date.now()-(S.navT||0)<600||y<80||d<-6){if(h)B.remove('tabhide');return}if(d>8&&!h&&!document.querySelector('.sheet:not(.out)'))B.add('tabhide')})},{passive:true})}
 
 /* ---------- Favoriler (Instagram "Favoriler" akışı) ---------- */
 const favs=()=>arr(S.me,'fav').filter(u=>S.users[u]);
@@ -2987,7 +2987,7 @@ async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)ret
   await FM.removeAllListeners?.();
   FM.addListener('tokenReceived',e=>save(e?.token));
   /* bildirime dokununca ilgili ekranı aç */
-  FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')});
+  FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(ME())pushOpen(d);else ls.set(PEND_K,JSON.stringify({...d,at:Date.now()}))});
   const{token}=await FM.getToken();save(token)}catch(e){console.warn('KARE push setup:',e);pushInit=false}}
 
 /* ---------- ücretsiz bildirim sunucusu (Cloudflare Worker, push/) ----------
@@ -3098,9 +3098,14 @@ function pushBanner(){if(NATIVE&&S.apkOld&&ME())return `<div class="pbn"><div cl
  return `<div class="pbn"><div class="pbn-i">${I.bell||'🔔'}</div><div class="pbn-t"><b>Bildirimleri aç</b><span>${txt}</span></div>${iosSafari?'':'<button class="btn pri" data-act="wpon">Aç</button>'}<button class="pbn-x" data-act="pbx" aria-label="Kapat">${I.x}</button></div>`}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="pbx"]'))return;e.preventDefault();e.stopPropagation();try{localStorage.setItem(pbKey(),Date.now())}catch(_){}draw(true)},true);
 /* bildirime dokununca: açık uygulamaya servis çalışanından gelen haber ya da #c- bağlantısı */
-const pushOpen=d=>{if(!d)return;if(d.kc&&typeof kcDetail==='function')return kcDetail(d.kc);if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
-try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare==='open'&&ME())pushOpen(ev.data)})}catch(e){}
-(()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})$/);if(!m)return;let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(ME()&&S.me&&typeof go==='function'){clearInterval(t);history.replaceState(null,'',location.pathname);go('chat',m[1])}},250)})();
+/* Bildirim başka bir hesaba geldiyse (aynı telefonda iki hesap): önce o hesaba geç, sonra ilgili ekranı aç */
+const PEND_K='kare-pend-open';
+const pushOpen=d=>{if(!d)return;if(d.rcp&&ME()&&d.rcp!==ME()){const a=accts().find(x=>x.uid===d.rcp);if(a){ls.set(PEND_K,JSON.stringify({...d,at:Date.now()}));toast('@'+a.h+' hesabına geçiliyor');switchAcct(a.slot);return}}
+ if(d.kc&&typeof kcDetail==='function')return kcDetail(d.kc);if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')};
+try{navigator.serviceWorker?.addEventListener('message',ev=>{if(ev.data?.kare!=='open')return;if(ME())pushOpen(ev.data);else ls.set(PEND_K,JSON.stringify({...ev.data,at:Date.now()}))})}catch(e){}
+setInterval(()=>{const p=ls.json(PEND_K,null);if(!p||!ME()||!S.me||typeof go!=='function')return;if(Date.now()-(p.at||0)>180e3){ls.set(PEND_K,'');return}
+ if(p.rcp&&p.rcp!==ME()){if(!accts().some(a=>a.uid===p.rcp))ls.set(PEND_K,'');return}ls.set(PEND_K,'');pushOpen({...p,rcp:''})},300);
+(()=>{const m=(location.hash||'').match(/^#c-([A-Za-z0-9_-]{1,128})(?:~([A-Za-z0-9]{1,64}))?$/);if(!m)return;history.replaceState(null,'',location.pathname);ls.set(PEND_K,JSON.stringify({c:m[1],rcp:m[2]||'',at:Date.now()}))})();
 /* Sentry: hatayı yaşayan hesabı yalnızca kullanıcı kimliğiyle işaretle (başka kişisel bilgi gönderilmez), sürümü ve uygulama türünü yaz */
 let SENTRY_U;setInterval(()=>{try{if(!window.Sentry?.setUser)return;const u=ME()||null;if(u!==SENTRY_U){SENTRY_U=u;Sentry.setUser(u?{id:u}:null);Sentry.setTag?.('surum',(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?');Sentry.setTag?.('uygulama',NATIVE?'android-apk':MQ('(display-mode: standalone)').matches||navigator.standalone?'ana-ekran':'tarayici')}}catch(e){}},4000);
 
@@ -3573,6 +3578,7 @@ function dmChips(list){const f=S.dmf||'all',un=list.filter(c=>c.last.from!==ME()
  return `<div class="dmchips">${b('all','Tümü')}${b('un','Okunmamış'+(un?' '+un:''))}${g?b('g','Gruplar'):''}<button data-act="newgroup2">Yeni grup</button></div>`}
 document.addEventListener('click',e=>{const d=e.target.closest('[data-dmf]');if(d){e.preventDefault();e.stopPropagation();S.dmf=d.dataset.dmf;draw();return}
  if(e.target.closest('[data-act="newgroup2"]')){e.preventDefault();e.stopPropagation();const n=document.querySelector('[data-act="newdm"]');if(n)n.click()}},true);
+if(window.KARE_MOCK)window.__kt={pushOpen,ME:()=>ME(),S:()=>S,cur:()=>cur};
 
 /* ===================== Olaylar ve başlangıç ===================== */
 let pAvUrl=null;

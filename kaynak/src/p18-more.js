@@ -16,7 +16,7 @@ function chatSearch(){const s=sheet('Sohbette ara','<div class="search" style="p
   out.innerHTML=r.length?r.map(m=>`<button data-jump="${esc(m.from+'_'+m.t)}">${av(m.from,36,'no')}<div class="tx"><b>${m.from===ME()?'Sen':esc(handle(m.from))}</b><small>${esc(String(m.x).slice(0,80))}</small></div><small class="mute">${new Date(m.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</small></button>`).join(''):'<div class="empty">Sonuç yok</div>'});
  out.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;close(s);const el=document.querySelector(`#chat [data-k="${CSS.escape(b.dataset.jump)}"]`);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}})}
 /* hide the bottom tab bar while scrolling down (like Instagram) */
-{let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,d=y-ly;ly=y;if(['chat'].includes(cur?.v)||document.querySelector('.sheet:not(.out)')||Date.now()-(S.navT||0)<600)return document.body.classList.remove('tabhide');if(y<80||d<-6)document.body.classList.remove('tabhide');else if(d>8)document.body.classList.add('tabhide')},{passive:true})}
+{let ly=scrollY;let sq=0;addEventListener('scroll',()=>{if(sq)return;sq=requestAnimationFrame(()=>{sq=0;const y=scrollY,d=y-ly;ly=y;const B=document.body.classList,h=B.contains('tabhide');if(cur?.v==='chat'||Date.now()-(S.navT||0)<600||y<80||d<-6){if(h)B.remove('tabhide');return}if(d>8&&!h&&!document.querySelector('.sheet:not(.out)'))B.add('tabhide')})},{passive:true})}
 
 /* ---------- Favoriler (Instagram "Favoriler" akışı) ---------- */
 const favs=()=>arr(S.me,'fav').filter(u=>S.users[u]);

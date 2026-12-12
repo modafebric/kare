@@ -112,6 +112,8 @@ async function allowed(env, to, from) {
 
 let LAST_ERR = '', LAST_N = 0, LAST_SKIP = '';
 async function send(env, to, title, body, data, link, chat) {
+  /* alıcı hesabı: aynı telefonda birden çok hesap varken bildirime dokununca doğru hesaba geçilsin */
+  data = { ...(data || {}), rcp: to };
   const push = await getDoc(env, `users/${to}/priv/push`);
   /* alıcı şu an bu sohbetin içindeyse bildirim gönderme */
   if (chat && push?.in?.c === chat && Date.now() - (push.in.t || 0) < 90e3) { LAST_SKIP = 'sohbette'; return 0; }

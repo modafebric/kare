@@ -84,5 +84,5 @@ async function pushSetup(){if(!NATIVE||pushInit||!ME()||!S.api.savePushToken)ret
   await FM.removeAllListeners?.();
   FM.addListener('tokenReceived',e=>save(e?.token));
   /* bildirime dokununca ilgili ekranı aç */
-  FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(d.c)go('chat',d.c);else if(d.p)go('post',d.p);else if(d.u)go('user',d.u);else tab?.('notif')});
+  FM.addListener('notificationActionPerformed',a=>{const d=a?.notification?.data||{};if(ME())pushOpen(d);else ls.set(PEND_K,JSON.stringify({...d,at:Date.now()}))});
   const{token}=await FM.getToken();save(token)}catch(e){console.warn('KARE push setup:',e);pushInit=false}}
