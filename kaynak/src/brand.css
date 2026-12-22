@@ -141,3 +141,5 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 .vakim-n,.vakim-e{display:block;color:var(--mute);font-size:12.5px;margin-top:6px}
 .vain.lis{box-shadow:0 0 0 2px #ff6a2b,0 14px 34px -14px #17141a77}
 .vain.lis .vain-s{color:#ff6a2b;font-weight:600}
+
+.vatype{display:flex;gap:8px;margin-top:10px}.vatype input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:16px}.vatype .btn{flex:0 0 auto}
