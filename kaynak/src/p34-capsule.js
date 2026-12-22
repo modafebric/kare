@@ -78,9 +78,10 @@ async function capsuleHome(){
  });
  const old=s.onclose;s.onclose=()=>{dead=true;old?.()};
 }
-async function kcCreateSheet(refresh){
+async function kcCreateSheet(refresh,pre){
  const now=new Date(Date.now()+30*864e5),s=sheet('Yeni zaman kapsülü',`<form class="kc-form" id="kc-create"><label>Kapsülün adı<input name="title" maxlength="60" required placeholder="Örn. Lise son sınıf"></label><label>Kısa açıklama<textarea name="description" maxlength="240" rows="3" placeholder="Bu kapsülde neler biriktireceksiniz?"></textarea></label><label>Ne zaman açılsın?<select name="pre"><option value="7">1 hafta sonra</option><option value="30" selected>1 ay sonra</option><option value="182">6 ay sonra</option><option value="365">1 yıl sonra</option><option value="1825">5 yıl sonra</option><option value="x">Tarih seç…</option></select></label><label hidden id="kc-dt">Açılış tarihi<input name="openAt" type="datetime-local" min="${kcEscDate(Date.now()+864e5+6e5)}" value="${kcEscDate(now)}"></label><p class="kc-note">Açılış gününe kadar anılar kimseye görünmez — sana bile. Kilidi sunucu tutar, telefonun saatini değiştirmek işe yaramaz. Tarih sonradan değiştirilemez.</p><button class="btn pri big" type="submit">Kapsülü oluştur</button></form>`);
  const f=s.querySelector('form');
+ if(pre){f.title.value=pre.title;f.description.value=pre.desc;f.pre.value='x';f.openAt.value=kcEscDate(pre.at);s.querySelector('#kc-dt').hidden=false}
  f.pre.addEventListener('change',()=>{s.querySelector('#kc-dt').hidden=f.pre.value!=='x'});
  f.addEventListener('submit',async e=>{e.preventDefault();if(!kcApiReady())return toast('Kapsül servisi şu an kullanılamıyor');const b=f.querySelector('button[type=submit]');
   try{const openAt=f.pre.value==='x'?new Date(f.openAt.value).getTime():Date.now()+(+f.pre.value)*864e5;
@@ -158,3 +159,11 @@ function kcNoteSheet(id,cap){
   try{await S.api.capsuleItem(id,{type:'note',cap:t.slice(0,1000),nm:String(S.me?.h||'').slice(0,40)});close(s);haptic?.();toast(cap?.openAt>Date.now()?'Not kapsüle kilitlendi 🔒':'Not eklendi')}catch(er){kcErr(er);b.disabled=false}});
 }
 document.addEventListener('click',e=>{if(!e.target.closest('[data-act="capsule"]'))return;e.preventDefault();e.stopPropagation();capsuleHome()},true);
+
+/* yılbaşı kartı: akışın üstünde, 3 Ocak'a kadar; kapatılırsa bir daha çıkmaz */
+const KC_NY_END=new Date(2027,0,3).getTime(),KC_NY_OPEN=new Date(2028,0,1).getTime();
+function kcNyHTML(){if(!S.me||Date.now()>KC_NY_END||ls.get(accountSettingKey('kare-yb27')))return'';
+ return `<div class="kcny"><button class="kcny-m" data-kcny="go"><i>1 Oca<b>2028</b></i><span><b>Bir yıl sonrasına mesaj bırak</b><small>Arkadaşlarınla yılbaşı kapsülü kur</small></span></button><button class="kcny-x" data-kcny="x" aria-label="Kapat">${I.x}</button></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-kcny]');if(!b)return;e.preventDefault();e.stopPropagation();
+ if(b.dataset.kcny==='x'){ls.set(accountSettingKey('kare-yb27'),'1');b.closest('.kcny').remove();return}
+ kcCreateSheet(null,{title:'Yılbaşı kapsülü',desc:'Bir yıl sonraki bize mesajlar',at:KC_NY_OPEN})},true);

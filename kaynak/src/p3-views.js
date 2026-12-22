@@ -129,7 +129,7 @@ function instHTML(){if(!isIOS||standalone||ls.get('kare-inst'))return'';return `
 function skelPosts(n=2){return Array.from({length:n},()=>`<div class="post"><div class="ph"><div class="sk" style="width:34px;height:34px;border-radius:50%"></div><div class="sk" style="width:140px;height:12px;border-radius:6px"></div></div><div class="sk" style="aspect-ratio:1"></div><div style="padding:12px 14px"><div class="sk" style="width:60%;height:12px;border-radius:6px"></div></div></div>`).join('')}
 function greetHTML(){const hr=new Date().getHours(),g=hr<5?'İyi geceler':hr<12?'Günaydın':hr<18?'İyi günler':hr<22?'İyi akşamlar':'İyi geceler',n=String(S.me?.n||S.me?.h||'').split(' ')[0];
  const d=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});const nu=S.notifs?.filter?.(x=>!x.r&&x.t>(S.me?.nr||0)).length||0;
- return feedSeg()+`<div class="greet"><small>${esc(d)}</small><h2>${esc(g)}${n?`, <em>${esc(n)}</em>`:''}<i class="gsq"></i></h2></div>`+txComposer()}
+ return feedSeg()+`<div class="greet"><small>${esc(d)}</small><h2>${esc(g)}${n?`, <em>${esc(n)}</em>`:''}<i class="gsq"></i></h2></div>`+txComposer()+kcNyHTML()}
 function vHome(){
  const list=feedPosts();let h=greetHTML()+onboardHTML()+pushBanner()+liveStrip()+storyRow()+instHTML();
  if(S.newPill)h+=`<button class="newpill" data-act="totop">${I.fwd.replace('class="i"','class="i" style="transform:rotate(-90deg);width:16px;height:16px"')} Yeni gönderiler</button>`;
@@ -269,7 +269,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.4<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>

@@ -143,3 +143,9 @@ body.tabhide .tabs{transform:translateX(-50%) translateY(calc(100% + 40px))}
 .vain.lis .vain-s{color:#ff6a2b;font-weight:600}
 
 .vatype{display:flex;gap:8px;margin-top:10px}.vatype input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:16px}.vatype .btn{flex:0 0 auto}
+
+.kcny{position:relative;margin:4px 14px 14px;border-radius:20px;background:var(--brand);color:#fff}
+.kcny-m{display:flex;align-items:center;gap:14px;width:100%;padding:14px 48px 14px 14px;text-align:left;color:#fff}
+.kcny-m i{flex:0 0 auto;width:58px;height:58px;border-radius:15px;background:#17141a;transform:rotate(-8deg);display:flex;flex-direction:column;align-items:center;justify-content:center;font-style:normal;font-size:11px}.kcny-m i b{font-size:18px;line-height:1.1}
+.kcny-m span b{display:block;font-size:16px;line-height:1.25}.kcny-m small{display:block;margin-top:2px;font-size:13.5px;color:#fff}
+.kcny-x{position:absolute;top:4px;right:4px;width:40px;height:40px;display:grid;place-items:center;color:#fff}.kcny-x svg{width:18px;height:18px}

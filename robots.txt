@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kare-sosyal.web.app/sitemap.xml

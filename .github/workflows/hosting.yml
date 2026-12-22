@@ -50,7 +50,7 @@ jobs:
           S: ${{ steps.site.outputs.s }}
         run: |
           mkdir -p _h/public
-          cp -r index.html app.js app.css sw.js lib vendor manifest.webmanifest *.png gizlilik.html kosullar.html push.json apk.json _h/public/
+          cp -r index.html app.js app.css sw.js lib vendor manifest.webmanifest *.png gizlilik.html kosullar.html push.json apk.json robots.txt sitemap.xml _h/public/
           cd _h
           jq -n --arg s "$S" '{hosting:{site:$s,public:"public",cleanUrls:false,
             headers:[{source:"**/*.@(html|js|css|json|webmanifest)",headers:[{key:"Cache-Control",value:"no-cache"}]},
