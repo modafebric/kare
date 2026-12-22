@@ -435,7 +435,7 @@ async function firebaseApi(slot=0){
  liveWatchSignal:(id,u,cb)=>on(doc(db,'liveRooms',id,'signals',u),s=>cb(s.exists()?s.data():null),()=>{}),
  liveIce:(id,u,side,c)=>addDoc(col(db,'liveRooms',id,'viewers',u,side==='host'?'hostIce':'viewerIce'),{...c,t:Date.now()}),
  liveWatchIce:(id,u,side,cb)=>on(q(col(db,'liveRooms',id,'viewers',u,side==='host'?'hostIce':'viewerIce'),ob('t')),s=>cb(s.docs.map(d=>{const{t,...c}=d.data();return c})),()=>{}),
- liveComment:(id,c)=>addDoc(col(db,'liveRooms',id,'comments'),c),
+ liveComment:(id,c)=>setDoc(doc(db,'liveRooms',id,'comments',uid()+'_'+Math.floor(c.t/2000)),c),
  liveWatchComments:(id,cb)=>on(q(col(db,'liveRooms',id,'comments'),ob('t'),limL(80)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveWatchHearts:(id,cb)=>on(col(db,'liveRooms',id,'hearts'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>{}),
  liveHeart:id=>setDoc(doc(db,'liveRooms',id,'hearts',uid()),{t:Date.now()}),
@@ -722,7 +722,7 @@ function vArchive(){const t=cur.a||'posts';const mine=(S.privPosts[ME()]||[]).fi
  (t==='posts'?(mine.length?`<div class="note">Arşivlediğin gönderileri sadece sen görürsün. Gönderinin ⋯ menüsünden “Profilde göster” ile geri alabilirsin.</div>${gridHTML(mine)}`:`<div class="empty">${I.arch}<b>Arşiv boş</b>Bir gönderinin ⋯ menüsünden “Arşivle”yi seçersen burada saklanır.</div>`)
  :(st.length?`<div class="pick" style="padding:2px">${st.map(x=>`<button data-sarc="${esc(x.id)}">${thumb(x,300,'9:16')}<span class="pdate">${new Date(x.t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></button>`).join('')}</div>`:`<div class="empty">${I.clock}<b>Hikâye arşivin boş</b>Paylaştığın hikâyeler 24 saat sonra burada kalır.</div>`))}
 function vLiked(){const l=allKnownPosts().filter(p=>arr(p,'likes').includes(ME())&&visiblePost(p)).sort((a,b)=>b.t-a.t);return l.length?gridHTML(l):`<div class="empty">${I.heart}<b>Henüz beğendiğin gönderi yok</b></div>`}
-function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.2<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
+function vAbout(){return `<div class="empty" style="padding-top:40px"><img src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px;margin-bottom:12px"><b>Kare</b>Sürüm 18.3<br><br><span style="font-size:13px">Fotoğraflar, videolar ve müzikler Cloudinary'de, hesap ve mesajlar Google Firebase'de saklanır. Mesajları sadece sohbetteki kişiler okuyabilir.</span></div>
  <div class="sgroup" style="margin-top:8px"><p class="sgt">Açık kaynak lisanslar</p><div style="padding:4px 16px 18px;font-size:13px;line-height:1.6;color:var(--mute)">
  Kare aşağıdaki açık kaynak yazılımları ve yazı tiplerini lisanslarına uygun olarak kullanır:<br>
  • <b>Firebase JavaScript SDK</b> — Apache Lisansı 2.0 (Google LLC)<br>
@@ -2460,7 +2460,7 @@ function liveShell(){
  <form class="live-send" id="live-send"><input id="live-text" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="Yorum yaz…" aria-label="Canlı yayın yorumu"><button type="submit" class="live-sendb" aria-label="Gönder">${I.send||'➤'}</button><button type="button" class="live-heartb" data-live-heart aria-label="Kalp gönder">♥</button></form></div>`;
  document.body.appendChild(el);document.body.classList.add('noscroll');LIVE.shell=el;
  el.addEventListener('click',e=>{if(e.target.closest('[data-live-close]'))return liveClosePrompt();if(e.target.closest('[data-live-heart]'))return liveHeart();if(e.target.closest('#live-unmute')){const v=el.querySelector('#live-video');v.muted=false;v.play().catch(()=>{});e.target.closest('#live-unmute').hidden=true}});
- el.querySelector('#live-send').addEventListener('submit',e=>{e.preventDefault();const i=el.querySelector('#live-text'),x=i.value.trim();if(!x||!LIVE.room)return;i.value='';S.api.liveComment(LIVE.room.id,{x,from:ME(),t:Date.now()}).catch(()=>toast('Yorum gönderilemedi'))});
+ el.querySelector('#live-send').addEventListener('submit',e=>{e.preventDefault();const i=el.querySelector('#live-text'),x=i.value.trim();if(!x||!LIVE.room)return;/* 2 sn'de bir yorum; sunucu kuralı da aynı sınırı uygular */if(Date.now()-(LIVE.cmtT||0)<2100)return toast('Biraz yavaş, 2 saniyede bir yorum yazabilirsin');LIVE.cmtT=Date.now();i.value='';S.api.liveComment(LIVE.room.id,{x,from:ME(),t:Date.now()}).catch(()=>{toast('Yorum gönderilemedi');if(!i.value)i.value=x})});
  return el;
 }
 function liveHead(owner){const sh=LIVE.shell;if(!sh)return;sh.querySelector('#live-who').innerHTML=av(owner,32,'no')+`<b>${esc(handle(owner))}</b>`;sh.querySelector('#live-title').textContent=LIVE.room?.title||'';sh.classList.toggle('host',LIVE.mode==='host')}
@@ -2565,7 +2565,7 @@ async function liveJoin(id){
   LIVE.unsubs.push(()=>S.api.liveLeave(id,ME()).catch(()=>{}));
   /* izleyici nabzı: uygulaması öldürülen izleyici 60 sn sonra yayıncının listesinden (ve 8 kişilik kotadan) düşer */
   const vhb=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveSeen?.(id).catch(()=>{})},LIVE_CFG.hb);LIVE.unsubs.push(()=>clearInterval(vhb));
-  setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… ağın farklıysa bağlantı kurulamayabilir')},20000);
+  setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… Yayın dolu olabilir (en fazla '+LIVE_CFG.max+' kişi) ya da ağın izin vermiyor')},20000);
  }catch(e){console.warn('live join',e);liveCleanup();toast('Canlı yayına katılınamadı')}
 }
 async function liveViewerSession(id,owner,o){
@@ -3632,10 +3632,12 @@ async function vaListenServer(onPart){
  const mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{});const parts=[];VA.rec={stop:()=>mr.state!=='inactive'&&mr.stop()};
  /* sessizlik algılama: 1,4 sn sessizlik ya da 12 sn sonra kayıt biter */
  const ac=new(window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=512;src.connect(an);const buf=new Uint8Array(an.fftSize);
+ /* iPhone: dokunmadan açılan ses ölçer uyuyabiliyor (hep sessizlik okur). Uyandır; uyanmazsa ölçmeden 5 sn kaydet */
+ try{ac.resume?.().catch?.(()=>{})}catch(e){}
  let spoke=false,quietAt=0;const t0=Date.now();
- const tick=setInterval(()=>{an.getByteTimeDomainData(buf);let pk=0;for(const v of buf)pk=Math.max(pk,Math.abs(v-128));const loud=pk>10;onPart?.(loud?'●':'');
-  if(loud){spoke=true;quietAt=0}else if(spoke){quietAt=quietAt||Date.now();if(Date.now()-quietAt>1400)VA.rec.stop()}
-  if(Date.now()-t0>12000||(!spoke&&Date.now()-t0>6000))VA.rec.stop()},120);
+ const tick=setInterval(()=>{if(ac.state!=='running'){if(Date.now()-t0>5000){spoke=true;VA.rec?.stop?.()}return}an.getByteTimeDomainData(buf);let pk=0;for(const v of buf)pk=Math.max(pk,Math.abs(v-128));const loud=pk>10;onPart?.(loud?'●':'');
+  if(loud){spoke=true;quietAt=0}else if(spoke){quietAt=quietAt||Date.now();if(Date.now()-quietAt>1400)VA.rec?.stop?.()}
+  if(Date.now()-t0>12000||(!spoke&&Date.now()-t0>6000))VA.rec?.stop?.()},120);
  const done=new Promise(r=>{mr.ondataavailable=e=>e.data.size&&parts.push(e.data);mr.onstop=r});mr.start(250);await done;
  clearInterval(tick);ac.close?.();VA.rec=null;
  if(!spoke)return '';
@@ -3714,7 +3716,7 @@ const vaAct=h=>{const e=VA.sheet?.querySelector('#vaAct');if(e)e.innerHTML=h};
 /* Tek konuşma noktası. iPhone'da mikrofon açıkken telefon sesi ahizeye/sessize alıyor: konuşmadan önce mikrofonu bırak.
    iOS'ta cancel()'dan hemen sonra speak() bazen yutuluyor; kısa bekle. Takılı kalan 'speaking' durumunu temizle. */
 VA.diag={mic:0,said:0,ok:0,err:0,sent:0};
-function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'18.2'}})}catch(e){}}
+function vaDiag(kind,extra){try{if(window.KARE_MOCK||!window.Sentry||VA.diag.sent>=4)return;VA.diag.sent++;Sentry.captureMessage('sesli-asistan: '+kind,{level:'info',extra:{...VA.diag,...extra,ios:VA_IOS,standalone:VA_STANDALONE(),voices:speechSynthesis?.getVoices?.().length,tr:!!speechSynthesis?.getVoices?.().find(v=>/^tr/i.test(v.lang)),unlocked:!!VA.ttsOk,micLive:!!VA.mic,as:navigator.audioSession?.type||'-',v:'18.3'}})}catch(e){}}
 function vaTTS(t,done){if(!('speechSynthesis' in window)){done?.();return}
  /* iPhone ana ekran uygulamasında, uygulama açıldıktan sonra hiç dokunulmadıysa ses çıkmaz: okumayı ilk dokunuşa bırak */
  if(VA_IOS&&!VA.ttsOk){if(VA.ttsPend){const o=VA.ttsPend;VA.ttsPend=null;o.done?.(false)}VA.ttsPend={t,done};clearTimeout(VA.pendT);vaInState('🔊 Ekrana dokun, okuyayım');
@@ -3823,19 +3825,24 @@ function vaFollowUp(){if(!VA.sheet)return;const box=VA.sheet.querySelector('#vaA
  /* konuşma modu: okuma bitince 1 kez daha dinle — "cevap ver …" ya da yeni komut için "Hey Kare" demeye gerek yok */
  const wait=()=>{if(!VA.sheet||VA.busy)return;if('speechSynthesis' in window&&speechSynthesis.speaking)return setTimeout(wait,300);setTimeout(()=>VA.sheet&&!VA.busy&&vaStart('',true),250)};setTimeout(wait,600)}
 /* onay sırasında sesle "evet/gönder" (hemen) ya da "hayır/iptal" — yalnızca cihazda ses tanıma varsa */
-function vaYesNo(){if(!vaWebSpeech())return;try{VA.yn?.abort?.()}catch(e){}
+/* sayaç sürerken sesli "evet/iptal". Dönüş: 1 yapıldı, -1 iptal, 0 anlaşılmadı */
+function vaYnHear(t,run){t=vaTr(t||'');if(!VA.go||VA.go!==run)return 1;
+ if(vaHasWord(t,['hayır','iptal','dur','vazgeç','gönderme','arama','bekle'])){clearInterval(vaTimer);VA.go=null;vaSay('İptal edildi.');vaAct('');vaSpeak('İptal ettim');return -1}
+ if(vaHasWord(t,['evet','gönder','tamam','ara','olur','hemen','yolla','tabii'])){VA.go();return 1}return 0}
+function vaYesNo(){try{VA.yn?.abort?.()}catch(e){}VA.ynHold=0;const run=VA.go;if(!run||VA.denied)return;
  /* kendi sesli yanıtımızı ("…gönderiyorum") onay sanmamak için konuşma bitince dinlemeye başla */
- const go=()=>{if(!VA.go)return;if('speechSynthesis' in window&&speechSynthesis.speaking)return setTimeout(go,150);
+ const go=()=>{if(VA.go!==run||!VA.sheet)return;if(VA.speaking||('speechSynthesis' in window&&speechSynthesis.speaking))return setTimeout(go,150);
+  if(!vaWebSpeech()){/* iPhone: kaydı sunucuda çöz. Konuşma duyulunca sayaç bekler, yoksa "iptal" yetişmezdi */
+   let dead=false;VA.yn={abort:()=>{dead=true;VA.ynHold=0;try{mine?.stop?.()}catch(e){}}};const me=VA.yn;let mine=null;
+   vaListenServer(p=>{mine=mine||VA.rec;if(p&&!dead)VA.ynHold=Date.now()}).then(t=>{if(!dead)vaYnHear(t,run)}).catch(()=>{}).finally(()=>{if(VA.yn===me){VA.yn=null;VA.ynHold=0}});return}
   const r=new(SRC())();VA.yn=r;r.lang='tr-TR';r.interimResults=true;r.continuous=false;
-  r.onresult=e=>{const t=vaTr(Array.from(e.results).map(x=>x[0].transcript).join(' '));
-   if(vaHasWord(t,['hayır','iptal','dur','vazgeç','gönderme','arama','bekle'])){clearInterval(vaTimer);VA.go=null;vaSay('İptal edildi.');vaAct('');vaSpeak('İptal ettim');try{r.abort()}catch(_){}}
-   else if(vaHasWord(t,['evet','gönder','tamam','ara','olur','hemen','yolla','tabii'])){try{r.abort()}catch(_){}VA.go?.()}};
-  r.onend=()=>{if(VA.yn===r)VA.yn=null};try{r.start()}catch(e){}};go()}
+  r.onresult=e=>{if(vaYnHear(Array.from(e.results).map(x=>x[0].transcript).join(' '),run))try{r.abort()}catch(_){}};
+  r.onend=()=>{if(VA.yn===r)VA.yn=null};try{r.start()}catch(e){}};setTimeout(go,250)}
 /* onay: 3 sn içinde iptal edilmezse yapılır; "Hemen" ile beklemeden */
-function vaConfirm(card,lbl,fn){clearInterval(vaTimer);let n=3;setTimeout(vaYesNo,0);
+function vaConfirm(card,lbl,fn){clearInterval(vaTimer);let n=VA.passive?5:3;VA.passive=false;
  vaAct(`<div class="vacard">${card}</div><div class="vabtns"><button class="btn pri" data-va="go">${lbl} (${n})</button><button class="btn" data-va="cancel">İptal</button></div>`);
- VA.go=()=>{clearInterval(vaTimer);VA.go=null;try{VA.yn?.abort?.()}catch(e){}VA.yn=null;fn()};
- vaTimer=setInterval(()=>{const b=VA.sheet?.querySelector('[data-va=go]');if(!b){clearInterval(vaTimer);return}if('speechSynthesis' in window&&speechSynthesis.speaking)return;n--;if(n<=0)VA.go?.();else b.textContent=lbl+' ('+n+')'},1000)}
+ VA.go=()=>{clearInterval(vaTimer);VA.go=null;try{VA.yn?.abort?.()}catch(e){}VA.yn=null;VA.ynHold=0;fn()};vaYesNo();
+ vaTimer=setInterval(()=>{const b=VA.sheet?.querySelector('[data-va=go]');if(!b){clearInterval(vaTimer);return}if(VA.speaking||('speechSynthesis' in window&&speechSynthesis.speaking)||(VA.ynHold&&Date.now()-VA.ynHold<8000))return;n--;if(n<=0)VA.go?.();else b.textContent=lbl+' ('+n+')'},1000)}
 
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-act="voice"]')){e.preventDefault();e.stopPropagation();return vaStart()}
@@ -3848,7 +3855,7 @@ document.addEventListener('click',e=>{
  if(k==='reccancel')return VA.recStop?.(true);
  if(k==='dictateg'){const cid=b.dataset.cid,gn=(S.chats||[]).find(x=>x.id===cid)?.n||'Grup';VA.busy=true;VA.sheet.classList.add('listening');vaSay('Dinliyorum…');vaAct('');
   return vaListen(p=>p&&p!=='●'?vaSay(p):0).then(t=>{VA.sheet?.classList.remove('listening');VA.busy=false;if(t)vaSendMsg(cid,gn,t,null);else{vaSay('Bir şey duyamadım.','err');vaRetry()}}).catch(()=>{VA.busy=false;vaRetry()})}
- if(k==='cancel'){clearInterval(vaTimer);VA.go=null;vaSay('İptal edildi.');return vaAct('')}
+ if(k==='cancel'){clearInterval(vaTimer);VA.go=null;try{VA.yn?.abort?.()}catch(e){}VA.yn=null;vaSay('İptal edildi.');return vaAct('')}
  if(k==='again')return vaStart();
  if(k==='type'){try{VA.rec?.stop?.()}catch(e){}vaAct('<form class="vatype"><input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Örn. Ayşe\'ye geliyorum yaz" aria-label="Komut yaz"><button class="btn pri">Tamam</button></form>');
   const f=VA.sheet?.querySelector('.vatype');if(!f)return;f.addEventListener('submit',e=>{e.preventDefault();const t=f.t.value.trim();if(!t)return;f.querySelector('button').disabled=true;const run=n=>{if(VA.busy&&n<30)return setTimeout(()=>run(n+1),100);vaStart(t)};run(0)});f.t.focus();return}
@@ -3962,7 +3969,7 @@ async function vaInNext(){vaInCollect();if(!VA.inQ.length||!vaInSpeakable())retu
    if(w<=2&&vaHasWord(t,['aç','göster'])){vaInClose();return go('chat',c.id)}
    /* "cevap ver …/yanıtla …" denirse ön ek atılır; geri kalan her şey cevap metnidir */
    const reply=raw.replace(/^\s*(cevap\s+ver|yanıtla|cevapla|yaz|de\s*ki)[\s,:]*/i,'').trim();
-   if(reply.replace(/[^\p{L}\p{N}]/gu,'').length>=2){vaInClose();VA.ctx=c.id;return vaStart('cevap ver '+reply)}}
+   if(reply.replace(/[^\p{L}\p{N}]/gu,'').length>=2){vaInClose();VA.ctx=c.id;VA.passive=true;return vaStart('cevap ver '+reply)}}
   vaInState(t?'Anlayamadım. “Cevap ver”e dokunabilirsin.':'Bir şey duymadım.');setTimeout(()=>{if(!VA.inBusy)vaInClose()},5000);return}
  VA.inBusy=false;setTimeout(()=>{if(!VA.inBusy)vaInClose()},6000)}
 function vaInCard(c,from,name,where,l,n){vaInClose();document.querySelector('.mbanner')?.remove();vaClearSysNotif(c.id);const d=document.createElement('div');d.className='vain';d.setAttribute('role','status');d.setAttribute('aria-live','polite');

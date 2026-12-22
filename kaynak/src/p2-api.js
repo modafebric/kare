@@ -180,7 +180,7 @@ async function firebaseApi(slot=0){
  liveWatchSignal:(id,u,cb)=>on(doc(db,'liveRooms',id,'signals',u),s=>cb(s.exists()?s.data():null),()=>{}),
  liveIce:(id,u,side,c)=>addDoc(col(db,'liveRooms',id,'viewers',u,side==='host'?'hostIce':'viewerIce'),{...c,t:Date.now()}),
  liveWatchIce:(id,u,side,cb)=>on(q(col(db,'liveRooms',id,'viewers',u,side==='host'?'hostIce':'viewerIce'),ob('t')),s=>cb(s.docs.map(d=>{const{t,...c}=d.data();return c})),()=>{}),
- liveComment:(id,c)=>addDoc(col(db,'liveRooms',id,'comments'),c),
+ liveComment:(id,c)=>setDoc(doc(db,'liveRooms',id,'comments',uid()+'_'+Math.floor(c.t/2000)),c),
  liveWatchComments:(id,cb)=>on(q(col(db,'liveRooms',id,'comments'),ob('t'),limL(80)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([])),
  liveWatchHearts:(id,cb)=>on(col(db,'liveRooms',id,'hearts'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>{}),
  liveHeart:id=>setDoc(doc(db,'liveRooms',id,'hearts',uid()),{t:Date.now()}),

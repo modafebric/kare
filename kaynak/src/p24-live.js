@@ -22,7 +22,7 @@ function liveShell(){
  <form class="live-send" id="live-send"><input id="live-text" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="Yorum yaz…" aria-label="Canlı yayın yorumu"><button type="submit" class="live-sendb" aria-label="Gönder">${I.send||'➤'}</button><button type="button" class="live-heartb" data-live-heart aria-label="Kalp gönder">♥</button></form></div>`;
  document.body.appendChild(el);document.body.classList.add('noscroll');LIVE.shell=el;
  el.addEventListener('click',e=>{if(e.target.closest('[data-live-close]'))return liveClosePrompt();if(e.target.closest('[data-live-heart]'))return liveHeart();if(e.target.closest('#live-unmute')){const v=el.querySelector('#live-video');v.muted=false;v.play().catch(()=>{});e.target.closest('#live-unmute').hidden=true}});
- el.querySelector('#live-send').addEventListener('submit',e=>{e.preventDefault();const i=el.querySelector('#live-text'),x=i.value.trim();if(!x||!LIVE.room)return;i.value='';S.api.liveComment(LIVE.room.id,{x,from:ME(),t:Date.now()}).catch(()=>toast('Yorum gönderilemedi'))});
+ el.querySelector('#live-send').addEventListener('submit',e=>{e.preventDefault();const i=el.querySelector('#live-text'),x=i.value.trim();if(!x||!LIVE.room)return;/* 2 sn'de bir yorum; sunucu kuralı da aynı sınırı uygular */if(Date.now()-(LIVE.cmtT||0)<2100)return toast('Biraz yavaş, 2 saniyede bir yorum yazabilirsin');LIVE.cmtT=Date.now();i.value='';S.api.liveComment(LIVE.room.id,{x,from:ME(),t:Date.now()}).catch(()=>{toast('Yorum gönderilemedi');if(!i.value)i.value=x})});
  return el;
 }
 function liveHead(owner){const sh=LIVE.shell;if(!sh)return;sh.querySelector('#live-who').innerHTML=av(owner,32,'no')+`<b>${esc(handle(owner))}</b>`;sh.querySelector('#live-title').textContent=LIVE.room?.title||'';sh.classList.toggle('host',LIVE.mode==='host')}
@@ -127,7 +127,7 @@ async function liveJoin(id){
   LIVE.unsubs.push(()=>S.api.liveLeave(id,ME()).catch(()=>{}));
   /* izleyici nabzı: uygulaması öldürülen izleyici 60 sn sonra yayıncının listesinden (ve 8 kişilik kotadan) düşer */
   const vhb=setInterval(()=>{if(LIVE.room?.id===id)S.api.liveSeen?.(id).catch(()=>{})},LIVE_CFG.hb);LIVE.unsubs.push(()=>clearInterval(vhb));
-  setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… ağın farklıysa bağlantı kurulamayabilir')},20000);
+  setTimeout(()=>{if(LIVE.room?.id===id&&!LIVE.pcs.get(room.owner)?.live)liveStatus('Yayıncıya bağlanılamıyor… Yayın dolu olabilir (en fazla '+LIVE_CFG.max+' kişi) ya da ağın izin vermiyor')},20000);
  }catch(e){console.warn('live join',e);liveCleanup();toast('Canlı yayına katılınamadı')}
 }
 async function liveViewerSession(id,owner,o){

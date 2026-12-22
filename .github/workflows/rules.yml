@@ -17,7 +17,7 @@ jobs:
         run: |
           npm i --silent --no-save firebase-tools@14 @firebase/rules-unit-testing@4 firebase@11 >/dev/null
           echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
-          npx firebase emulators:exec --only firestore --project kare-rules-test "node kaynak/test/rules-capsule.test.mjs"
+          npx firebase emulators:exec --only firestore --project kare-rules-test "node kaynak/test/rules-capsule.test.mjs && node kaynak/test/rules-live.test.mjs"
   deploy:
     needs: test
     runs-on: ubuntu-latest
